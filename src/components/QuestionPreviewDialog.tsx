@@ -30,7 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Check, Eye, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, Eye, AlertCircle, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { renderMathInHtml, renderMathInRichText } from "@/lib/renderMath";
 import { getQuestionTypeInfo, renderQuestionHtml, splitPassageContent } from "@/lib/questionContent";
 import { isOptionFilled } from "@/lib/richText";
@@ -55,6 +55,7 @@ export default function QuestionPreviewDialog({
   allQuestions,
   currentIndex,
   onNavigate,
+  onEdit,
 }: {
   question: PreviewQuestion | null;
   /** How the row names itself — "Question 2". */
@@ -66,6 +67,8 @@ export default function QuestionPreviewDialog({
   currentIndex?: number;
   /** Called with the new index when the user clicks Previous / Next. */
   onNavigate?: (index: number) => void;
+  /** Pencil button next to the title. Omit to hide it — e.g. for a read-only audience. */
+  onEdit?: () => void;
 }) {
   const options: any[] = Array.isArray(question?.options) ? question!.options : [];
   const optionImages: (string | null)[] = Array.isArray(question?.option_image_urls)
@@ -133,14 +136,28 @@ export default function QuestionPreviewDialog({
     <Dialog open={!!question} onOpenChange={(open) => !open && onClose()}>
       <DialogContent ref={contentRef} className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2 pr-6">
             <Eye className="h-5 w-5 text-primary" />
             {label}
-            {canNavigate && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
-                {currentIndex! + 1} / {allQuestions!.length}
-              </span>
-            )}
+            <div className="ml-auto flex items-center gap-2">
+              {onEdit && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10"
+                  title="Edit this question"
+                  aria-label={`Edit ${label}`}
+                  onClick={onEdit}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {canNavigate && (
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {currentIndex! + 1} / {allQuestions!.length}
+                </span>
+              )}
+            </div>
           </DialogTitle>
           <DialogDescription>
             As a candidate sees it — plus the answer key, which they do not. {typeInfo.label}.

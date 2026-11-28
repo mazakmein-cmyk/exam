@@ -351,6 +351,10 @@ export default function ExamDetail() {
   const [marksDeepLinkSectionId, setMarksDeepLinkSectionId] = useState<string | undefined>(undefined);
   const [isQuestionsCollapsed, setIsQuestionsCollapsed] = useState(false);
   const questionFormRef = useRef<HTMLDivElement>(null);
+  // The fields an edit actually needs, below the PDF snipper inside the same
+  // card — scrolling the card's top (questionFormRef) leaves them off-screen
+  // under a tall snipper, so edit scrolls here instead.
+  const questionDetailsRef = useRef<HTMLDivElement>(null);
 
   // Dirty State Logic
   const initialExamDataRef = useRef({
@@ -2646,9 +2650,10 @@ export default function ExamDetail() {
       setNewQuestionOptionImages([null, null, null, null]);
     }
 
-    // Scroll to form
+    // Scroll to the question fields themselves, not the card's top (which
+    // puts the PDF snipper in view instead, above the fold).
     setTimeout(() => {
-      questionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      questionDetailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 100);
   };
 
@@ -5515,7 +5520,7 @@ export default function ExamDetail() {
                     </div>
                   )}
 
-                  <div className="pt-5 border-t border-dashed border-border/70">
+                  <div ref={questionDetailsRef} className="pt-5 border-t border-dashed border-border/70">
                     <div className="flex justify-between items-start mb-0">
                       <h3 className="text-xs font-bold uppercase tracking-widest text-primary">Question Details</h3>
                       {editingQuestionId && (
@@ -5944,6 +5949,12 @@ export default function ExamDetail() {
         allQuestions={questions as PreviewQuestion[]}
         currentIndex={previewQuestionIdx ?? undefined}
         onNavigate={setPreviewQuestionIdx}
+        onEdit={() => {
+          if (previewQuestionIdx == null) return;
+          const q = questions[previewQuestionIdx];
+          setPreviewQuestionIdx(null);
+          if (q) handleEditQuestion(q);
+        }}
       />
 
       {/* Publish Dialog Component */}

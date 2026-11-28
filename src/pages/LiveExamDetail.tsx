@@ -178,6 +178,10 @@ export default function LiveExamDetail() {
   const [previewData, setPreviewData] = useState<{ section: LiveSection; questions: LiveQuestion[] }[]>([]);
 
   const questionFormRef = useRef<HTMLDivElement>(null);
+  // The fields an edit actually needs, below the PDF snipper inside the same
+  // card — scrolling the card's top (questionFormRef) leaves them off-screen
+  // under a tall snipper, so edit scrolls here instead.
+  const questionDetailsRef = useRef<HTMLDivElement>(null);
 
   // Stable array identity: JsonUploadDialog keys an effect off this prop via a
   // useCallback, and that effect always sets state — a fresh literal each
@@ -829,8 +833,10 @@ export default function LiveExamDetail() {
       setNewQuestionOptionImages([null, null, null, null]);
     }
 
+    // Scroll to the question fields themselves, not the card's top (which
+    // puts the PDF snipper in view instead, above the fold).
     setTimeout(() => {
-      questionFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      questionDetailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 100);
   };
 
@@ -2665,7 +2671,7 @@ export default function LiveExamDetail() {
                     </div>
                   )}
 
-                  <div className="pt-5 border-t border-dashed border-border/70">
+                  <div ref={questionDetailsRef} className="pt-5 border-t border-dashed border-border/70">
                     <div className="flex justify-between items-start mb-0">
                       <h3 className="text-xs font-bold uppercase tracking-widest text-emerald-700">Question Details</h3>
                       {editingQuestionId && (
@@ -2832,6 +2838,12 @@ export default function LiveExamDetail() {
           allQuestions={questions as unknown as PreviewQuestion[]}
           currentIndex={previewQuestionIdx ?? undefined}
           onNavigate={setPreviewQuestionIdx}
+          onEdit={() => {
+            if (previewQuestionIdx == null) return;
+            const q = questions[previewQuestionIdx];
+            setPreviewQuestionIdx(null);
+            if (q) handleEditQuestion(q);
+          }}
         />
 
         {/* Student Preview Dialog */}
