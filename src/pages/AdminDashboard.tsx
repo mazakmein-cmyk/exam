@@ -1,26 +1,30 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { renderMathInHtml, renderMathInRichText } from "@/lib/renderMath";
 import { optionMatchKey } from "@/lib/richText";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 // This page is the ONLY caller of sonner toasts, so the sonner <Toaster> mounts
 // here (both render roots below) rather than in App — keeping the library out
 // of the entry chunk every visitor downloads.
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
-import { Lock, Users, UserCheck, LogOut, Eye, EyeOff, Search, ArrowUpDown, ChevronUp, ChevronDown, ChevronRight, MoreVertical, Ban, TrendingUp, Activity, X, Filter, CalendarIcon, Plus, Tag, FileType, Sparkles } from "lucide-react";
+import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import { format, formatDistanceToNowStrict, startOfDay, endOfDay, startOfMonth, startOfYear, subDays } from "date-fns";
 import { DateRange } from "react-day-picker";
 import VerifiedBadge, { VerifiedSeal } from "@/components/VerifiedBadge";
 import { getVerificationTier } from "@/lib/verification";
@@ -31,22 +35,653 @@ import { isAdminEmail } from "@/lib/adminRoute";
 import { currentPaperYear, normalizePaperYearMax, PAPER_YEAR_MIN } from "@/lib/paperType.js";
 import { fetchPaperYearMax, PAPER_YEAR_MAX_MIGRATION, savePaperYearMax } from "@/lib/paperTypeSettings";
 
+// last_active_at (20261128000000) already folds in the sign-in time; until that
+// migration is pasted the key is absent and only the sign-in is known.
+const lastActiveAt = (u: { last_active_at?: string | null; last_sign_in_at?: string | null }) =>
+    u.last_active_at ?? u.last_sign_in_at ?? null;
+
+// Signing up stamps activity too. Activity on the same local calendar day as
+// the account's creation is treated as the signup itself, so brand-new
+// accounts don't inflate DAU/MAU.
+const isReturningSignIn = (u: { created_at?: string | null; last_active_at?: string | null; last_sign_in_at?: string | null }) => {
+    const active = lastActiveAt(u);
+    if (!active) return false;
+    if (!u.created_at) return true;
+    return format(new Date(active), 'yyyy-MM-dd') !== format(new Date(u.created_at), 'yyyy-MM-dd');
+};
+
+type Section = 'overview' | 'users' | 'exams' | 'settings';
+type UserTypeFilter = 'all' | 'student' | 'creator';
+type ExamStatusFilter = 'all' | 'published' | 'unpublished';
+type TrendRange = 'month' | 'year';
+type TimeFilter = { type: 'active' | 'signup'; start: Date; end: Date; label: string };
+type UserSortField = 'created_at' | 'email' | 'user_type' | 'activity' | 'last_login';
+type ExamSortField = 'name' | 'username' | 'created_at' | 'status';
+type SeriesKey = 'all' | 'student' | 'creator';
+type TrendPoint = { label: string; day?: string; month?: string } & Record<SeriesKey, number>;
+
+const SECTIONS: { value: Section; label: string; icon: typeof Users }[] = [
+    { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { value: 'users', label: 'Users', icon: Users },
+    { value: 'exams', label: 'Exams', icon: FileText },
+    { value: 'settings', label: 'Settings', icon: Settings2 },
+];
+
+const PAGE_SIZE = 25;
+
+// Chart ink is hex, not hsl(var(--…)): recharts writes these as SVG
+// presentation attributes, which do not resolve CSS variables.
+//
+// One colour per group, the same in both charts and unchanged when a line is
+// hidden. Checked as a set over all pairs (lines cross) for colour-blind
+// separation and contrast. The closest pair, violet/blue, is creators and
+// students, whose lines sit far apart; All and Students, which nearly overlap,
+// get the most distinct pair. Blue and violet also match the Student and
+// Creator badges in the users table. Labels and order follow the users filter.
+const TREND_SERIES: { key: SeriesKey; label: string; name: string; color: string }[] = [
+    { key: 'all', label: 'All', name: 'all users', color: '#eb6834' },
+    { key: 'student', label: 'Students', name: 'students', color: '#2a78d6' },
+    { key: 'creator', label: 'Creators', name: 'creators', color: '#5832f1' },
+];
+const CHART_GRID = '#e4e5ec'; // --border
+const CHART_AXIS = '#626a93'; // --muted-foreground
+const CHART_SURFACE = '#ffffff'; // --card
+
+// The section lives in the hash so a reload lands where the admin was. The
+// hash never reaches the server, and the gate in App matches on pathname only.
+const sectionFromHash = (): Section => {
+    const hash = window.location.hash.replace('#', '');
+    return SECTIONS.some(s => s.value === hash) ? hash as Section : 'overview';
+};
+
+// PostgREST caps every response at the project's max-rows (Supabase's default,
+// 1,000), and both admin list RPCs return tables. A single call therefore
+// returned only the newest 1,000 accounts, and every total on this page
+// stopped at exactly 1,000. Page until a short page comes back.
+//
+// Oldest first, with id breaking created_at ties, so the pages never overlap,
+// and a sign-up landing mid-fetch joins the last page instead of shifting a row
+// into the next one. Every list on the page re-sorts, so fetch order is free.
+//
+// Postgres materialises the whole function for every page, so a load costs one
+// full run per 1,000 rows. That was accepted for an admin-only screen.
+const RPC_PAGE_SIZE = 1000;
+
+const fetchAllRows = async (fn: 'admin_get_all_users' | 'admin_get_all_exams') => {
+    const rows: any[] = [];
+    for (let from = 0; ; from += RPC_PAGE_SIZE) {
+        const { data, error } = await (supabase.rpc as any)(fn)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, from + RPC_PAGE_SIZE - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < RPC_PAGE_SIZE) return rows;
+    }
+};
+
+const formatCount = (n: number) => n.toLocaleString('en-IN');
+
+const percentOf = (part: number, whole: number) =>
+    whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—';
+
+const formatDay = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const timeAgo = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true });
+
+// ─── Presentational pieces ──────────────────────────────────────────────────
+
+const BrandMark = ({ className }: { className?: string }) => (
+    <span className={cn("flex shrink-0 items-center justify-center rounded-xl border border-[#6C3EF4]/20 bg-gradient-to-br from-[#6C3EF4]/15 to-[#A855F7]/10", className)}>
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="h-[55%] w-[55%]">
+            <defs>
+                <linearGradient id="admin-brand-gradient" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#6C3EF4" />
+                    <stop offset="100%" stopColor="#A855F7" />
+                </linearGradient>
+            </defs>
+            <path d="M3 22 C3 22 3 10 8.5 10 C10.5 10 12 12 14 14 C16 12 17.5 10 19.5 10 C25 10 25 22 25 22" stroke="url(#admin-brand-gradient)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 22 C7 22 7 14 11 14 C12.5 14 13.2 15.5 14 17 C14.8 15.5 15.5 14 17 14 C21 14 21 22 21 22" stroke="url(#admin-brand-gradient)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+        </svg>
+    </span>
+);
+
+const SectionHeader = ({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) => (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">{title}</h1>
+            {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        </div>
+        {actions}
+    </div>
+);
+
+const Panel = ({ className, children }: { className?: string; children: ReactNode }) => (
+    <section className={cn("rounded-2xl border border-border/70 bg-card shadow-xs", className)}>{children}</section>
+);
+
+/** Toggle buttons rather than a radiogroup: Tab reaches every option, no arrow-key contract to honour. */
+function SegmentedControl<T extends string>({ value, onChange, options, label, className }: {
+    value: T;
+    // T is inferred from `value` alone. Without strictFunctionTypes a state
+    // setter's SetStateAction parameter, or the option literals, would widen
+    // it to plain string.
+    onChange: (value: NoInfer<T>) => void;
+    options: { value: NoInfer<T>; label: string; count?: number }[];
+    label: string;
+    className?: string;
+}) {
+    return (
+        <div role="group" aria-label={label} className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/50 p-0.5", className)}>
+            {options.map(option => {
+                const selected = option.value === value;
+                return (
+                    <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onChange(option.value)}
+                        className={cn(
+                            "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:px-3 sm:text-sm",
+                            selected ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                        )}
+                    >
+                        {option.label}
+                        {option.count !== undefined && (
+                            <span className="text-[11px] tabular-nums text-muted-foreground">{formatCount(option.count)}</span>
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+const SearchInput = ({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) => (
+    <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            className="h-10 bg-background pl-9 pr-9"
+        />
+        {value && (
+            <button
+                type="button"
+                onClick={() => onChange("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+                <X className="h-3.5 w-3.5" />
+            </button>
+        )}
+    </div>
+);
+
+const SortHeader = ({ label, active, order, onClick, title, className }: {
+    label: string;
+    active: boolean;
+    order: 'asc' | 'desc';
+    onClick: () => void;
+    title?: string;
+    className?: string;
+}) => (
+    <th scope="col" aria-sort={active ? (order === 'asc' ? 'ascending' : 'descending') : undefined} className={cn("px-4 py-3 font-medium", className)}>
+        <button type="button" onClick={onClick} title={title} className={cn("inline-flex items-center gap-1 transition-colors hover:text-foreground", active && "text-foreground")}>
+            {label}
+            {active
+                ? (order === 'asc' ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />)
+                : <ArrowUpDown className="h-3 w-3 opacity-40" />}
+        </button>
+    </th>
+);
+
+const Pager = ({ page, pageCount, total, noun, onPage }: {
+    page: number;
+    pageCount: number;
+    total: number;
+    noun: string;
+    onPage: (page: number) => void;
+}) => {
+    if (total === 0) return null;
+    const from = page * PAGE_SIZE + 1;
+    const to = Math.min(total, (page + 1) * PAGE_SIZE);
+    return (
+        <div className="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-sm text-muted-foreground">
+            <p>
+                <span className="font-medium tabular-nums text-foreground">{formatCount(from)}–{formatCount(to)}</span>
+                {" "}of <span className="tabular-nums">{formatCount(total)}</span> {noun}
+            </p>
+            {pageCount > 1 && (
+                <div className="flex items-center gap-1">
+                    <Button variant="outline" size="icon" className="h-8 w-8" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Previous page">
+                        <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="min-w-[3.5rem] text-center text-xs tabular-nums">{page + 1} / {pageCount}</span>
+                    <Button variant="outline" size="icon" className="h-8 w-8" disabled={page >= pageCount - 1} onClick={() => onPage(page + 1)} aria-label="Next page">
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+};
+
+const EmptyState = ({ icon: Icon, title, description, action }: { icon: typeof Users; title: string; description?: string; action?: ReactNode }) => (
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted">
+            <Icon className="h-5 w-5 text-muted-foreground" />
+        </span>
+        <p className="font-medium text-foreground">{title}</p>
+        {description && <p className="mt-1 max-w-xs text-sm text-muted-foreground">{description}</p>}
+        {action && <div className="mt-4">{action}</div>}
+    </div>
+);
+
+const ListSkeleton = ({ rows = 6 }: { rows?: number }) => (
+    <div className="divide-y divide-border/60">
+        {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 px-4 py-4">
+                <Skeleton className="h-9 w-9 rounded-full" />
+                <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-2/5" />
+                    <Skeleton className="h-3 w-1/4" />
+                </div>
+                <Skeleton className="hidden h-6 w-20 sm:block" />
+            </div>
+        ))}
+    </div>
+);
+
+/** Signed change against a named period. Up is good for every metric that uses it. */
+const Delta = ({ value, against }: { value: number; against: string }) => {
+    const Icon = value > 0 ? TrendingUp : value < 0 ? TrendingDown : Minus;
+    return (
+        <span className="inline-flex flex-wrap items-center gap-x-1">
+            <span className={cn("inline-flex items-center gap-0.5 font-medium", value > 0 ? "text-emerald-600" : value < 0 ? "text-rose-600" : "text-muted-foreground")}>
+                <Icon className="h-3 w-3" />
+                {value > 0 ? '+' : value < 0 ? '−' : ''}{formatCount(Math.abs(value))}
+            </span>
+            {against}
+        </span>
+    );
+};
+
+/**
+ * One clickable figure. `undefined` is still loading; `null` is a figure that
+ * failed to load, shown as a dash rather than a misleading zero.
+ */
+const Metric = ({ label, value, caption, onClick }: { label: string; value: number | null | undefined; caption?: ReactNode; onClick: () => void }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        className="group flex min-w-0 flex-col items-start rounded-xl p-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+    >
+        <span className="flex w-full items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            {label}
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        </span>
+        {value === undefined ? (
+            // Caption-height line included, so the tile does not grow when data lands.
+            <>
+                <Skeleton className="mt-2 h-8 w-16" />
+                <Skeleton className="mt-2 h-3 w-24" />
+            </>
+        ) : (
+            <span className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-foreground">
+                {value === null ? '—' : formatCount(value)}
+            </span>
+        )}
+        {caption && <span className="mt-1 text-xs text-muted-foreground">{caption}</span>}
+        <span className="sr-only">, view these users</span>
+    </button>
+);
+
+const MetricGroup = ({ icon: Icon, title, hint, tone, children }: { icon: typeof Users; title: string; hint?: ReactNode; tone: string; children: ReactNode }) => (
+    <Panel>
+        <header className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3">
+            <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", tone)}>
+                <Icon className="h-4 w-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+            {hint && <span className="ml-auto text-xs text-muted-foreground">{hint}</span>}
+        </header>
+        <div className="grid grid-cols-2 divide-x divide-border/60 p-1.5">{children}</div>
+    </Panel>
+);
+
+/** Every visible line at the hovered date: values lead, group names follow. */
+const TrendTooltip = ({ active, payload, label, visible }: any) => {
+    if (!active || !payload?.length) return null;
+    const point = payload[0].payload as TrendPoint;
+    return (
+        <div className="rounded-lg border border-border bg-popover px-3 py-2 shadow-md">
+            <p className="text-[11px] text-muted-foreground">{label}</p>
+            <div className="mt-1 space-y-0.5">
+                {TREND_SERIES.filter(series => visible[series.key]).map(series => (
+                    <div key={series.key} className="flex items-center gap-2">
+                        <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: series.color }} />
+                        <span className="min-w-[2ch] text-sm font-semibold tabular-nums text-foreground">{point[series.key]}</span>
+                        <span className="text-xs text-muted-foreground">{series.name}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+/**
+ * Which lines a chart shows, remembered per browser. Storage can be missing or
+ * throw (private windows, blocked site data); then every line simply shows.
+ */
+const readVisibleSeries = (storageKey: string): Record<SeriesKey, boolean> => {
+    const everyLine = { all: true, student: true, creator: true };
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
+        if (!saved || typeof saved !== 'object') return everyLine;
+        const next = { all: saved.all !== false, student: saved.student !== false, creator: saved.creator !== false };
+        return Object.values(next).some(Boolean) ? next : everyLine;
+    } catch {
+        return everyLine;
+    }
+};
+
+const TrendCard = ({ title, description, data, gradientId, storageKey, range, onRangeChange, onPointClick, loading }: {
+    title: string;
+    description: string;
+    data: TrendPoint[];
+    gradientId: string;
+    storageKey: string;
+    range: TrendRange;
+    onRangeChange: (range: TrendRange) => void;
+    onPointClick: (point: TrendPoint, type: UserTypeFilter) => void;
+    loading: boolean;
+}) => {
+    const [visible, setVisible] = useState(() => readVisibleSeries(storageKey));
+    const shown = TREND_SERIES.filter(series => visible[series.key]);
+    const totalOf = (key: SeriesKey) => data.reduce((sum, point) => sum + (point[key] || 0), 0);
+
+    const toggle = (key: SeriesKey) => {
+        const next = { ...visible, [key]: !visible[key] };
+        // An empty plot answers nothing, so the last line stays on.
+        if (!Object.values(next).some(Boolean)) return;
+        setVisible(next);
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+            // A per-browser convenience; the toggle still works for this visit.
+        }
+    };
+
+    // A point opens the users behind it. With one group on screen, only that
+    // group: hiding everything but Creators and clicking a day means creators.
+    const clickType: UserTypeFilter = shown.length === 1 && shown[0].key !== 'all' ? shown[0].key : 'all';
+
+    return (
+        <Panel className="flex flex-col p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-foreground">{title}</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+                </div>
+                <SegmentedControl
+                    label={`${title} range`}
+                    value={range}
+                    onChange={onRangeChange}
+                    options={[{ value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }]}
+                />
+            </div>
+            {loading ? (
+                <>
+                    <div className="mt-4 grid grid-cols-1 gap-2 min-[375px]:grid-cols-3">
+                        {TREND_SERIES.map(series => <Skeleton key={series.key} className="h-10 rounded-xl min-[375px]:h-[62px]" />)}
+                    </div>
+                    <Skeleton className="mt-4 h-[220px] w-full" />
+                </>
+            ) : (
+                <>
+                    {/* The legend is the control: each chip keys its line, gives the
+                        period total and ticks the line on or off. */}
+                    {/* Three tiles from 375px; narrower, a stacked list, so
+                        "Students" never truncates to "Stu…". */}
+                    <div role="group" aria-label={`Lines shown in ${title}`} className="mt-4 grid grid-cols-1 gap-2 min-[375px]:grid-cols-3">
+                        {TREND_SERIES.map(series => {
+                            const on = visible[series.key];
+                            const locked = on && shown.length === 1;
+                            return (
+                                <button
+                                    key={series.key}
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={on}
+                                    aria-disabled={locked || undefined}
+                                    onClick={() => toggle(series.key)}
+                                    title={locked ? 'At least one line stays on' : `${on ? 'Hide' : 'Show'} ${series.name}`}
+                                    className={cn(
+                                        "flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:flex-col min-[375px]:items-start min-[375px]:justify-start min-[375px]:gap-0 sm:px-3",
+                                        on ? "border-border bg-background shadow-xs" : "border-dashed border-border bg-transparent hover:bg-muted/40",
+                                        locked && "cursor-default"
+                                    )}
+                                >
+                                    <span className="flex w-full min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border-[1.5px]"
+                                            style={on ? { backgroundColor: series.color, borderColor: series.color } : { borderColor: series.color }}
+                                        >
+                                            {on && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3.5} />}
+                                        </span>
+                                        <span className="truncate">{series.label}</span>
+                                    </span>
+                                    <span className={cn("text-base font-semibold leading-tight tracking-tight min-[375px]:mt-1 min-[375px]:text-xl sm:text-2xl", on ? "text-foreground" : "text-muted-foreground")}>
+                                        {formatCount(totalOf(series.key))}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="-ml-2 mt-4 h-[220px] sm:h-[240px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart
+                                data={data}
+                                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                                onClick={(e) => {
+                                    if (e && e.activePayload && e.activePayload.length > 0) {
+                                        onPointClick(e.activePayload[0].payload, clickType);
+                                    }
+                                }}
+                                className="cursor-pointer"
+                            >
+                                <defs>
+                                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={TREND_SERIES[0].color} stopOpacity={0.14} />
+                                        <stop offset="100%" stopColor={TREND_SERIES[0].color} stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid vertical={false} stroke={CHART_GRID} />
+                                <XAxis
+                                    dataKey="label"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 11, fill: CHART_AXIS }}
+                                    minTickGap={20}
+                                    interval="preserveStartEnd"
+                                    tickMargin={8}
+                                />
+                                <YAxis
+                                    allowDecimals={false}
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 11, fill: CHART_AXIS }}
+                                    width={36}
+                                />
+                                <Tooltip
+                                    cursor={{ stroke: CHART_AXIS, strokeWidth: 1, strokeOpacity: 0.35 }}
+                                    content={<TrendTooltip visible={visible} />}
+                                />
+                                {TREND_SERIES.map(series => (
+                                    <Area
+                                        key={series.key}
+                                        type="monotone"
+                                        dataKey={series.key}
+                                        name={series.name}
+                                        hide={!visible[series.key]}
+                                        stroke={series.color}
+                                        strokeWidth={2}
+                                        // Only the total gets a wash: it is the envelope the
+                                        // other two sit under, and three washes turn to mud.
+                                        fill={series.key === 'all' ? `url(#${gradientId})` : 'none'}
+                                        // A lone point (the 1st of the month) has no line to draw.
+                                        dot={data.length === 1 ? { r: 4, fill: series.color, stroke: CHART_SURFACE, strokeWidth: 2 } : false}
+                                        activeDot={{ r: 5, fill: series.color, stroke: CHART_SURFACE, strokeWidth: 2 }}
+                                    />
+                                ))}
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">Select a point to list those users.</p>
+                    <table className="sr-only">
+                        <caption>{title}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Period</th>
+                                {TREND_SERIES.map(series => <th key={series.key} scope="col">{series.name}</th>)}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map(point => (
+                                <tr key={point.day || point.month}>
+                                    <td>{point.label}</td>
+                                    {TREND_SERIES.map(series => <td key={series.key}>{point[series.key] || 0}</td>)}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </>
+            )}
+        </Panel>
+    );
+};
+
+const UserIdentity = ({ user }: { user: any }) => {
+    const tier = getVerificationTier({ email: user.email, is_admin_gold: user.is_admin_gold, is_verified: user.is_verified });
+    const initial = (user.username || user.email || "?").charAt(0).toUpperCase();
+    return (
+        <div className="flex min-w-0 items-center gap-3">
+            <span
+                aria-hidden="true"
+                className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                    user.user_type === 'student' ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"
+                )}
+            >
+                {initial}
+            </span>
+            <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-medium text-foreground" title={user.email}>{user.email || "—"}</span>
+                    {tier && <VerifiedBadge size={15} tier={tier} />}
+                </div>
+                <p className="truncate text-xs text-muted-foreground">
+                    {user.username || "No username"}
+                    {user.phone && <span className="lg:hidden"> · {user.phone}</span>}
+                </p>
+            </div>
+        </div>
+    );
+};
+
+const TypeBadge = ({ user }: { user: any }) => (
+    <span className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        user.user_type === 'student'
+            ? "bg-blue-50 text-blue-700 ring-blue-600/20"
+            : "bg-purple-50 text-purple-700 ring-purple-600/20"
+    )}>
+        {user.user_type === 'student' ? 'Student' : 'Creator'}
+    </span>
+);
+
+const RoleBadges = ({ user }: { user: any }) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+        <TypeBadge user={user} />
+        {/* Who has the paper type field, visible without
+            opening every action menu to find out. */}
+        {user.can_set_paper_type && (
+            <span
+                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20"
+                title="Can tag exams as Mock or Previous Year"
+            >
+                <FileType className="h-3 w-3" />
+                Paper type
+            </span>
+        )}
+        {user.can_use_ai_import && (
+            <span
+                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-600/20"
+                title="Can import questions from a PDF with Gemini"
+            >
+                <Sparkles className="h-3 w-3" />
+                AI import
+            </span>
+        )}
+    </div>
+);
+
+const LastActive = ({ user }: { user: any }) => {
+    const last = lastActiveAt(user);
+    if (!last) return <span className="text-muted-foreground/70">Never</span>;
+    const d = new Date(last);
+    return (
+        <time dateTime={last} title={format(d, "d MMM yyyy, h:mm a")}>
+            {timeAgo(last)}
+        </time>
+    );
+};
+
+const PublishedState = ({ published }: { published: boolean }) => (
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", published ? "text-emerald-700" : "text-muted-foreground")}>
+        <span className={cn("h-1.5 w-1.5 rounded-full", published ? "bg-emerald-500" : "bg-muted-foreground/40")} />
+        {published ? "Published" : "Draft"}
+    </span>
+);
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
 const AdminDashboard = () => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [loading, setLoading] = useState(true);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    // Kept separate from `loading`: that flag swaps the whole page for a
+    // spinner with no <SonnerToaster>, so a failed-login toast would be lost.
+    const [loggingIn, setLoggingIn] = useState(false);
+    const [loginError, setLoginError] = useState("");
     const [stats, setStats] = useState<{ total_students: number; total_creators: number } | null>(null);
     const [exams, setExams] = useState<any[]>([]);
 
+    // Shell State
+    const [section, setSectionState] = useState<Section>(sectionFromHash);
+    // False until the first load settles, so lists show skeletons instead of
+    // flashing "No users found" while the RPCs are still in flight.
+    const [dataLoaded, setDataLoaded] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+    const isMobile = useIsMobile();
+
     // Filter State
-    const [filter, setFilter] = useState<'all' | 'published' | 'unpublished'>('all');
+    const [filter, setFilter] = useState<ExamStatusFilter>('all');
 
     // Exam Search & Sort State
     const [examSearch, setExamSearch] = useState("");
-    const [examSortField, setExamSortField] = useState<'name' | 'username' | 'created_at' | 'status'>('created_at');
+    const [examSortField, setExamSortField] = useState<ExamSortField>('created_at');
     const [examSortOrder, setExamSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [examPage, setExamPage] = useState(0);
+    const examsListRef = useRef<HTMLDivElement>(null);
 
     // Preview State
     const [previewOpen, setPreviewOpen] = useState(false);
@@ -57,9 +692,11 @@ const AdminDashboard = () => {
     // Users State
     const [users, setUsers] = useState<any[]>([]);
     const [userSearch, setUserSearch] = useState("");
-    const [userTypeFilter, setUserTypeFilter] = useState<'all' | 'student' | 'creator'>('all');
-    const [userSortField, setUserSortField] = useState<'created_at' | 'email' | 'user_type' | 'activity'>('created_at');
+    const [userTypeFilter, setUserTypeFilter] = useState<UserTypeFilter>('all');
+    const [userSortField, setUserSortField] = useState<UserSortField>('created_at');
     const [userSortOrder, setUserSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [userPage, setUserPage] = useState(0);
+    const usersListRef = useRef<HTMLDivElement>(null);
 
     // Verification confirmation state
     const [verifyConfirmOpen, setVerifyConfirmOpen] = useState(false);
@@ -73,16 +710,17 @@ const AdminDashboard = () => {
     const [activityUser, setActivityUser] = useState<any>(null);
 
     // Analytics State
-    const [trendTab, setTrendTab] = useState<'month' | 'year'>('month');
-    const [activeTrendTab, setActiveTrendTab] = useState<'dau' | 'mau'>('dau');
+    const [trendTab, setTrendTab] = useState<TrendRange>('month');
+    const [activeTrendTab, setActiveTrendTab] = useState<TrendRange>('month');
 
     // Interactive Filters
-    const [timeFilter, setTimeFilter] = useState<{ type: 'active' | 'signup', start: Date, end: Date, label: string } | null>(null);
-    const usersTableRef = useRef<HTMLDivElement>(null);
+    const [timeFilter, setTimeFilter] = useState<TimeFilter | null>(null);
 
     // Custom Date Filter State
     const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>();
-    
+    const [customDateType, setCustomDateType] = useState<'signup' | 'active'>('signup');
+    const [customFilterOpen, setCustomFilterOpen] = useState(false);
+
     // Exam Categories State
     const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
     const [newCategoryName, setNewCategoryName] = useState("");
@@ -90,39 +728,60 @@ const AdminDashboard = () => {
     const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<{ id: string; name: string } | null>(null);
     const [deleteCategoryConfirm, setDeleteCategoryConfirm] = useState("");
 
-    // Collapse/Expand State
-    const [examsExpanded, setExamsExpanded] = useState(true);
-    const [categoriesExpanded, setCategoriesExpanded] = useState(true);
     // The newest year creators may date a previous-year paper. Seeded with the
     // current year — the same default every other reader of this setting uses,
     // so the console never briefly claims a ceiling nobody set.
     const [paperYearMax, setPaperYearMax] = useState<number>(() => currentPaperYear());
     const [paperYearDraft, setPaperYearDraft] = useState<string>("");
     const [savingPaperYear, setSavingPaperYear] = useState(false);
-    const [paperYearsExpanded, setPaperYearsExpanded] = useState(true);
-    const [usersExpanded, setUsersExpanded] = useState(true);
-    const [customDateType, setCustomDateType] = useState<'signup' | 'active'>('signup');
-    const [customFilterOpen, setCustomFilterOpen] = useState(false);
 
     useEffect(() => {
         checkSession();
     }, []);
+
+    // A narrower result set starts from its first page.
+    useEffect(() => {
+        setUserPage(0);
+    }, [userSearch, userTypeFilter, timeFilter, userSortField, userSortOrder]);
+
+    useEffect(() => {
+        setExamPage(0);
+    }, [examSearch, filter, examSortField, examSortOrder]);
+
+    const setSection = (next: Section) => {
+        setSectionState(next);
+        // replaceState, not location.hash: no history entry per tab and no
+        // hashchange scroll. Passing the current state keeps React Router's key.
+        window.history.replaceState(window.history.state, '', `#${next}`);
+    };
 
     const checkSession = async () => {
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (await isAdminEmail(session?.user?.email)) {
                 setIsAuthenticated(true);
-                fetchStats();
-                fetchExams();
-                fetchUsers();
-                fetchCategories();
-                loadPaperYearMax();
+                loadDashboard();
             }
         } finally {
             // Never leave the page stuck on "Loading..." — fall through to the
             // login form and let the admin sign in again.
             setLoading(false);
+        }
+    };
+
+    /** Every fetcher reports its own failure, so one bad RPC never blanks the rest. */
+    const loadDashboard = async () => {
+        await Promise.allSettled([fetchStats(), fetchExams(), fetchUsers(), fetchCategories(), loadPaperYearMax()]);
+        setDataLoaded(true);
+        setLastUpdated(new Date());
+    };
+
+    const handleRefresh = async () => {
+        setRefreshing(true);
+        try {
+            await loadDashboard();
+        } finally {
+            setRefreshing(false);
         }
     };
 
@@ -141,10 +800,7 @@ const AdminDashboard = () => {
     const fetchExams = async () => {
         try {
             // Use secure RPC to get ALL exams (published and unpublished)
-            const { data, error } = await (supabase.rpc as any)('admin_get_all_exams');
-
-            if (error) throw error;
-            setExams(data || []);
+            setExams(await fetchAllRows('admin_get_all_exams'));
         } catch (error: any) {
             console.error("Error fetching exams:", error);
             toast.error("Failed to load exams list");
@@ -153,9 +809,7 @@ const AdminDashboard = () => {
 
     const fetchUsers = async () => {
         try {
-            const { data, error } = await (supabase.rpc as any)('admin_get_all_users');
-            if (error) throw error;
-            setUsers(data || []);
+            setUsers(await fetchAllRows('admin_get_all_users'));
         } catch (error: any) {
             console.error("Error fetching users:", error);
             toast.error("Failed to load users list");
@@ -261,10 +915,44 @@ const AdminDashboard = () => {
         }
     };
 
-    const scrollToUsers = () => {
-        setTimeout(() => {
-            usersTableRef.current?.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
+    /** Jump from a figure on the overview to the users behind it. */
+    const showUsers = ({ type = 'all', time = null }: { type?: UserTypeFilter; time?: TimeFilter | null }) => {
+        setUserTypeFilter(type);
+        setTimeFilter(time);
+        setUserSearch("");
+        setSection('users');
+        window.scrollTo({ top: 0 });
+    };
+
+    const showExams = (status: ExamStatusFilter) => {
+        setFilter(status);
+        setExamSearch("");
+        setSection('exams');
+        window.scrollTo({ top: 0 });
+    };
+
+    const changeUserPage = (page: number) => {
+        setUserPage(page);
+        usersListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const changeExamPage = (page: number) => {
+        setExamPage(page);
+        examsListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const applyDatePreset = (preset: 'today' | '7d' | '30d' | 'month' | 'year') => {
+        const now = new Date();
+        const verb = customDateType === 'signup' ? 'Signed up' : 'Active';
+        const presets = {
+            today: { start: startOfDay(now), label: `${verb} today` },
+            '7d': { start: startOfDay(subDays(now, 6)), label: `${verb} in the last 7 days` },
+            '30d': { start: startOfDay(subDays(now, 29)), label: `${verb} in the last 30 days` },
+            month: { start: startOfMonth(now), label: `${verb} this month` },
+            year: { start: startOfYear(now), label: `${verb} this year` },
+        };
+        setTimeFilter({ type: customDateType, end: endOfDay(now), ...presets[preset] });
+        setCustomFilterOpen(false);
     };
 
     const applyCustomFilter = () => {
@@ -273,7 +961,7 @@ const AdminDashboard = () => {
                 type: customDateType,
                 start: customDateRange.from,
                 end: new Date(customDateRange.to.getFullYear(), customDateRange.to.getMonth(), customDateRange.to.getDate(), 23, 59, 59, 999),
-                label: `${customDateType === 'signup' ? 'Signups' : 'Active'} (${format(customDateRange.from, 'dd MMM yyyy')} - ${format(customDateRange.to, 'dd MMM yyyy')})`
+                label: `${customDateType === 'signup' ? 'Signed up' : 'Active'} ${format(customDateRange.from, 'dd MMM yyyy')} – ${format(customDateRange.to, 'dd MMM yyyy')}`
             });
             setCustomFilterOpen(false);
         } else {
@@ -281,90 +969,154 @@ const AdminDashboard = () => {
         }
     };
 
+    const handleTrendPoint = (kind: 'signup' | 'active', range: TrendRange, point: TrendPoint, type: UserTypeFilter) => {
+        const date = new Date((point.day || point.month)!);
+        const verb = kind === 'signup' ? 'Signed up' : 'Last active';
+        if (range === 'month') {
+            showUsers({
+                type,
+                time: {
+                    type: kind,
+                    start: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
+                    end: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999),
+                    label: `${verb} on ${point.label}`,
+                },
+            });
+        } else {
+            showUsers({
+                type,
+                time: {
+                    type: kind,
+                    start: new Date(date.getFullYear(), date.getMonth(), 1),
+                    end: new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999),
+                    label: `${verb} in ${point.label} ${date.getFullYear()}`,
+                },
+            });
+        }
+    };
+
     // Derived Analytics from users array to ensure 100% consistency with frontend timezone/filters
     const derivedAnalytics = useMemo(() => {
-        if (!users || users.length === 0) return { dau: 0, mau: 0, monthly_trend: [], yearly_trend: [] };
+        if (!users || users.length === 0) {
+            return { dau: 0, mau: 0, signups_today: 0, signups_yesterday: 0, signups_month: 0, signups_prev_month_to_date: 0, monthly_trend: [], yearly_trend: [], active_daily_trend: [], active_monthly_trend: [] };
+        }
 
         const now = new Date();
-        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-        const startOfYear = new Date(now.getFullYear(), 0, 1);
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const yesterdayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        const yearStart = new Date(now.getFullYear(), 0, 1);
+        // "Last month by now": the same moment one month back, clamped to that
+        // month's length so 31 March compares against the end of February.
+        const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const prevMonthDays = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+        const prevMonthSamePoint = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(now.getDate(), prevMonthDays), now.getHours(), now.getMinutes(), now.getSeconds());
 
         let dau = 0;
         let mau = 0;
-        
-        const monthlyCounts: Record<string, number> = {};
-        const yearlyCounts: Record<string, number> = {};
-        
-        const activeDailyCounts: Record<string, number> = {};
-        const activeMonthlyCounts: Record<string, number> = {};
+        let signups_today = 0;
+        let signups_yesterday = 0;
+        let signups_month = 0;
+        let signups_prev_month_to_date = 0;
 
-        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        // Every bucket counts all users plus each group, so the charts can show
+        // any combination. "Creator" is anyone who is not a student, the same
+        // split the users filter makes.
+        type Counts = Record<SeriesKey, number>;
+        const emptyCounts = (): Counts => ({ all: 0, student: 0, creator: 0 });
+        const monthlyCounts: Record<string, Counts> = {};
+        const yearlyCounts: Record<string, Counts> = {};
+
+        const activeDailyCounts: Record<string, Counts> = {};
+        const activeMonthlyCounts: Record<string, Counts> = {};
+
+        // Only buckets inside the window exist, so a date before it is skipped.
+        const bump = (buckets: Record<string, Counts>, key: string, user: any) => {
+            const bucket = buckets[key];
+            if (!bucket) return;
+            bucket.all++;
+            bucket[user.user_type === 'student' ? 'student' : 'creator']++;
+        };
+
         for (let i = 1; i <= now.getDate(); i++) {
             const d = new Date(now.getFullYear(), now.getMonth(), i);
             const key = format(d, 'yyyy-MM-dd');
-            monthlyCounts[key] = 0;
-            activeDailyCounts[key] = 0;
+            monthlyCounts[key] = emptyCounts();
+            activeDailyCounts[key] = emptyCounts();
         }
 
         for (let i = 0; i <= now.getMonth(); i++) {
             const d = new Date(now.getFullYear(), i, 1);
             const key = format(d, 'yyyy-MM-01');
-            yearlyCounts[key] = 0;
-            activeMonthlyCounts[key] = 0;
+            yearlyCounts[key] = emptyCounts();
+            activeMonthlyCounts[key] = emptyCounts();
         }
 
         users.forEach(u => {
-            if (u.last_sign_in_at) {
-                const activeDate = new Date(u.last_sign_in_at);
-                if (activeDate >= startOfDay) dau++;
-                if (activeDate >= startOfMonth) mau++;
+            if (isReturningSignIn(u)) {
+                const activeDate = new Date(lastActiveAt(u)!);
+                if (activeDate >= todayStart) dau++;
+                if (activeDate >= monthStart) mau++;
 
-                if (activeDate >= startOfMonth) {
-                    const dayKey = format(activeDate, 'yyyy-MM-dd');
-                    if (activeDailyCounts[dayKey] !== undefined) activeDailyCounts[dayKey]++;
-                }
-                if (activeDate >= startOfYear) {
-                    const monthKey = format(activeDate, 'yyyy-MM-01');
-                    if (activeMonthlyCounts[monthKey] !== undefined) activeMonthlyCounts[monthKey]++;
-                }
+                if (activeDate >= monthStart) bump(activeDailyCounts, format(activeDate, 'yyyy-MM-dd'), u);
+                if (activeDate >= yearStart) bump(activeMonthlyCounts, format(activeDate, 'yyyy-MM-01'), u);
             }
 
             if (u.created_at) {
                 const createdDate = new Date(u.created_at);
-                if (createdDate >= startOfMonth) {
-                    const dayKey = format(createdDate, 'yyyy-MM-dd');
-                    if (monthlyCounts[dayKey] !== undefined) monthlyCounts[dayKey]++;
-                }
-                if (createdDate >= startOfYear) {
-                    const monthKey = format(createdDate, 'yyyy-MM-01');
-                    if (yearlyCounts[monthKey] !== undefined) yearlyCounts[monthKey]++;
-                }
+                if (createdDate >= todayStart) signups_today++;
+                if (createdDate >= yesterdayStart && createdDate < todayStart) signups_yesterday++;
+                if (createdDate >= monthStart) signups_month++;
+                if (createdDate >= prevMonthStart && createdDate <= prevMonthSamePoint) signups_prev_month_to_date++;
+                if (createdDate >= monthStart) bump(monthlyCounts, format(createdDate, 'yyyy-MM-dd'), u);
+                if (createdDate >= yearStart) bump(yearlyCounts, format(createdDate, 'yyyy-MM-01'), u);
             }
         });
 
         const monthly_trend = Object.keys(monthlyCounts).sort().map(key => {
             const d = new Date(key);
-            return { label: format(d, 'dd MMM'), day: key, signups: monthlyCounts[key] };
+            return { label: format(d, 'dd MMM'), day: key, ...monthlyCounts[key] };
         });
 
         const yearly_trend = Object.keys(yearlyCounts).sort().map(key => {
             const d = new Date(key);
-            return { label: format(d, 'MMM'), month: key, signups: yearlyCounts[key] };
+            return { label: format(d, 'MMM'), month: key, ...yearlyCounts[key] };
         });
 
         const active_daily_trend = Object.keys(activeDailyCounts).sort().map(key => {
             const d = new Date(key);
-            return { label: format(d, 'dd MMM'), day: key, active: activeDailyCounts[key] };
+            return { label: format(d, 'dd MMM'), day: key, ...activeDailyCounts[key] };
         });
 
         const active_monthly_trend = Object.keys(activeMonthlyCounts).sort().map(key => {
             const d = new Date(key);
-            return { label: format(d, 'MMM'), month: key, active: activeMonthlyCounts[key] };
+            return { label: format(d, 'MMM'), month: key, ...activeMonthlyCounts[key] };
         });
 
-        return { dau, mau, monthly_trend, yearly_trend, active_daily_trend, active_monthly_trend };
+        return { dau, mau, signups_today, signups_yesterday, signups_month, signups_prev_month_to_date, monthly_trend, yearly_trend, active_daily_trend, active_monthly_trend };
     }, [users]);
+
+    const userById = useMemo(() => new Map(users.map(u => [u.id, u])), [users]);
+
+    const recentSignups = useMemo(() =>
+        users
+            .filter(u => u.created_at)
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 6),
+        [users]);
+
+    const librarySummary = useMemo(() => {
+        const published = exams.filter(e => e.is_published).length;
+        const creators = users.filter(u => u.user_type !== 'student');
+        return {
+            total: exams.length,
+            published,
+            drafts: exams.length - published,
+            creators: creators.length,
+            creatorsWithExams: creators.filter(u => (u.exams_created || 0) > 0).length,
+            studentAttempts: users.reduce((sum, u) => sum + (u.user_type === 'student' ? (u.exams_attempted || 0) : 0), 0),
+        };
+    }, [exams, users]);
 
     const handleToggleVerified = async (user: any) => {
         try {
@@ -504,8 +1256,6 @@ const AdminDashboard = () => {
         }
     };
 
-
-
     const handlePreview = async (exam: any) => {
         setPreviewOpen(true);
         setPreviewLoading(true);
@@ -533,7 +1283,8 @@ const AdminDashboard = () => {
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
+        setLoggingIn(true);
+        setLoginError("");
 
         try {
             // Handle if user entered full email or just ID
@@ -550,26 +1301,29 @@ const AdminDashboard = () => {
 
             if (await isAdminEmail(data.user?.email)) {
                 setIsAuthenticated(true);
-                fetchStats();
-                fetchExams();
-                fetchUsers();
-                fetchCategories();
-                loadPaperYearMax();
+                loadDashboard();
                 toast.success("Welcome back, Admin");
             } else {
                 await supabase.auth.signOut();
+                setLoginError("This account does not have admin access.");
                 toast.error("Unauthorized account");
             }
         } catch (error: any) {
-            toast.error(error.message || "Login failed");
+            const message = error?.message === "Invalid login credentials"
+                ? "Incorrect email or password."
+                : error?.message || "Login failed";
+            setLoginError(message);
+            toast.error(message);
         } finally {
-            setLoading(false);
+            setLoggingIn(false);
         }
     };
 
     const handleLogout = async () => {
         await supabase.auth.signOut();
         setIsAuthenticated(false);
+        setDataLoaded(false);
+        setLastUpdated(null);
         setStats(null);
         setExams([]);
         setUsers([]);
@@ -579,22 +1333,29 @@ const AdminDashboard = () => {
         toast.success("Logged out");
     };
 
+    // Search and status narrow the list; the status counts are taken before
+    // the status filter so each option says what choosing it would show.
+    const examsInScope = useMemo(() => {
+        if (!examSearch.trim()) return exams;
+        const q = examSearch.toLowerCase();
+        return exams.filter(e =>
+            (e.name || '').toLowerCase().includes(q) ||
+            (e.username || '').toLowerCase().includes(q) ||
+            (userById.get(e.user_id)?.email || '').toLowerCase().includes(q)
+        );
+    }, [exams, userById, examSearch]);
+
+    const examStatusCounts = useMemo(() => {
+        const published = examsInScope.filter(e => e.is_published).length;
+        return { all: examsInScope.length, published, unpublished: examsInScope.length - published };
+    }, [examsInScope]);
+
     const filteredExams = useMemo(() => {
-        const emailFor = (userId: string) => users.find(u => u.id === userId)?.email || '';
-        return exams
+        return examsInScope
             .filter(e => {
                 if (filter === 'published') return e.is_published;
                 if (filter === 'unpublished') return !e.is_published;
                 return true;
-            })
-            .filter(e => {
-                if (!examSearch.trim()) return true;
-                const q = examSearch.toLowerCase();
-                return (
-                    (e.name || '').toLowerCase().includes(q) ||
-                    (e.username || '').toLowerCase().includes(q) ||
-                    emailFor(e.user_id).toLowerCase().includes(q)
-                );
             })
             .sort((a, b) => {
                 const order = examSortOrder === 'asc' ? 1 : -1;
@@ -608,9 +1369,9 @@ const AdminDashboard = () => {
                 const bVal = (b[examSortField] || '').toString().toLowerCase();
                 return aVal < bVal ? -order : aVal > bVal ? order : 0;
             });
-    }, [exams, users, filter, examSearch, examSortField, examSortOrder]);
+    }, [examsInScope, filter, examSortField, examSortOrder]);
 
-    const toggleExamSort = (field: 'name' | 'username' | 'created_at' | 'status') => {
+    const toggleExamSort = (field: ExamSortField) => {
         if (examSortField === field) {
             setExamSortOrder(examSortOrder === 'asc' ? 'desc' : 'asc');
         } else {
@@ -619,16 +1380,14 @@ const AdminDashboard = () => {
         }
     };
 
-    const filteredUsers = useMemo(() => {
+    // Same shape as the exams: date range and search first, then the type
+    // counts, then the type filter and sort.
+    const usersInScope = useMemo(() => {
         return users
             .filter(u => {
-                if (userTypeFilter === 'student') return u.user_type === 'student';
-                if (userTypeFilter === 'creator') return u.user_type !== 'student';
-                return true;
-            })
-            .filter(u => {
                 if (!timeFilter) return true;
-                const checkDateStr = timeFilter.type === 'signup' ? u.created_at : u.last_sign_in_at;
+                if (timeFilter.type === 'active' && !isReturningSignIn(u)) return false;
+                const checkDateStr = timeFilter.type === 'signup' ? u.created_at : lastActiveAt(u);
                 if (!checkDateStr) return false;
                 const checkDate = new Date(checkDateStr);
                 return checkDate >= timeFilter.start && checkDate <= timeFilter.end;
@@ -642,84 +1401,231 @@ const AdminDashboard = () => {
                     (u.phone || '').toLowerCase().includes(q) ||
                     (u.id || '').toLowerCase().includes(q)
                 );
+            });
+    }, [users, timeFilter, userSearch]);
+
+    const userTypeCounts = useMemo(() => {
+        const students = usersInScope.filter(u => u.user_type === 'student').length;
+        return { all: usersInScope.length, student: students, creator: usersInScope.length - students };
+    }, [usersInScope]);
+
+    const filteredUsers = useMemo(() => {
+        return usersInScope
+            .filter(u => {
+                if (userTypeFilter === 'student') return u.user_type === 'student';
+                if (userTypeFilter === 'creator') return u.user_type !== 'student';
+                return true;
             })
             .sort((a, b) => {
                 const field = userSortField;
                 const order = userSortOrder === 'asc' ? 1 : -1;
-                
+
                 if (field === 'activity') {
                     const aCount = a.user_type === 'student' ? (a.exams_attempted || 0) : (a.exams_created || 0);
                     const bCount = b.user_type === 'student' ? (b.exams_attempted || 0) : (b.exams_created || 0);
                     return (aCount - bCount) * order;
                 }
 
+                if (field === 'last_login') {
+                    // Never-logged-in sorts as oldest.
+                    const aTime = lastActiveAt(a) ? new Date(lastActiveAt(a)!).getTime() : 0;
+                    const bTime = lastActiveAt(b) ? new Date(lastActiveAt(b)!).getTime() : 0;
+                    return (aTime - bTime) * order;
+                }
+
                 const aVal = (a[field] || '').toString().toLowerCase();
                 const bVal = (b[field] || '').toString().toLowerCase();
                 return aVal < bVal ? -order : aVal > bVal ? order : 0;
             });
-    }, [users, userTypeFilter, timeFilter, userSearch, userSortField, userSortOrder]);
+    }, [usersInScope, userTypeFilter, userSortField, userSortOrder]);
+
+    const toggleUserSort = (field: UserSortField, firstOrder: 'asc' | 'desc') => {
+        if (userSortField === field) setUserSortOrder(userSortOrder === 'asc' ? 'desc' : 'asc');
+        else { setUserSortField(field); setUserSortOrder(firstOrder); }
+    };
 
     if (loading) {
-        return <div className="min-h-screen flex items-center justify-center bg-gray-50">Loading...</div>;
-    }
-
-    if (!isAuthenticated) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-                <SonnerToaster />
-                <Card className="w-full max-w-md shadow-xl">
-                    <CardHeader className="space-y-1">
-                        <CardTitle className="text-2xl font-bold flex items-center gap-2">
-                            <Lock className="w-6 h-6 text-primary" />
-                            Restricted Access
-                        </CardTitle>
-                        <CardDescription>
-                            Enter your admin credentials to continue.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <form onSubmit={handleLogin} className="space-y-4">
-                            <div className="space-y-2">
-                                <Input
-                                    type="text"
-                                    placeholder="Admin ID"
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    className="bg-white"
-                                />
-                            </div>
-                            <div className="space-y-2 relative">
-                                <Input
-                                    type={showPassword ? "text" : "password"}
-                                    placeholder="Password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="bg-white pr-10"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-[10px] text-muted-foreground hover:text-foreground"
-                                >
-                                    {showPassword ? (
-                                        <EyeOff className="h-4 w-4" />
-                                    ) : (
-                                        <Eye className="h-4 w-4" />
-                                    )}
-                                </button>
-                            </div>
-                            <Button type="submit" className="w-full">
-                                Authenticate
-                            </Button>
-                        </form>
-                    </CardContent>
-                </Card>
+            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
+                <BrandMark className="h-12 w-12" />
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading console…
+                </p>
             </div>
         );
     }
 
+    if (!isAuthenticated) {
+        return (
+            <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
+                <SonnerToaster />
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{ background: 'radial-gradient(60rem 28rem at 50% -8%, hsl(252 87% 57% / 0.12), transparent 70%)' }}
+                />
+                <div className="relative w-full max-w-sm">
+                    <div className="mb-8 flex flex-col items-center text-center">
+                        <BrandMark className="h-12 w-12" />
+                        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Admin console</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">Sign in with your MockSetu admin account.</p>
+                    </div>
+                    <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-lg sm:p-7">
+                        <form onSubmit={handleLogin} className="space-y-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="admin-id">Admin ID or email</Label>
+                                <Input
+                                    id="admin-id"
+                                    type="text"
+                                    autoComplete="username"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    autoFocus
+                                    value={username}
+                                    onChange={(e) => { setUsername(e.target.value); setLoginError(""); }}
+                                    className="h-11 bg-background"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="admin-password">Password</Label>
+                                <div className="relative">
+                                    <Input
+                                        id="admin-password"
+                                        type={showPassword ? "text" : "password"}
+                                        autoComplete="current-password"
+                                        value={password}
+                                        onChange={(e) => { setPassword(e.target.value); setLoginError(""); }}
+                                        className="h-11 bg-background pr-11"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        {showPassword ? (
+                                            <EyeOff className="h-4 w-4" />
+                                        ) : (
+                                            <Eye className="h-4 w-4" />
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                            {loginError && (
+                                <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm font-medium text-destructive">
+                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                                    {loginError}
+                                </p>
+                            )}
+                            <Button type="submit" className="h-11 w-full" disabled={loggingIn}>
+                                {loggingIn ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Signing in…
+                                    </>
+                                ) : "Sign in"}
+                            </Button>
+                        </form>
+                    </div>
+                    <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                        <Lock className="h-3 w-3" />
+                        Restricted area
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    const loadingData = !dataLoaded;
+    const userPageCount = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+    const currentUserPage = Math.min(userPage, userPageCount - 1);
+    const pagedUsers = filteredUsers.slice(currentUserPage * PAGE_SIZE, (currentUserPage + 1) * PAGE_SIZE);
+    const examPageCount = Math.max(1, Math.ceil(filteredExams.length / PAGE_SIZE));
+    const currentExamPage = Math.min(examPage, examPageCount - 1);
+    const pagedExams = filteredExams.slice(currentExamPage * PAGE_SIZE, (currentExamPage + 1) * PAGE_SIZE);
+    const userFiltersActive = !!userSearch.trim() || !!timeFilter || userTypeFilter !== 'all';
+    const totalAccounts = stats ? stats.total_creators + stats.total_students : null;
+
+    const clearUserFilters = () => {
+        setUserSearch("");
+        setTimeFilter(null);
+        setUserTypeFilter('all');
+    };
+
+    const renderUserActions = (user: any) => user.user_type !== 'student' && (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Actions for ${user.username || user.email}`}>
+                    <MoreVertical className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Creator permissions</DropdownMenuLabel>
+                <DropdownMenuItem
+                    onClick={() => {
+                        setVerifyTargetUser(user);
+                        setVerifyConfirmOpen(true);
+                    }}
+                >
+                    <VerifiedSeal size={16} className="mr-2" />
+                    {user.is_verified ? 'Remove Blue Tick' : 'Give Blue Tick'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={() => handleSetPaperTypeAccess(user, !user.can_set_paper_type)}
+                >
+                    <FileType className="mr-2 h-4 w-4" />
+                    {user.can_set_paper_type
+                        ? 'Remove Paper Type Field'
+                        : 'Allow Paper Type Field'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={() => handleSetAiImportAccess(user, !user.can_use_ai_import)}
+                >
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    {user.can_use_ai_import
+                        ? 'Remove AI PDF Import'
+                        : 'Allow AI PDF Import'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled className="opacity-50">
+                    <Ban className="mr-2 h-4 w-4" />
+                    Publish/Unpublish
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
+    const renderUserActivity = (user: any) => user.user_type === 'student' ? (
+        (user.exams_attempted || 0) > 0 ? (
+            <button
+                type="button"
+                className="font-medium text-primary hover:underline"
+                title="Sittings where at least one question was answered — see which exams"
+                onClick={() => handleViewAttempts(user)}
+            >
+                {user.exams_attempted} attempted
+            </button>
+        ) : (
+            <span className="text-muted-foreground">0 attempted</span>
+        )
+    ) : (
+        (user.exams_created || 0) > 0 ? (
+            <button
+                type="button"
+                className="font-medium text-primary hover:underline"
+                title="See which exams were created"
+                onClick={() => handleViewCreated(user)}
+            >
+                {user.exams_created} created
+            </button>
+        ) : (
+            <span className="text-muted-foreground">0 created</span>
+        )
+    );
+
     return (
-        <div className="min-h-screen bg-gray-50 p-8">
+        <div className="min-h-screen bg-background">
             <SonnerToaster />
             {/* `path` is deliberately a placeholder, NOT the real route.
                 Anything passed here becomes a string literal in the client
@@ -730,936 +1636,796 @@ const AdminDashboard = () => {
                 (It previously read "/barnwal3008-admin": a hyphen-for-slash typo
                 that also made the old robots.txt rule match nothing.) */}
             <SEO title="Admin | MockSetu" description="Internal admin console." path="/admin" noindex />
-            <div className="max-w-5xl mx-auto space-y-8">
-                <div className="flex items-center justify-between">
-                    <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
-                    <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
-                        <LogOut className="w-4 h-4" />
-                        Sign Out
-                    </Button>
-                </div>
 
-                <Tabs defaultValue="stats" className="w-full">
-                    <TabsList className="mb-2">
-                        <TabsTrigger value="stats">Stats</TabsTrigger>
-                        <TabsTrigger value="config">Config</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="stats" className="space-y-8 mt-2 focus-visible:outline-none">
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Card
-                        className="hover:shadow-lg transition-shadow cursor-pointer border-transparent hover:border-blue-200"
-                        onClick={() => {
-                            setUserTypeFilter('creator');
-                            setTimeFilter(null);
-                            scrollToUsers();
-                        }}
-                    >
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xl font-medium">Total Creators</CardTitle>
-                            <Users className="w-8 h-8 text-blue-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-4xl font-bold text-gray-900">
-                                {stats?.total_creators ?? "-"}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1">
-                                Unique creator accounts
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card 
-                        className="hover:shadow-lg transition-shadow cursor-pointer border-transparent hover:border-green-200"
-                        onClick={() => {
-                            setUserTypeFilter('student');
-                            setTimeFilter(null);
-                            scrollToUsers();
-                        }}
-                    >
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xl font-medium">Total Students</CardTitle>
-                            <UserCheck className="w-8 h-8 text-green-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-4xl font-bold text-gray-900">
-                                {stats?.total_students ?? "-"}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1">
-                                Unique student accounts
-                            </p>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* DAU / MAU Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Card 
-                        className="hover:shadow-lg transition-shadow cursor-pointer border-transparent hover:border-orange-200"
-                        onClick={() => {
-                            const now = new Date();
-                            const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                            setTimeFilter({ type: 'active', start: startOfDay, end: now, label: 'Active Today (DAU)' });
-                            setUserTypeFilter('all');
-                            scrollToUsers();
-                        }}
-                    >
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xl font-medium">DAU</CardTitle>
-                            <Activity className="w-8 h-8 text-orange-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-4xl font-bold text-gray-900">
-                                {derivedAnalytics.dau}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1">
-                                Daily active users (today)
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card 
-                        className="hover:shadow-lg transition-shadow cursor-pointer border-transparent hover:border-indigo-200"
-                        onClick={() => {
-                            const now = new Date();
-                            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-                            setTimeFilter({ type: 'active', start: startOfMonth, end: now, label: 'Active This Month (MAU)' });
-                            setUserTypeFilter('all');
-                            scrollToUsers();
-                        }}
-                    >
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-xl font-medium">MAU</CardTitle>
-                            <TrendingUp className="w-8 h-8 text-indigo-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-4xl font-bold text-gray-900">
-                                {derivedAnalytics.mau}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1">
-                                Monthly active users (this month)
-                            </p>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <div className="space-y-8">
-                    {/* Signup Trend Chart */}
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <div>
-                                <CardTitle className="text-xl font-medium">New Signups Trend</CardTitle>
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {trendTab === 'month' ? 'Daily signups this month' : 'Monthly signups this year'}
-                                </p>
-                            </div>
-                            <div className="flex bg-gray-100 rounded-lg p-0.5">
-                                <button
-                                    onClick={() => setTrendTab('month')}
-                                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                                        trendTab === 'month'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
-                                    }`}
-                                >
-                                    Month
-                                </button>
-                                <button
-                                    onClick={() => setTrendTab('year')}
-                                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                                        trendTab === 'year'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
-                                    }`}
-                                >
-                                    Year
-                                </button>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="h-[280px]">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <AreaChart 
-                                        data={trendTab === 'month' ? derivedAnalytics.monthly_trend : derivedAnalytics.yearly_trend}
-                                        onClick={(e) => {
-                                            if (e && e.activePayload && e.activePayload.length > 0) {
-                                                const data = e.activePayload[0].payload;
-                                                const date = new Date(data.day || data.month);
-                                                let start, end, label;
-                                                if (trendTab === 'month') {
-                                                    start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                                                    end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
-                                                    label = `Signups on ${data.label}`;
-                                                } else {
-                                                    start = new Date(date.getFullYear(), date.getMonth(), 1);
-                                                    end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
-                                                    label = `Signups in ${data.label} ${date.getFullYear()}`;
-                                                }
-                                                setTimeFilter({ type: 'signup', start, end, label });
-                                                setUserTypeFilter('all');
-                                                scrollToUsers();
-                                            }
-                                        }}
-                                        className="cursor-pointer"
-                                    >
-                                        <defs>
-                                            <linearGradient id="signupGradient" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
-                                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                                            </linearGradient>
-                                        </defs>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                                        <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke="#9ca3af" />
-                                        <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#9ca3af" />
-                                        <Tooltip
-                                            contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '13px' }}
-                                            formatter={(value: any) => [value, 'Signups']}
-                                        />
-                                        <Area
-                                            type="monotone"
-                                            dataKey="signups"
-                                            stroke="#6366f1"
-                                            strokeWidth={2}
-                                            fill="url(#signupGradient)"
-                                            dot={{ r: 3, fill: '#6366f1' }}
-                                            activeDot={{ r: 5, fill: '#6366f1' }}
-                                        />
-                                    </AreaChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Active Users Trend Chart */}
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <div>
-                                <CardTitle className="text-xl font-medium">Active Users Trend</CardTitle>
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {activeTrendTab === 'dau' ? 'Daily active users this month' : 'Monthly active users this year'}
-                                </p>
-                            </div>
-                            <div className="flex bg-gray-100 rounded-lg p-0.5">
-                                <button
-                                    onClick={() => setActiveTrendTab('dau')}
-                                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                                        activeTrendTab === 'dau'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
-                                    }`}
-                                >
-                                    DAU
-                                </button>
-                                <button
-                                    onClick={() => setActiveTrendTab('mau')}
-                                    className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                                        activeTrendTab === 'mau'
-                                            ? 'bg-white text-gray-900 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
-                                    }`}
-                                >
-                                    MAU
-                                </button>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="h-[280px]">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <AreaChart 
-                                        data={activeTrendTab === 'dau' ? derivedAnalytics.active_daily_trend : derivedAnalytics.active_monthly_trend}
-                                        onClick={(e) => {
-                                            if (e && e.activePayload && e.activePayload.length > 0) {
-                                                const data = e.activePayload[0].payload;
-                                                const date = new Date(data.day || data.month);
-                                                let start, end, label;
-                                                if (activeTrendTab === 'dau') {
-                                                    start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                                                    end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
-                                                    label = `Active Users on ${data.label}`;
-                                                } else {
-                                                    start = new Date(date.getFullYear(), date.getMonth(), 1);
-                                                    end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
-                                                    label = `Active Users in ${data.label} ${date.getFullYear()}`;
-                                                }
-                                                setTimeFilter({ type: 'active', start, end, label });
-                                                setUserTypeFilter('all');
-                                                scrollToUsers();
-                                            }
-                                        }}
-                                        className="cursor-pointer"
-                                    >
-                                        <defs>
-                                            <linearGradient id="activeGradient" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
-                                                <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
-                                            </linearGradient>
-                                        </defs>
-                                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                                        <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke="#9ca3af" />
-                                        <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#9ca3af" />
-                                        <Tooltip
-                                            contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '13px' }}
-                                            formatter={(value: any) => [value, 'Active Users']}
-                                        />
-                                        <Area
-                                            type="monotone"
-                                            dataKey="active"
-                                            stroke="#f97316"
-                                            strokeWidth={2}
-                                            fill="url(#activeGradient)"
-                                            dot={{ r: 3, fill: '#f97316' }}
-                                            activeDot={{ r: 5, fill: '#f97316' }}
-                                        />
-                                    </AreaChart>
-                                </ResponsiveContainer>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* Users Management */}
-                <div className="space-y-4" ref={usersTableRef}>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div>
-                            <div 
-                                className="flex items-center gap-2 cursor-pointer select-none group"
-                                onClick={() => setUsersExpanded(!usersExpanded)}
-                            >
-                                <div className="p-1 rounded hover:bg-gray-200 transition-colors">
-                                    {usersExpanded ? <ChevronDown className="h-5 w-5 text-gray-700" /> : <ChevronRight className="h-5 w-5 text-gray-700" />}
-                                </div>
-                                <h2 className="text-2xl font-bold text-gray-900">Users Management</h2>
-                                {timeFilter && (
-                                    <div className="flex items-center gap-1.5 bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full text-xs font-medium border border-indigo-200">
-                                        <span>{timeFilter.label}</span>
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); setTimeFilter(null); }}
-                                            className="p-0.5 hover:bg-indigo-200 rounded-full transition-colors ml-1"
-                                            title="Clear filter"
-                                        >
-                                            <X className="h-3 w-3" />
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1 pl-9">
-                                Total: {filteredUsers.length} |
-                                Students: {filteredUsers.filter(u => u.user_type === 'student').length} |
-                                Creators: {filteredUsers.filter(u => u.user_type !== 'student').length}
-                            </p>
+            <Tabs value={section} onValueChange={(value) => setSection(value as Section)}>
+                <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+                    {/* One TabsList for every width: below lg it wraps onto its
+                        own row under the brand; from lg it sits inline. */}
+                    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:px-8">
+                        <div className="order-1 flex h-14 items-center gap-2.5 sm:h-16">
+                            <BrandMark className="h-8 w-8" />
+                            <span className="text-[15px] font-bold tracking-tight text-foreground">
+                                Mock<span className="bg-gradient-to-r from-[#6C3EF4] to-[#A855F7] bg-clip-text text-transparent">Setu</span>
+                            </span>
+                            <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Admin
+                            </span>
                         </div>
-                        {usersExpanded && (
-                            <div className="flex items-center gap-3">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                <Input
-                                    placeholder="Search by email, username, or phone..."
-                                    value={userSearch}
-                                    onChange={(e) => setUserSearch(e.target.value)}
-                                    className="pl-9 w-[300px] bg-white"
+
+                        <div className="order-2 ml-auto flex items-center gap-1 sm:gap-2 lg:order-3">
+                            {lastUpdated && (
+                                <span className="hidden text-xs text-muted-foreground md:inline">
+                                    Updated {format(lastUpdated, 'h:mm a')}
+                                </span>
+                            )}
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-9 w-9"
+                                onClick={handleRefresh}
+                                disabled={refreshing || loadingData}
+                                aria-label="Refresh data"
+                                title="Refresh data"
+                            >
+                                <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={handleLogout} className="h-9 gap-2" aria-label="Sign out">
+                                <LogOut className="h-4 w-4" />
+                                <span className="hidden sm:inline">Sign out</span>
+                            </Button>
+                        </div>
+
+                        <nav aria-label="Admin sections" className="order-3 w-full pb-3 lg:order-2 lg:ml-4 lg:w-auto lg:pb-0">
+                            <TabsList className="grid h-auto w-full grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1 lg:flex lg:w-auto">
+                                {SECTIONS.map(({ value, label, icon: Icon }) => (
+                                    <TabsTrigger
+                                        key={value}
+                                        value={value}
+                                        className="flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground sm:flex-row sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                                    >
+                                        <Icon className="h-4 w-4" />
+                                        {label}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </nav>
+                    </div>
+                </header>
+
+                {/* Refetch keeps the frame: the current numbers dim while the
+                    new ones load, rather than collapsing into skeletons. */}
+                <main className={cn("mx-auto max-w-7xl px-4 py-6 transition-opacity sm:px-6 sm:py-8 lg:px-8", refreshing && "opacity-60")}>
+
+                    {/* ── Overview ─────────────────────────────────────── */}
+                    <TabsContent value="overview" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader
+                            title="Overview"
+                            description={format(new Date(), 'EEEE, d MMMM yyyy')}
+                        />
+
+                        <div className="grid gap-4 lg:grid-cols-3">
+                            <MetricGroup
+                                icon={Users}
+                                title="Audience"
+                                tone="bg-blue-50 text-blue-600"
+                                hint={totalAccounts !== null && `${formatCount(totalAccounts)} accounts`}
+                            >
+                                <Metric
+                                    label="Creators"
+                                    value={loadingData ? undefined : stats?.total_creators ?? null}
+                                    caption={totalAccounts !== null && `${percentOf(stats!.total_creators, totalAccounts)} of accounts`}
+                                    onClick={() => showUsers({ type: 'creator' })}
                                 />
-                            </div>
-                            <div className="w-[160px]">
-                                <Select value={userTypeFilter} onValueChange={(val: any) => setUserTypeFilter(val)}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Filter Type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Users</SelectItem>
-                                        <SelectItem value="student">Students Only</SelectItem>
-                                        <SelectItem value="creator">Creators Only</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <Popover open={customFilterOpen} onOpenChange={setCustomFilterOpen}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" className="flex items-center gap-2 border-gray-200">
-                                        <Filter className="h-4 w-4 text-gray-500" />
-                                        Custom Filter
+                                <Metric
+                                    label="Students"
+                                    value={loadingData ? undefined : stats?.total_students ?? null}
+                                    caption={totalAccounts !== null && `${percentOf(stats!.total_students, totalAccounts)} of accounts`}
+                                    onClick={() => showUsers({ type: 'student' })}
+                                />
+                            </MetricGroup>
+
+                            <MetricGroup icon={UserPlus} title="Growth" tone="bg-violet-50 text-violet-600" hint="New sign-ups">
+                                <Metric
+                                    label="Today"
+                                    value={loadingData ? undefined : derivedAnalytics.signups_today}
+                                    caption={!loadingData && <Delta value={derivedAnalytics.signups_today - derivedAnalytics.signups_yesterday} against="vs yesterday" />}
+                                    onClick={() => {
+                                        const now = new Date();
+                                        showUsers({ time: { type: 'signup', start: startOfDay(now), end: endOfDay(now), label: 'Signed up today' } });
+                                    }}
+                                />
+                                <Metric
+                                    label="This month"
+                                    value={loadingData ? undefined : derivedAnalytics.signups_month}
+                                    caption={!loadingData && <Delta value={derivedAnalytics.signups_month - derivedAnalytics.signups_prev_month_to_date} against="vs last month" />}
+                                    onClick={() => {
+                                        const now = new Date();
+                                        showUsers({ time: { type: 'signup', start: startOfMonth(now), end: endOfDay(now), label: 'Signed up this month' } });
+                                    }}
+                                />
+                            </MetricGroup>
+
+                            <MetricGroup icon={Activity} title="Engagement" tone="bg-orange-50 text-orange-600" hint="Returning users">
+                                <Metric
+                                    label="Daily active"
+                                    value={loadingData ? undefined : derivedAnalytics.dau}
+                                    caption={!loadingData && `${percentOf(derivedAnalytics.dau, derivedAnalytics.mau)} of monthly`}
+                                    onClick={() => {
+                                        const now = new Date();
+                                        showUsers({ time: { type: 'active', start: startOfDay(now), end: endOfDay(now), label: 'Active today' } });
+                                    }}
+                                />
+                                <Metric
+                                    label="Monthly active"
+                                    value={loadingData ? undefined : derivedAnalytics.mau}
+                                    caption={!loadingData && `${percentOf(derivedAnalytics.mau, users.length)} of all users`}
+                                    onClick={() => {
+                                        const now = new Date();
+                                        showUsers({ time: { type: 'active', start: startOfMonth(now), end: endOfDay(now), label: 'Active this month' } });
+                                    }}
+                                />
+                            </MetricGroup>
+                        </div>
+                        <p className="-mt-2 text-xs text-muted-foreground">
+                            Active counts use each account&rsquo;s most recent visit. A visit on the day an account signs up doesn&rsquo;t count.
+                        </p>
+
+                        <div className="grid gap-4 lg:grid-cols-2">
+                            <TrendCard
+                                title="New sign-ups"
+                                description={trendTab === 'month' ? 'Daily sign-ups this month' : 'Monthly sign-ups this year'}
+                                data={trendTab === 'month' ? derivedAnalytics.monthly_trend : derivedAnalytics.yearly_trend}
+                                gradientId="signupWash"
+                                storageKey="mocksetu.admin.signupTrend.lines"
+                                range={trendTab}
+                                onRangeChange={setTrendTab}
+                                onPointClick={(point, type) => handleTrendPoint('signup', trendTab, point, type)}
+                                loading={loadingData}
+                            />
+                            <TrendCard
+                                title="Active users"
+                                description={activeTrendTab === 'month' ? 'Returning users by day of their latest visit' : 'Returning users by month of their latest visit'}
+                                data={activeTrendTab === 'month' ? derivedAnalytics.active_daily_trend : derivedAnalytics.active_monthly_trend}
+                                gradientId="activeWash"
+                                storageKey="mocksetu.admin.activeTrend.lines"
+                                range={activeTrendTab}
+                                onRangeChange={setActiveTrendTab}
+                                onPointClick={(point, type) => handleTrendPoint('active', activeTrendTab, point, type)}
+                                loading={loadingData}
+                            />
+                        </div>
+
+                        <div className="grid gap-4 lg:grid-cols-5">
+                            <Panel className="lg:col-span-3">
+                                <header className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-foreground">Latest sign-ups</h2>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">Newest accounts first</p>
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="gap-1 text-muted-foreground"
+                                        onClick={() => {
+                                            setUserSortField('created_at');
+                                            setUserSortOrder('desc');
+                                            showUsers({});
+                                        }}
+                                    >
+                                        View all
+                                        <ChevronRight className="h-4 w-4" />
                                     </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-4" align="end">
-                                    <div className="space-y-4">
-                                        <div className="space-y-2">
-                                            <label className="text-sm font-medium">Filter By</label>
-                                            <Select value={customDateType} onValueChange={(val: any) => setCustomDateType(val)}>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select type" />
+                                </header>
+                                {loadingData ? (
+                                    <ListSkeleton rows={5} />
+                                ) : recentSignups.length === 0 ? (
+                                    <EmptyState icon={Inbox} title="No accounts yet" />
+                                ) : (
+                                    <ul className="mt-2 divide-y divide-border/60 px-1 pb-2 sm:px-2">
+                                        {recentSignups.map(user => (
+                                            <li key={user.id} className="flex items-center gap-3 px-3 py-2.5">
+                                                <div className="min-w-0 flex-1"><UserIdentity user={user} /></div>
+                                                <span className="hidden sm:inline-flex"><TypeBadge user={user} /></span>
+                                                <time
+                                                    dateTime={user.created_at}
+                                                    title={format(new Date(user.created_at), "d MMM yyyy, h:mm a")}
+                                                    className="shrink-0 text-xs text-muted-foreground"
+                                                >
+                                                    {timeAgo(user.created_at)}
+                                                </time>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </Panel>
+
+                            <Panel className="p-4 sm:p-5 lg:col-span-2">
+                                <header className="flex items-center justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-base font-semibold text-foreground">Exam library</h2>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">Across all creators</p>
+                                    </div>
+                                    <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground" onClick={() => showExams('all')}>
+                                        Manage
+                                        <ChevronRight className="h-4 w-4" />
+                                    </Button>
+                                </header>
+                                {loadingData ? (
+                                    <div className="mt-5 space-y-3">
+                                        <Skeleton className="h-8 w-24" />
+                                        <Skeleton className="h-2 w-full" />
+                                        <Skeleton className="h-16 w-full" />
+                                    </div>
+                                ) : (
+                                    <>
+                                        <p className="mt-4 text-[28px] font-semibold leading-none tracking-tight text-foreground">
+                                            {formatCount(librarySummary.total)}
+                                            <span className="ml-2 text-sm font-normal tracking-normal text-muted-foreground">exams</span>
+                                        </p>
+                                        <div
+                                            role="img"
+                                            aria-label={`${librarySummary.published} of ${librarySummary.total} exams published`}
+                                            className="mt-4 h-2 overflow-hidden rounded-full bg-emerald-100"
+                                        >
+                                            <div
+                                                className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+                                                style={{ width: librarySummary.total ? `${(librarySummary.published / librarySummary.total) * 100}%` : '0%' }}
+                                            />
+                                        </div>
+                                        <div className="mt-3 grid grid-cols-2 gap-1">
+                                            <button type="button" onClick={() => showExams('published')} className="rounded-lg p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                                                    Published
+                                                </span>
+                                                <span className="mt-0.5 block text-lg font-semibold text-foreground">{formatCount(librarySummary.published)}</span>
+                                            </button>
+                                            <button type="button" onClick={() => showExams('unpublished')} className="rounded-lg p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                    <span className="h-2 w-2 rounded-full bg-emerald-100 ring-1 ring-emerald-300" />
+                                                    Drafts
+                                                </span>
+                                                <span className="mt-0.5 block text-lg font-semibold text-foreground">{formatCount(librarySummary.drafts)}</span>
+                                            </button>
+                                        </div>
+                                        <dl className="mt-3 space-y-2.5 border-t border-border/60 pt-4 text-sm">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <dt className="text-muted-foreground">Creators with an exam</dt>
+                                                <dd className="font-medium tabular-nums text-foreground">
+                                                    {formatCount(librarySummary.creatorsWithExams)} of {formatCount(librarySummary.creators)}
+                                                </dd>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <dt className="text-muted-foreground">Student attempts</dt>
+                                                <dd className="font-medium tabular-nums text-foreground">{formatCount(librarySummary.studentAttempts)}</dd>
+                                            </div>
+                                        </dl>
+                                    </>
+                                )}
+                            </Panel>
+                        </div>
+                    </TabsContent>
+
+                    {/* ── Users ────────────────────────────────────────── */}
+                    <TabsContent value="users" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader
+                            title="Users"
+                            description={loadingData ? "Loading accounts…" : `${formatCount(users.length)} accounts · grant creator permissions and review activity`}
+                        />
+
+                        <Panel className="overflow-hidden">
+                            <div ref={usersListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                    <SearchInput value={userSearch} onChange={setUserSearch} placeholder="Search email, username, phone" />
+                                    <div className="flex gap-2">
+                                        <Popover open={customFilterOpen} onOpenChange={setCustomFilterOpen}>
+                                            <PopoverTrigger asChild>
+                                                <Button variant="outline" className={cn("h-10 flex-1 gap-2 sm:flex-none", timeFilter && "border-primary/40 text-primary")}>
+                                                    <CalendarIcon className="h-4 w-4" />
+                                                    Date range
+                                                </Button>
+                                            </PopoverTrigger>
+                                            {/* Capped to the space Radix measures, so on a phone the
+                                                calendar scrolls inside the popover instead of pushing
+                                                Apply below the fold. */}
+                                            <PopoverContent
+                                                className="max-h-[var(--radix-popover-content-available-height)] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0"
+                                                align="end"
+                                                collisionPadding={16}
+                                            >
+                                                <div className="space-y-3 p-3">
+                                                    <SegmentedControl
+                                                        label="Date to filter by"
+                                                        className="w-full"
+                                                        value={customDateType}
+                                                        onChange={setCustomDateType}
+                                                        options={[{ value: 'signup', label: 'Signed up' }, { value: 'active', label: 'Last active' }]}
+                                                    />
+                                                    <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                                                        {([
+                                                            ['today', 'Today'],
+                                                            ['7d', 'Last 7 days'],
+                                                            ['30d', 'Last 30 days'],
+                                                            ['month', 'This month'],
+                                                            ['year', 'This year'],
+                                                        ] as const).map(([preset, label]) => (
+                                                            <button
+                                                                key={preset}
+                                                                type="button"
+                                                                onClick={() => applyDatePreset(preset)}
+                                                                className="rounded-md px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            >
+                                                                {label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                <div className="border-t border-border/60 p-3">
+                                                    <p className="mb-1 text-xs font-medium text-muted-foreground">Custom range</p>
+                                                    <Calendar
+                                                        initialFocus
+                                                        mode="range"
+                                                        defaultMonth={customDateRange?.from}
+                                                        selected={customDateRange}
+                                                        onSelect={setCustomDateRange}
+                                                        numberOfMonths={isMobile ? 1 : 2}
+                                                        className="p-0"
+                                                    />
+                                                    <Button className="mt-3 w-full" onClick={applyCustomFilter} disabled={!customDateRange?.from || !customDateRange?.to}>
+                                                        Apply range
+                                                    </Button>
+                                                </div>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <div className="flex-1 lg:hidden">
+                                            <Select
+                                                value={`${userSortField}:${userSortOrder}`}
+                                                onValueChange={(value) => {
+                                                    const [field, order] = value.split(':') as [UserSortField, 'asc' | 'desc'];
+                                                    setUserSortField(field);
+                                                    setUserSortOrder(order);
+                                                }}
+                                            >
+                                                <SelectTrigger className="h-10" aria-label="Sort users">
+                                                    <SelectValue placeholder="Sort" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="signup">Signups Date</SelectItem>
-                                                    <SelectItem value="active">Last Active Date</SelectItem>
+                                                    <SelectItem value="created_at:desc">Newest first</SelectItem>
+                                                    <SelectItem value="created_at:asc">Oldest first</SelectItem>
+                                                    <SelectItem value="last_login:desc">Recently active</SelectItem>
+                                                    <SelectItem value="activity:desc">Most activity</SelectItem>
+                                                    <SelectItem value="email:asc">Email A–Z</SelectItem>
+                                                    <SelectItem value="user_type:asc">Role</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="space-y-2">
-                                            <label className="text-sm font-medium">Date Range</label>
-                                            <div className="border rounded-md p-1">
-                                                <Calendar
-                                                    initialFocus
-                                                    mode="range"
-                                                    defaultMonth={customDateRange?.from}
-                                                    selected={customDateRange}
-                                                    onSelect={setCustomDateRange}
-                                                    numberOfMonths={2}
-                                                />
-                                            </div>
-                                        </div>
-                                        <Button className="w-full" onClick={applyCustomFilter}>
-                                            Apply Filter
-                                        </Button>
                                     </div>
-                                </PopoverContent>
-                            </Popover>
-                        </div>
-                        )}
-                    </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <SegmentedControl
+                                        label="Account type"
+                                        className="w-full sm:w-auto"
+                                        value={userTypeFilter}
+                                        onChange={setUserTypeFilter}
+                                        options={[
+                                            { value: 'all', label: 'All', count: userTypeCounts.all },
+                                            { value: 'student', label: 'Students', count: userTypeCounts.student },
+                                            { value: 'creator', label: 'Creators', count: userTypeCounts.creator },
+                                        ]}
+                                    />
+                                    {timeFilter && (
+                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 py-1 pl-2.5 pr-1 text-xs font-medium text-primary">
+                                            <CalendarIcon className="h-3 w-3" />
+                                            {timeFilter.label}
+                                            <button
+                                                type="button"
+                                                onClick={() => setTimeFilter(null)}
+                                                className="rounded-full p-0.5 transition-colors hover:bg-primary/10"
+                                                aria-label="Clear date filter"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </span>
+                                    )}
+                                    {userFiltersActive && (
+                                        <button type="button" onClick={clearUserFilters} className="px-1 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                                            Clear all
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
 
-                    {usersExpanded && (
-                        <div className="bg-white rounded-lg shadow overflow-hidden">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm text-gray-500">
-                                <thead className="bg-gray-50 text-xs uppercase text-gray-700">
-                                    <tr>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => {
-                                                    if (userSortField === 'email') setUserSortOrder(userSortOrder === 'asc' ? 'desc' : 'asc');
-                                                    else { setUserSortField('email'); setUserSortOrder('asc'); }
-                                                }}
-                                            >
-                                                Email
-                                                {userSortField === 'email' ? (
-                                                    userSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">Username</th>
-                                        <th scope="col" className="px-6 py-3">Phone</th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => {
-                                                    if (userSortField === 'user_type') setUserSortOrder(userSortOrder === 'asc' ? 'desc' : 'asc');
-                                                    else { setUserSortField('user_type'); setUserSortOrder('asc'); }
-                                                }}
-                                            >
-                                                Type
-                                                {userSortField === 'user_type' ? (
-                                                    userSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => {
-                                                    if (userSortField === 'activity') setUserSortOrder(userSortOrder === 'asc' ? 'desc' : 'asc');
-                                                    else { setUserSortField('activity'); setUserSortOrder('desc'); }
-                                                }}
-                                            >
-                                                Activity
-                                                {userSortField === 'activity' ? (
-                                                    userSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => {
-                                                    if (userSortField === 'created_at') setUserSortOrder(userSortOrder === 'asc' ? 'desc' : 'asc');
-                                                    else { setUserSortField('created_at'); setUserSortOrder('desc'); }
-                                                }}
-                                            >
-                                                Created At
-                                                {userSortField === 'created_at' ? (
-                                                    userSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3 text-right pr-10 w-[80px] sticky right-0 bg-gray-50 z-10 shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.05)] border-l border-gray-200">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200 border-t border-gray-200">
-                                    {(() => {
-                                        if (filteredUsers.length === 0) {
-                                            return (
+                            {loadingData ? (
+                                <ListSkeleton />
+                            ) : filteredUsers.length === 0 ? (
+                                userFiltersActive ? (
+                                    <EmptyState
+                                        icon={SearchX}
+                                        title="No users match these filters"
+                                        description="Try a different search or date range."
+                                        action={<Button variant="outline" size="sm" onClick={clearUserFilters}>Clear filters</Button>}
+                                    />
+                                ) : (
+                                    <EmptyState icon={Inbox} title="No users found." />
+                                )
+                            ) : (
+                                <>
+                                    {/* Desktop: a sortable table. */}
+                                    <div className="hidden overflow-x-auto lg:block">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="border-b border-border/60 bg-muted/40 text-xs text-muted-foreground">
                                                 <tr>
-                                                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
-                                                        No users found.
-                                                    </td>
+                                                    <SortHeader label="User" active={userSortField === 'email'} order={userSortOrder} onClick={() => toggleUserSort('email', 'asc')} className="pl-5" />
+                                                    <th scope="col" className="px-4 py-3 font-medium">Phone</th>
+                                                    <SortHeader label="Role" active={userSortField === 'user_type'} order={userSortOrder} onClick={() => toggleUserSort('user_type', 'asc')} />
+                                                    <SortHeader label="Activity" active={userSortField === 'activity'} order={userSortOrder} onClick={() => toggleUserSort('activity', 'desc')} />
+                                                    <SortHeader label="Joined" active={userSortField === 'created_at'} order={userSortOrder} onClick={() => toggleUserSort('created_at', 'desc')} />
+                                                    <SortHeader label="Last active" title="Most recent sign-in or app visit" active={userSortField === 'last_login'} order={userSortOrder} onClick={() => toggleUserSort('last_login', 'desc')} />
+                                                    <th scope="col" className="w-14 px-2 py-3"><span className="sr-only">Actions</span></th>
                                                 </tr>
-                                            );
-                                        }
+                                            </thead>
+                                            <tbody className="divide-y divide-border/60">
+                                                {pagedUsers.map((user) => (
+                                                    <tr key={user.id} className="transition-colors hover:bg-muted/30">
+                                                        <td className="max-w-[300px] py-3 pl-5 pr-4"><UserIdentity user={user} /></td>
+                                                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{user.phone || "—"}</td>
+                                                        <td className="px-4 py-3"><RoleBadges user={user} /></td>
+                                                        <td className="whitespace-nowrap px-4 py-3">{renderUserActivity(user)}</td>
+                                                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDay(user.created_at)}</td>
+                                                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground"><LastActive user={user} /></td>
+                                                        <td className="px-2 py-3 text-right">{renderUserActions(user)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
 
-                                        return filteredUsers.map((user) => (
-                                            <tr key={user.id} className="hover:bg-gray-50 group">
-                                                <td className="px-6 py-4 font-medium text-gray-900">
-                                                    <div className="flex items-center gap-1.5">
-                                                        {user.email || "—"}
-                                                        {(() => {
-                                                            const tier = getVerificationTier({ email: user.email, is_admin_gold: user.is_admin_gold, is_verified: user.is_verified });
-                                                            return tier && <VerifiedBadge size={16} tier={tier} />;
-                                                        })()}
+                                    {/* Phones and tablets: one card per account. */}
+                                    <ul className="divide-y divide-border/60 lg:hidden">
+                                        {pagedUsers.map((user) => (
+                                            <li key={user.id} className="p-4">
+                                                <div className="flex items-start gap-2">
+                                                    <div className="min-w-0 flex-1"><UserIdentity user={user} /></div>
+                                                    {renderUserActions(user)}
+                                                </div>
+                                                <div className="mt-3"><RoleBadges user={user} /></div>
+                                                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-muted/40 px-3 py-2.5 text-xs">
+                                                    <div className="min-w-0">
+                                                        <dt className="text-muted-foreground">Activity</dt>
+                                                        <dd className="mt-0.5">{renderUserActivity(user)}</dd>
                                                     </div>
-                                                </td>
-                                                <td className="px-6 py-4 text-sm text-gray-900">
-                                                    {user.username || "—"}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm">
-                                                    {user.phone || "—"}
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                                                            user.user_type === 'student'
-                                                                ? "bg-blue-50 text-blue-700 ring-blue-600/20"
-                                                                : "bg-purple-50 text-purple-700 ring-purple-600/20"
-                                                        }`}>
-                                                            {user.user_type === 'student' ? 'Student' : 'Creator'}
-                                                        </span>
-                                                        {/* Who has the paper type field, visible without
-                                                            opening every action menu to find out. */}
-                                                        {user.can_set_paper_type && (
-                                                            <span
-                                                                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20"
-                                                                title="Can tag exams as Mock or Previous Year"
-                                                            >
-                                                                <FileType className="h-3 w-3" />
-                                                                Paper type
-                                                            </span>
-                                                        )}
-                                                        {user.can_use_ai_import && (
-                                                            <span
-                                                                className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-1 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-600/20"
-                                                                title="Can import questions from a PDF with Gemini"
-                                                            >
-                                                                <Sparkles className="h-3 w-3" />
-                                                                AI import
-                                                            </span>
-                                                        )}
+                                                    <div className="min-w-0">
+                                                        <dt className="text-muted-foreground">Joined</dt>
+                                                        <dd className="mt-0.5 font-medium text-foreground">{formatDay(user.created_at)}</dd>
                                                     </div>
-                                                </td>
-                                                <td className="px-6 py-4 text-sm text-gray-500">
-                                                    {user.user_type === 'student' ? (
-                                                        (user.exams_attempted || 0) > 0 ? (
-                                                            <button
-                                                                className="text-indigo-600 font-medium hover:text-indigo-800 hover:underline"
-                                                                title="Sittings where at least one question was answered — see which exams"
-                                                                onClick={() => handleViewAttempts(user)}
-                                                            >
-                                                                {user.exams_attempted} Attempted
-                                                            </button>
-                                                        ) : (
-                                                            '0 Attempted'
-                                                        )
-                                                    ) : (
-                                                        (user.exams_created || 0) > 0 ? (
-                                                            <button
-                                                                className="text-indigo-600 font-medium hover:text-indigo-800 hover:underline"
-                                                                title="See which exams were created"
-                                                                onClick={() => handleViewCreated(user)}
-                                                            >
-                                                                {user.exams_created} Created
-                                                            </button>
-                                                        ) : (
-                                                            '0 Created'
-                                                        )
-                                                    )}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm">
-                                                    {new Date(user.created_at).toLocaleDateString('en-IN', {
-                                                        day: '2-digit', month: 'short', year: 'numeric'
-                                                    })}
-                                                </td>
-                                                <td className="px-6 py-4 pr-10 text-right sticky right-0 bg-white group-hover:bg-gray-50 z-10 shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.05)] border-l border-gray-200">
-                                                    {user.user_type !== 'student' && (
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                    <MoreVertical className="h-4 w-4" />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                <DropdownMenuItem
-                                                                    onClick={() => {
-                                                                        setVerifyTargetUser(user);
-                                                                        setVerifyConfirmOpen(true);
-                                                                    }}
-                                                                >
-                                                                    <VerifiedSeal size={16} className="mr-2" />
-                                                                    {user.is_verified ? 'Remove Blue Tick' : 'Give Blue Tick'}
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuItem
-                                                                    onClick={() => handleSetPaperTypeAccess(user, !user.can_set_paper_type)}
-                                                                >
-                                                                    <FileType className="mr-2 h-4 w-4" />
-                                                                    {user.can_set_paper_type
-                                                                        ? 'Remove Paper Type Field'
-                                                                        : 'Allow Paper Type Field'}
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuItem
-                                                                    onClick={() => handleSetAiImportAccess(user, !user.can_use_ai_import)}
-                                                                >
-                                                                    <Sparkles className="mr-2 h-4 w-4" />
-                                                                    {user.can_use_ai_import
-                                                                        ? 'Remove AI PDF Import'
-                                                                        : 'Allow AI PDF Import'}
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuItem disabled className="opacity-50">
-                                                                    <Ban className="mr-2 h-4 w-4" />
-                                                                    Publish/Unpublish
-                                                                </DropdownMenuItem>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ));
-                                    })()}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    )}
-                </div>
+                                                    <div className="min-w-0">
+                                                        <dt className="text-muted-foreground">Last active</dt>
+                                                        <dd className="mt-0.5 font-medium text-foreground"><LastActive user={user} /></dd>
+                                                    </div>
+                                                </dl>
+                                            </li>
+                                        ))}
+                                    </ul>
+
+                                    <Pager page={currentUserPage} pageCount={userPageCount} total={filteredUsers.length} noun="users" onPage={changeUserPage} />
+                                </>
+                            )}
+                        </Panel>
                     </TabsContent>
 
-                    <TabsContent value="config" className="space-y-8 mt-2 focus-visible:outline-none">
+                    {/* ── Exams ────────────────────────────────────────── */}
+                    <TabsContent value="exams" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader
+                            title="Exams"
+                            description={loadingData
+                                ? "Loading exams…"
+                                : `${formatCount(exams.length)} exams · ${formatCount(librarySummary.published)} published · ${formatCount(librarySummary.drafts)} drafts`}
+                        />
 
-                {/* Exam Categories Management */}
-                <div className="space-y-4">
-                    <div>
-                        <div
-                            className="flex items-center gap-2 cursor-pointer select-none group"
-                            onClick={() => setCategoriesExpanded(!categoriesExpanded)}
-                        >
-                            <div className="p-1 rounded hover:bg-gray-200 transition-colors">
-                                {categoriesExpanded ? <ChevronDown className="h-5 w-5 text-gray-700" /> : <ChevronRight className="h-5 w-5 text-gray-700" />}
-                            </div>
-                            <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                                <Tag className="h-5 w-5 text-primary" />
-                                Exam Categories
-                            </h2>
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1 pl-9">
-                            {categories.length} categor{categories.length === 1 ? 'y' : 'ies'} available to creators when they create or edit an exam.
-                        </p>
-                    </div>
-
-                    {categoriesExpanded && (
-                        <div className="bg-white rounded-lg shadow p-6 space-y-6">
-                            {/* Add new category */}
-                            <div>
-                                <label className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                    Create a new category
-                                </label>
-                                <div className="flex items-center gap-3 mt-2 max-w-lg">
-                                    <Input
-                                        placeholder="e.g. NEET, UPSC CSE, SSC CGL..."
-                                        value={newCategoryName}
-                                        onChange={(e) => setNewCategoryName(e.target.value)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
-                                        className="bg-white"
-                                    />
-                                    <Button
-                                        onClick={handleAddCategory}
-                                        disabled={addingCategory || !newCategoryName.trim()}
-                                        className="flex items-center gap-2 whitespace-nowrap"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                        {addingCategory ? "Adding..." : "Add Category"}
-                                    </Button>
-                                </div>
-                            </div>
-
-                            {/* Existing categories */}
-                            <div>
-                                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
-                                    Existing categories
-                                </p>
-                                {categories.length === 0 ? (
-                                    <p className="text-sm text-gray-400">No categories yet. Add your first one above.</p>
-                                ) : (
-                                    <div className="flex flex-wrap gap-2">
-                                        {categories.map((cat) => (
-                                            <span
-                                                key={cat.id}
-                                                className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 border border-gray-200 pl-3 pr-1.5 py-1 text-sm text-gray-700"
-                                            >
-                                                {cat.name}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setDeleteCategoryTarget(cat)}
-                                                    className="p-0.5 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 transition-colors"
-                                                    title={`Remove ${cat.name}`}
-                                                >
-                                                    <X className="h-3.5 w-3.5" />
-                                                </button>
-                                            </span>
-                                        ))}
+                        <Panel className="overflow-hidden">
+                            <div ref={examsListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                    <SearchInput value={examSearch} onChange={setExamSearch} placeholder="Search by title or creator" />
+                                    <div className="sm:w-48 lg:hidden">
+                                        <Select
+                                            value={`${examSortField}:${examSortOrder}`}
+                                            onValueChange={(value) => {
+                                                const [field, order] = value.split(':') as [ExamSortField, 'asc' | 'desc'];
+                                                setExamSortField(field);
+                                                setExamSortOrder(order);
+                                            }}
+                                        >
+                                            <SelectTrigger className="h-10" aria-label="Sort exams">
+                                                <SelectValue placeholder="Sort" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="created_at:desc">Newest first</SelectItem>
+                                                <SelectItem value="created_at:asc">Oldest first</SelectItem>
+                                                <SelectItem value="name:asc">Title A–Z</SelectItem>
+                                                <SelectItem value="username:asc">Creator A–Z</SelectItem>
+                                                <SelectItem value="status:desc">Published first</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Paper Years — how far ahead a paper may be dated.
-                    Sits next to Exam Categories because it is the same kind of
-                    thing: a list creators choose from, curated here. */}
-                <div className="space-y-4">
-                    <div>
-                        <div
-                            className="flex items-center gap-2 cursor-pointer select-none group"
-                            onClick={() => setPaperYearsExpanded(!paperYearsExpanded)}
-                        >
-                            <div className="p-1 rounded hover:bg-gray-200 transition-colors">
-                                {paperYearsExpanded ? <ChevronDown className="h-5 w-5 text-gray-700" /> : <ChevronRight className="h-5 w-5 text-gray-700" />}
-                            </div>
-                            <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                                <CalendarIcon className="h-5 w-5 text-primary" />
-                                Paper Years
-                            </h2>
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1 pl-9">
-                            Creators picking <span className="font-medium">Previous Year Paper</span> choose a year from {paperYearMax} back to {PAPER_YEAR_MIN}.
-                        </p>
-                    </div>
-
-                    {paperYearsExpanded && (
-                        <div className="bg-white rounded-lg shadow p-6 space-y-6">
-                            <div>
-                                <label className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                    Newest year a paper can be dated
-                                </label>
-                                <div className="flex flex-wrap items-center gap-3 mt-2">
-                                    <Input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={currentPaperYear()}
-                                        max={2100}
-                                        className="bg-white w-32"
-                                        value={paperYearDraft}
-                                        onChange={(e) => setPaperYearDraft(e.target.value)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter') handleSavePaperYearMax(Number(paperYearDraft)); }}
-                                    />
-                                    <Button
-                                        onClick={() => handleSavePaperYearMax(Number(paperYearDraft))}
-                                        disabled={savingPaperYear || paperYearDraft.trim() === "" || Number(paperYearDraft) === paperYearMax}
-                                        className="whitespace-nowrap"
-                                    >
-                                        {savingPaperYear ? "Saving..." : "Save"}
-                                    </Button>
-                                    {/* The common case, as one click. Exam cycles are named for
-                                        the year ahead, so "we need next year now" is the only
-                                        reason this setting usually moves. */}
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => handleSavePaperYearMax(paperYearMax + 1)}
-                                        disabled={savingPaperYear || paperYearMax >= 2100}
-                                        className="flex items-center gap-2 whitespace-nowrap"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                        Add {paperYearMax + 1}
-                                    </Button>
                                 </div>
-                            </div>
-
-                            <div className="text-sm text-gray-500 space-y-1.5 border-t pt-4">
-                                <p>
-                                    Normally this is just the current year ({currentPaperYear()}). Push it forward when a
-                                    cycle named for a future year is already being written — &ldquo;JEE Main 2027&rdquo; papers
-                                    are made throughout 2026.
-                                </p>
-                                <p>
-                                    Lowering it again never changes a paper that is already dated: those keep their year,
-                                    and their creator still sees it in the dropdown.
-                                </p>
-                                <p className="text-gray-400">
-                                    Needs {PAPER_YEAR_MAX_MIGRATION}. Until that is applied the ceiling stays at the
-                                    current year and saving here will say so.
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Exams Management */}
-                <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div>
-                            <div
-                                className="flex items-center gap-2 cursor-pointer select-none group"
-                                onClick={() => setExamsExpanded(!examsExpanded)}
-                            >
-                                <div className="p-1 rounded hover:bg-gray-200 transition-colors">
-                                    {examsExpanded ? <ChevronDown className="h-5 w-5 text-gray-700" /> : <ChevronRight className="h-5 w-5 text-gray-700" />}
-                                </div>
-                                <h2 className="text-2xl font-bold text-gray-900">Exams Management</h2>
-                            </div>
-                            <p className="text-sm text-gray-500 mt-1 pl-9">
-                                Showing: {filteredExams.length} |
-                                Total: {exams.length} |
-                                Published: {exams.filter(e => e.is_published).length} |
-                                Unpublished: {exams.filter(e => !e.is_published).length}
-                            </p>
-                        </div>
-                        {examsExpanded && (
-                            <div className="flex items-center gap-3">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                <Input
-                                    placeholder="Search by title or creator..."
-                                    value={examSearch}
-                                    onChange={(e) => setExamSearch(e.target.value)}
-                                    className="pl-9 w-[300px] bg-white"
+                                <SegmentedControl
+                                    label="Publish status"
+                                    className="w-full sm:w-auto"
+                                    value={filter}
+                                    onChange={setFilter}
+                                    options={[
+                                        { value: 'all', label: 'All', count: examStatusCounts.all },
+                                        { value: 'published', label: 'Published', count: examStatusCounts.published },
+                                        { value: 'unpublished', label: 'Drafts', count: examStatusCounts.unpublished },
+                                    ]}
                                 />
                             </div>
-                            <div className="w-[160px]">
-                                <Select
-                                    value={filter}
-                                    onValueChange={(val: any) => setFilter(val)}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Filter Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Exams</SelectItem>
-                                        <SelectItem value="published">Published Only</SelectItem>
-                                        <SelectItem value="unpublished">Unpublished Only</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-                        )}
-                    </div>
 
-                    {examsExpanded && (
-                        <div className="bg-white rounded-lg shadow overflow-hidden">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm text-gray-500">
-                                <thead className="bg-gray-50 text-xs uppercase text-gray-700">
-                                    <tr>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => toggleExamSort('name')}
-                                            >
-                                                Exam Title
-                                                {examSortField === 'name' ? (
-                                                    examSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => toggleExamSort('username')}
-                                            >
-                                                Creator
-                                                {examSortField === 'username' ? (
-                                                    examSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => toggleExamSort('created_at')}
-                                            >
-                                                Created At
-                                                {examSortField === 'created_at' ? (
-                                                    examSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3">
-                                            <button
-                                                className="flex items-center gap-1 hover:text-gray-900"
-                                                onClick={() => toggleExamSort('status')}
-                                            >
-                                                Status
-                                                {examSortField === 'status' ? (
-                                                    examSortOrder === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                                ) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-                                            </button>
-                                        </th>
-                                        <th scope="col" className="px-6 py-3 text-right pr-10 w-[150px] sticky right-0 bg-gray-50 z-10 shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.05)] border-l border-gray-200">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200 border-t border-gray-200">
-                                    {filteredExams.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={5} className="px-6 py-4 text-center text-gray-500">
-                                                No exams found.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        filteredExams
-                                            .map((exam) => (
-                                                <tr key={exam.id} className="hover:bg-gray-50 group">
-                                                    <td className="px-6 py-4 font-medium text-gray-900">
-                                                        {exam.name || "Untitled Exam"}
-                                                    </td>
-                                                    <td className="px-6 py-4 text-sm text-gray-900">
-                                                        <div>
-                                                            <div className="font-medium">{exam.username || "Unknown"}</div>
-                                                            <div className="text-xs text-gray-500">{users.find(u => u.id === exam.user_id)?.email || ""}</div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        {new Date(exam.created_at).toLocaleDateString()}
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${exam.is_published
-                                                            ? "bg-green-50 text-green-700 ring-green-600/20"
-                                                            : "bg-gray-50 text-gray-600 ring-gray-500/10"
-                                                            }`}>
-                                                            {exam.is_published ? "Published" : "Draft"}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-6 py-4 pr-10 text-right sticky right-0 bg-white group-hover:bg-gray-50 z-10 shadow-[-12px_0_15px_-4px_rgba(0,0,0,0.05)] border-l border-gray-200">
-                                                        <div className="flex items-center justify-end gap-4">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-xs text-gray-500">
-                                                                {exam.is_published ? "Live" : "Hidden"}
-                                                            </span>
-                                                            <Switch
-                                                                checked={exam.is_published}
-                                                                onCheckedChange={() => handleToggleStatus(exam.id, exam.is_published)}
-                                                            />
-                                                        </div>
-                                                        <Button
-                                                            variant="outline"
-                                                            size="icon"
-                                                            className="h-8 w-8"
-                                                            title="Quick Glance"
-                                                            onClick={() => handlePreview(exam)}
-                                                        >
-                                                            <Eye className="h-4 w-4" />
-                                                        </Button>
-                                                        </div>
-                                                    </td>
+                            {loadingData ? (
+                                <ListSkeleton />
+                            ) : filteredExams.length === 0 ? (
+                                examSearch.trim() || filter !== 'all' ? (
+                                    <EmptyState
+                                        icon={SearchX}
+                                        title="No exams match these filters"
+                                        description="Try a different search or status."
+                                        action={<Button variant="outline" size="sm" onClick={() => { setExamSearch(""); setFilter('all'); }}>Clear filters</Button>}
+                                    />
+                                ) : (
+                                    <EmptyState icon={Inbox} title="No exams found." />
+                                )
+                            ) : (
+                                <>
+                                    <div className="hidden overflow-x-auto lg:block">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="border-b border-border/60 bg-muted/40 text-xs text-muted-foreground">
+                                                <tr>
+                                                    <SortHeader label="Exam" active={examSortField === 'name'} order={examSortOrder} onClick={() => toggleExamSort('name')} className="pl-5" />
+                                                    <SortHeader label="Creator" active={examSortField === 'username'} order={examSortOrder} onClick={() => toggleExamSort('username')} />
+                                                    <SortHeader label="Created" active={examSortField === 'created_at'} order={examSortOrder} onClick={() => toggleExamSort('created_at')} />
+                                                    <SortHeader label="Status" active={examSortField === 'status'} order={examSortOrder} onClick={() => toggleExamSort('status')} />
+                                                    <th scope="col" className="w-16 px-4 py-3"><span className="sr-only">Preview</span></th>
                                                 </tr>
-                                            ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    )}
-                </div>
+                                            </thead>
+                                            <tbody className="divide-y divide-border/60">
+                                                {pagedExams.map((exam) => (
+                                                    <tr key={exam.id} className="transition-colors hover:bg-muted/30">
+                                                        <td className="max-w-[360px] py-3 pl-5 pr-4">
+                                                            <p className="line-clamp-2 font-medium text-foreground" title={exam.name}>{exam.name || "Untitled Exam"}</p>
+                                                        </td>
+                                                        <td className="max-w-[260px] px-4 py-3">
+                                                            <p className="truncate font-medium text-foreground">{exam.username || "Unknown"}</p>
+                                                            <p className="truncate text-xs text-muted-foreground">{userById.get(exam.user_id)?.email || ""}</p>
+                                                        </td>
+                                                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDay(exam.created_at)}</td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-3">
+                                                                <Switch
+                                                                    checked={exam.is_published}
+                                                                    onCheckedChange={() => handleToggleStatus(exam.id, exam.is_published)}
+                                                                    aria-label={`${exam.is_published ? 'Unpublish' : 'Publish'} ${exam.name || 'exam'}`}
+                                                                />
+                                                                <PublishedState published={exam.is_published} />
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="h-8 w-8"
+                                                                title="Quick Glance"
+                                                                aria-label={`Preview ${exam.name || 'exam'}`}
+                                                                onClick={() => handlePreview(exam)}
+                                                            >
+                                                                <Eye className="h-4 w-4" />
+                                                            </Button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <ul className="divide-y divide-border/60 lg:hidden">
+                                        {pagedExams.map((exam) => (
+                                            <li key={exam.id} className="p-4">
+                                                <p className="line-clamp-2 font-medium text-foreground">{exam.name || "Untitled Exam"}</p>
+                                                <p className="mt-1 truncate text-xs text-muted-foreground">
+                                                    {exam.username || "Unknown"}
+                                                    {userById.get(exam.user_id)?.email && ` · ${userById.get(exam.user_id)?.email}`}
+                                                </p>
+                                                <p className="mt-0.5 text-xs text-muted-foreground">Created {formatDay(exam.created_at)}</p>
+                                                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2">
+                                                    <div className="flex items-center gap-3">
+                                                        <Switch
+                                                            checked={exam.is_published}
+                                                            onCheckedChange={() => handleToggleStatus(exam.id, exam.is_published)}
+                                                            aria-label={`${exam.is_published ? 'Unpublish' : 'Publish'} ${exam.name || 'exam'}`}
+                                                        />
+                                                        <PublishedState published={exam.is_published} />
+                                                    </div>
+                                                    <Button variant="outline" size="sm" className="h-8 gap-1.5 bg-background" onClick={() => handlePreview(exam)}>
+                                                        <Eye className="h-3.5 w-3.5" />
+                                                        Preview
+                                                    </Button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+
+                                    <Pager page={currentExamPage} pageCount={examPageCount} total={filteredExams.length} noun="exams" onPage={changeExamPage} />
+                                </>
+                            )}
+                        </Panel>
                     </TabsContent>
-                </Tabs>
-            </div>
+
+                    {/* ── Settings ─────────────────────────────────────── */}
+                    <TabsContent value="settings" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader title="Settings" description="Lists creators choose from when they set up an exam." />
+
+                        <div className="grid items-start gap-4 lg:grid-cols-2">
+                            {/* Exam Categories Management */}
+                            <Panel>
+                                <header className="flex items-start gap-3 border-b border-border/60 p-4 sm:p-5">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                        <Tag className="h-4 w-4" />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <h2 className="text-base font-semibold text-foreground">Exam categories</h2>
+                                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{categories.length}</span>
+                                        </div>
+                                        <p className="mt-0.5 text-sm text-muted-foreground">
+                                            {categories.length} categor{categories.length === 1 ? 'y' : 'ies'} available to creators when they create or edit an exam.
+                                        </p>
+                                    </div>
+                                </header>
+                                <div className="space-y-5 p-4 sm:p-5">
+                                    <div>
+                                        <Label htmlFor="new-category" className="text-xs font-medium text-muted-foreground">
+                                            Create a new category
+                                        </Label>
+                                        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                                            <Input
+                                                id="new-category"
+                                                placeholder="e.g. NEET, UPSC CSE, SSC CGL..."
+                                                value={newCategoryName}
+                                                onChange={(e) => setNewCategoryName(e.target.value)}
+                                                onKeyDown={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
+                                                className="h-10 bg-background"
+                                            />
+                                            <Button
+                                                onClick={handleAddCategory}
+                                                disabled={addingCategory || !newCategoryName.trim()}
+                                                className="h-10 gap-2 whitespace-nowrap"
+                                            >
+                                                <Plus className="h-4 w-4" />
+                                                {addingCategory ? "Adding..." : "Add Category"}
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p className="mb-2 text-xs font-medium text-muted-foreground">Existing categories</p>
+                                        {loadingData ? (
+                                            <div className="flex flex-wrap gap-2">
+                                                {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-24 rounded-full" />)}
+                                            </div>
+                                        ) : categories.length === 0 ? (
+                                            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                                                No categories yet. Add your first one above.
+                                            </p>
+                                        ) : (
+                                            <div className="flex flex-wrap gap-2">
+                                                {categories.map((cat) => (
+                                                    <span
+                                                        key={cat.id}
+                                                        className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-1 pl-3 pr-1 text-sm text-foreground"
+                                                    >
+                                                        {cat.name}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setDeleteCategoryTarget(cat)}
+                                                            className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                                                            title={`Remove ${cat.name}`}
+                                                            aria-label={`Remove ${cat.name}`}
+                                                        >
+                                                            <X className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </Panel>
+
+                            {/* Paper Years — how far ahead a paper may be dated.
+                                Sits next to Exam Categories because it is the same kind of
+                                thing: a list creators choose from, curated here. */}
+                            <Panel>
+                                <header className="flex items-start gap-3 border-b border-border/60 p-4 sm:p-5">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                        <CalendarIcon className="h-4 w-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base font-semibold text-foreground">Paper years</h2>
+                                        <p className="mt-0.5 text-sm text-muted-foreground">
+                                            Creators picking <span className="font-medium text-foreground">Previous Year Paper</span> choose a year from {paperYearMax} back to {PAPER_YEAR_MIN}.
+                                        </p>
+                                    </div>
+                                </header>
+                                <div className="space-y-5 p-4 sm:p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-4">
+                                        <div>
+                                            <p className="text-xs text-muted-foreground">Years creators can pick</p>
+                                            <p className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{PAPER_YEAR_MIN}–{paperYearMax}</p>
+                                        </div>
+                                        {/* The common case, as one click. Exam cycles are named for
+                                            the year ahead, so "we need next year now" is the only
+                                            reason this setting usually moves. */}
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => handleSavePaperYearMax(paperYearMax + 1)}
+                                            disabled={savingPaperYear || paperYearMax >= 2100}
+                                            className="gap-2 whitespace-nowrap bg-background"
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                            Add {paperYearMax + 1}
+                                        </Button>
+                                    </div>
+
+                                    <div>
+                                        <Label htmlFor="paper-year-max" className="text-xs font-medium text-muted-foreground">
+                                            Newest year a paper can be dated
+                                        </Label>
+                                        <div className="mt-2 flex items-center gap-2">
+                                            <Input
+                                                id="paper-year-max"
+                                                type="number"
+                                                inputMode="numeric"
+                                                min={currentPaperYear()}
+                                                max={2100}
+                                                className="h-10 w-32 bg-background"
+                                                value={paperYearDraft}
+                                                onChange={(e) => setPaperYearDraft(e.target.value)}
+                                                onKeyDown={(e) => { if (e.key === 'Enter') handleSavePaperYearMax(Number(paperYearDraft)); }}
+                                            />
+                                            <Button
+                                                onClick={() => handleSavePaperYearMax(Number(paperYearDraft))}
+                                                disabled={savingPaperYear || paperYearDraft.trim() === "" || Number(paperYearDraft) === paperYearMax}
+                                                className="h-10 whitespace-nowrap"
+                                            >
+                                                {savingPaperYear ? "Saving..." : "Save"}
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+                                        <p>
+                                            Normally this is just the current year ({currentPaperYear()}). Push it forward when a
+                                            cycle named for a future year is already being written — &ldquo;JEE Main 2027&rdquo; papers
+                                            are made throughout 2026.
+                                        </p>
+                                        <p>
+                                            Lowering it again never changes a paper that is already dated: those keep their year,
+                                            and their creator still sees it in the dropdown.
+                                        </p>
+                                        <p className="text-xs text-muted-foreground/80 [overflow-wrap:anywhere]">
+                                            Needs {PAPER_YEAR_MAX_MIGRATION}. Until that is applied the ceiling stays at the
+                                            current year and saving here will say so.
+                                        </p>
+                                    </div>
+                                </div>
+                            </Panel>
+                        </div>
+                    </TabsContent>
+                </main>
+            </Tabs>
 
             {/* Verification Confirmation Dialog */}
             <AlertDialog open={verifyConfirmOpen} onOpenChange={setVerifyConfirmOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] rounded-2xl sm:w-full">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {verifyTargetUser?.is_verified ? 'Remove Blue Tick?' : 'Give Blue Tick?'}
@@ -1671,7 +2437,7 @@ const AdminDashboard = () => {
                             }
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={() => verifyTargetUser && handleToggleVerified(verifyTargetUser)}>
                             {verifyTargetUser?.is_verified ? 'Remove Blue Tick' : 'Give Blue Tick'}
@@ -1685,7 +2451,7 @@ const AdminDashboard = () => {
                 open={!!deleteCategoryTarget}
                 onOpenChange={(open) => { if (!open) { setDeleteCategoryTarget(null); setDeleteCategoryConfirm(""); } }}
             >
-                <AlertDialogContent>
+                <AlertDialogContent className="w-[calc(100vw-2rem)] rounded-2xl sm:w-full">
                     <AlertDialogHeader>
                         <AlertDialogTitle>Remove category?</AlertDialogTitle>
                         <AlertDialogDescription>
@@ -1696,10 +2462,11 @@ const AdminDashboard = () => {
                     </AlertDialogHeader>
 
                     <div className="space-y-2">
-                        <label className="text-sm text-gray-600">
-                            To confirm, type <strong className="text-gray-900">{deleteCategoryTarget?.name}</strong> below:
+                        <label htmlFor="delete-category-confirm" className="text-sm text-muted-foreground">
+                            To confirm, type <strong className="text-foreground">{deleteCategoryTarget?.name}</strong> below:
                         </label>
                         <Input
+                            id="delete-category-confirm"
                             autoFocus
                             value={deleteCategoryConfirm}
                             onChange={(e) => setDeleteCategoryConfirm(e.target.value)}
@@ -1713,11 +2480,11 @@ const AdminDashboard = () => {
                                 }
                             }}
                             placeholder={deleteCategoryTarget?.name}
-                            className="bg-white"
+                            className="bg-background"
                         />
                     </div>
 
-                    <AlertDialogFooter>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             disabled={!deleteCategoryTarget || deleteCategoryConfirm.trim() !== deleteCategoryTarget.name}
@@ -1732,22 +2499,27 @@ const AdminDashboard = () => {
 
             {/* Preview Dialog */}
             <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-                <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
-                    <DialogHeader>
-                        <DialogTitle>Preview: {previewExamName}</DialogTitle>
+                {/* The questions are the content; there is no summary line to describe it. */}
+                <DialogContent aria-describedby={undefined} className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-full">
+                    <DialogHeader className="border-b border-border/60 px-5 py-4 pr-12 text-left">
+                        <p className="text-xs font-medium text-muted-foreground">Quick glance</p>
+                        <DialogTitle className="line-clamp-2 text-lg">{previewExamName}</DialogTitle>
                     </DialogHeader>
 
                     {previewLoading ? (
-                        <div className="flex items-center justify-center p-8">Loading exam content...</div>
+                        <div className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Loading exam content...
+                        </div>
                     ) : (
-                        <div className="flex-1 overflow-y-auto pr-2">
+                        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                             {previewData.length === 0 ? (
-                                <p className="text-center text-gray-500 py-8">No content found for this exam.</p>
+                                <p className="py-8 text-center text-muted-foreground">No content found for this exam.</p>
                             ) : (
                                 <Tabs defaultValue={previewData[0]?.id} className="w-full">
-                                    <TabsList className="w-full justify-start overflow-x-auto flex-nowrap">
+                                    <TabsList className="h-auto w-full flex-nowrap justify-start overflow-x-auto">
                                         {previewData.map((section) => (
-                                            <TabsTrigger key={section.id} value={section.id}>
+                                            <TabsTrigger key={section.id} value={section.id} className="shrink-0">
                                                 {section.name} ({(section.questions?.length || 0)})
                                             </TabsTrigger>
                                         ))}
@@ -1757,13 +2529,13 @@ const AdminDashboard = () => {
                                         <TabsContent key={section.id} value={section.id} className="mt-4 space-y-4">
                                             {section.questions && section.questions.length > 0 ? (
                                                 section.questions.map((q: any) => (
-                                                    <Card key={q.id}>
-                                                        <CardHeader className="pb-2">
-                                                            <CardTitle className="text-sm font-medium text-gray-500">
+                                                    <Card key={q.id} className="border-border/70 shadow-none">
+                                                        <CardHeader className="p-4 pb-2">
+                                                            <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                                                 Question {q.question_number}
                                                             </CardTitle>
                                                         </CardHeader>
-                                                        <CardContent className="space-y-4">
+                                                        <CardContent className="space-y-4 p-4 pt-0">
                                                             {/* Images from fields */}
                                                             {q.image_url && (
                                                                 <img
@@ -1783,11 +2555,11 @@ const AdminDashboard = () => {
 
                                                             {/* Question Text (HTML or Plain) */}
                                                             <div
-                                                                className="prose prose-sm max-w-none [&>img]:max-w-full [&>img]:h-auto [&>img]:rounded-lg"
+                                                                className="prose prose-sm max-w-none overflow-x-auto [&>img]:max-w-full [&>img]:h-auto [&>img]:rounded-lg"
                                                                 dangerouslySetInnerHTML={{ __html: renderMathInHtml(q.question_text || "") }}
                                                             />
                                                             {(!q.question_text && !q.image_url && (!q.image_urls || q.image_urls.length === 0)) && (
-                                                                <p className="text-gray-400 italic">No text or image content.</p>
+                                                                <p className="text-muted-foreground italic">No text or image content.</p>
                                                             )}
 
                                                             {/* Options List */}
@@ -1795,9 +2567,9 @@ const AdminDashboard = () => {
                                                                 {q.options && Array.isArray(q.options) && q.options.map((opt: string, idx: number) => (
                                                                     <div
                                                                         key={idx}
-                                                                        className={`p-2 rounded border text-sm ${q.correct_answer === String.fromCharCode(65 + idx) || optionMatchKey(q.correct_answer) === optionMatchKey(opt)
+                                                                        className={`p-2.5 rounded-lg border text-sm ${q.correct_answer === String.fromCharCode(65 + idx) || optionMatchKey(q.correct_answer) === optionMatchKey(opt)
                                                                             ? "bg-green-50 border-green-200 text-green-800"
-                                                                            : "bg-gray-50 border-gray-100"
+                                                                            : "bg-muted/40 border-border/60"
                                                                             }`}
                                                                     >
                                                                         <span className="font-semibold mr-2">{String.fromCharCode(65 + idx)}.</span>
@@ -1812,7 +2584,7 @@ const AdminDashboard = () => {
                                                     </Card>
                                                 ))
                                             ) : (
-                                                <div className="text-center py-8 text-gray-500">
+                                                <div className="text-center py-8 text-muted-foreground">
                                                     No questions in this section.
                                                 </div>
                                             )}
@@ -1827,56 +2599,55 @@ const AdminDashboard = () => {
 
             {/* User Activity Dialog (student attempts / creator's exams) */}
             <Dialog open={activityOpen} onOpenChange={setActivityOpen}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
+                <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-2xl sm:w-full">
+                    <DialogHeader className="pr-6 text-left">
                         <DialogTitle>
                             {activityMode === 'attempted' ? 'Attempted Exams' : 'Created Exams'}
                         </DialogTitle>
-                        <p className="text-sm text-gray-500">
+                        <DialogDescription>
                             {activityUser?.username || activityUser?.email}
                             {!activityLoading && ` — ${activityData.length} ${
                                 activityMode === 'attempted'
                                     ? `attempt${activityData.length === 1 ? '' : 's'}`
                                     : `exam${activityData.length === 1 ? '' : 's'}`
                             }`}
-                        </p>
+                        </DialogDescription>
                         {activityMode === 'attempted' && (
                             // Says what the number counts, because it is smaller
                             // than the raw row count and the difference is the
                             // whole point: opening a paper is not attempting it.
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-muted-foreground/80">
                                 Counts sittings where at least one question was answered.
                             </p>
                         )}
                     </DialogHeader>
 
                     {activityLoading ? (
-                        <div className="flex items-center justify-center py-10 text-sm text-gray-500">
+                        <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                            <Loader2 className="h-4 w-4 animate-spin" />
                             Loading attempts...
                         </div>
                     ) : activityData.length === 0 ? (
-                        <p className="text-center text-gray-500 py-10 text-sm">
+                        <p className="text-center text-muted-foreground py-10 text-sm">
                             {activityMode === 'attempted'
                                 ? 'No answered attempts found for this user.'
                                 : 'No exams found for this creator.'}
                         </p>
                     ) : (
-                        <div className="max-h-[60vh] overflow-y-auto pr-1 divide-y divide-gray-100">
+                        <div className="max-h-[60vh] overflow-y-auto pr-1 divide-y divide-border/60">
                             {activityMode === 'attempted' ? (
                                 activityData.map((att) => (
                                     <div key={att.attempt_id} className="py-3 flex items-center justify-between gap-3">
                                         <div className="min-w-0">
-                                            <p className="text-sm font-medium text-gray-900 truncate" title={att.exam_name}>
+                                            <p className="text-sm font-medium text-foreground truncate" title={att.exam_name}>
                                                 {att.exam_name || "Untitled Exam"}
                                             </p>
-                                            <p className="text-xs text-gray-500 mt-0.5">
-                                                {new Date(att.attempted_at).toLocaleDateString('en-IN', {
-                                                    day: '2-digit', month: 'short', year: 'numeric'
-                                                })}
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                {formatDay(att.attempted_at)}
                                             </p>
                                         </div>
                                         {att.attempt_language && (
-                                            <span className="shrink-0 inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600 ring-1 ring-inset ring-gray-200">
+                                            <span className="shrink-0 inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground ring-1 ring-inset ring-border">
                                                 {att.attempt_language}
                                             </span>
                                         )}
@@ -1886,21 +2657,14 @@ const AdminDashboard = () => {
                                 activityData.map((exam) => (
                                     <div key={exam.id} className="py-3 flex items-center justify-between gap-3">
                                         <div className="min-w-0">
-                                            <p className="text-sm font-medium text-gray-900 truncate" title={exam.name}>
+                                            <p className="text-sm font-medium text-foreground truncate" title={exam.name}>
                                                 {exam.name || "Untitled Exam"}
                                             </p>
-                                            <p className="text-xs text-gray-500 mt-0.5">
-                                                {new Date(exam.created_at).toLocaleDateString('en-IN', {
-                                                    day: '2-digit', month: 'short', year: 'numeric'
-                                                })}
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                {formatDay(exam.created_at)}
                                             </p>
                                         </div>
-                                        <span className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${exam.is_published
-                                            ? "bg-green-50 text-green-700 ring-green-600/20"
-                                            : "bg-gray-50 text-gray-600 ring-gray-500/10"
-                                            }`}>
-                                            {exam.is_published ? "Published" : "Draft"}
-                                        </span>
+                                        <span className="shrink-0"><PublishedState published={exam.is_published} /></span>
                                     </div>
                                 ))
                             )}
