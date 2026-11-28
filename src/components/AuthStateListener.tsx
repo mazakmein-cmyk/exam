@@ -6,6 +6,7 @@ import { isRecoveryLanding } from "@/lib/recoveryLanding";
 import { isVerificationLanding } from "@/lib/verificationLanding";
 import { isOAuthLanding } from "@/lib/oauthLanding";
 import { hasPendingSubmissions } from "@/lib/pendingSubmissions.js";
+import { touchLastActive } from "@/lib/lastActive";
 
 const AuthStateListener = () => {
     const navigate = useNavigate();
@@ -17,6 +18,9 @@ const AuthStateListener = () => {
             // Get the current pathname at the time of the event, not from react-router state
             // This ensures we have the most up-to-date pathname
             const currentPath = window.location.pathname;
+
+            // Throttled inside; counts toward the admin console's DAU/MAU.
+            if (session && event !== 'SIGNED_OUT') touchLastActive(session.user.id);
 
             // Check if user is on exam-related pages - never redirect from these
             const isExamPage = currentPath.includes('/exam/') ||
@@ -125,8 +129,18 @@ const AuthStateListener = () => {
             }
         });
 
+        // A tab left open for days never re-fires an auth event worth trusting,
+        // so coming back to it is the activity signal.
+        const onVisible = async () => {
+            if (document.visibilityState !== 'visible') return;
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) touchLastActive(session.user.id);
+        };
+        document.addEventListener('visibilitychange', onVisible);
+
         return () => {
             subscription.unsubscribe();
+            document.removeEventListener('visibilitychange', onVisible);
         };
     }, [navigate]);
 
