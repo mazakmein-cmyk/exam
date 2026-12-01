@@ -1,0 +1,842 @@
+{
+ "exam": "SBI SO",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "Reasoning",
+   "chapters": [
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Parallel Row Seating"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Floor Based Puzzles",
+      "Day and Month Based Puzzles",
+      "Box Based Puzzles",
+      "Category Based Puzzles",
+      "Scheduling Puzzles"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Basic Syllogism Rules",
+      "Possibility Cases",
+      "Either Or Cases",
+      "Only a Few Statements",
+      "Reverse Syllogism"
+     ]
+    },
+    {
+     "name": "Inequalities",
+     "topics": [
+      "Direct Inequalities",
+      "Coded Inequalities",
+      "Either Or Cases"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Direct Relation Problems",
+      "Coded Relations",
+      "Family Tree Problems",
+      "Introduction Based Problems"
+     ]
+    },
+    {
+     "name": "Direction Sense",
+     "topics": [
+      "Basic Direction Problems",
+      "Shortest Distance Problems",
+      "Shadow Based Problems",
+      "Turning and Facing Direction"
+     ]
+    },
+    {
+     "name": "Order and Ranking",
+     "topics": [
+      "Rank from Top and Bottom",
+      "Position in a Row",
+      "Comparison-Based Ordering",
+      "Interchange of Positions"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Symbol Coding",
+      "Substitution Coding",
+      "Fictitious Language Coding"
+     ]
+    },
+    {
+     "name": "Alphanumeric Series",
+     "topics": [
+      "Letter Series",
+      "Alphanumeric Sequences",
+      "Symbol Counting Questions",
+      "Missing Term Questions"
+     ]
+    },
+    {
+     "name": "Input and Output",
+     "topics": [
+      "Word Arrangement Machine",
+      "Number Arrangement Machine",
+      "Mixed Arrangement Machine",
+      "Pair Interchange Pattern"
+     ]
+    },
+    {
+     "name": "Data Sufficiency",
+     "topics": [
+      "Two Statement Questions",
+      "Three Statement Questions",
+      "Relation and Ranking Sufficiency",
+      "Arrangement Sufficiency"
+     ]
+    },
+    {
+     "name": "Statement and Assumption",
+     "topics": [
+      "Identifying Implicit Assumptions",
+      "Assumptions in Policies and Announcements"
+     ]
+    },
+    {
+     "name": "Statement and Conclusions",
+     "topics": [
+      "Conclusions from Single Statement",
+      "Conclusions from Multiple Statements",
+      "Inference Questions"
+     ]
+    },
+    {
+     "name": "Statement and Argument",
+     "topics": [
+      "Strong and Weak Arguments",
+      "Arguments for and Against a Proposal"
+     ]
+    },
+    {
+     "name": "Statement and Course of Action",
+     "topics": [
+      "Problem Based Course of Action",
+      "Policy Based Course of Action"
+     ]
+    },
+    {
+     "name": "Cause and Effect",
+     "topics": [
+      "Cause Identification",
+      "Effect Identification",
+      "Independent Causes"
+     ]
+    },
+    {
+     "name": "Cubes and Dice",
+     "topics": [
+      "Painted Cube Problems",
+      "Dice Problems"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Quantitative Aptitude",
+   "chapters": [
+    {
+     "name": "Simplification",
+     "topics": [
+      "BODMAS Rule",
+      "Decimals and Fractions",
+      "Surds and Indices",
+      "Square and Cube Roots",
+      "Mixed Operations"
+     ]
+    },
+    {
+     "name": "Approximation",
+     "topics": [
+      "Approximate Value Questions",
+      "Approximation with Roots and Powers",
+      "Approximation with Fractions and Percentages"
+     ]
+    },
+    {
+     "name": "Number Series",
+     "topics": [
+      "Missing Number",
+      "Wrong Number",
+      "Arithmetic and Geometric Series",
+      "Difference Based Series",
+      "Square and Cube Series",
+      "Prime Number Series",
+      "Mixed Pattern Series"
+     ]
+    },
+    {
+     "name": "Quadratic Equations",
+     "topics": [
+      "Factorisation Method",
+      "Comparison of Roots",
+      "Linear and Quadratic Pairs",
+      "Quantity Comparison Questions"
+     ]
+    },
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "Remainders",
+      "Unit Digit and Cyclicity",
+      "Factors and Divisors",
+      "Two Digit Number Problems",
+      "Consecutive Number Problems"
+     ]
+    },
+    {
+     "name": "HCF and LCM",
+     "topics": [
+      "HCF and LCM of Numbers",
+      "HCF and LCM of Fractions",
+      "Word Problems on HCF and LCM",
+      "Relation Between HCF LCM and Product"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Successive Percentage Change",
+      "Population Growth and Depreciation",
+      "Expenditure and Consumption",
+      "Election and Result Problems"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Simple Ratio Problems",
+      "Compound Ratio",
+      "Continued Proportion",
+      "Direct and Inverse Variation",
+      "Dividing a Quantity in a Ratio"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Simple Average",
+      "Weighted Average",
+      "Average of Consecutive Numbers",
+      "Change in Average",
+      "Average Age Problems"
+     ]
+    },
+    {
+     "name": "Problems on Ages",
+     "topics": [
+      "Present Age Problems",
+      "Ratio Based Age Problems",
+      "Past and Future Age Problems",
+      "Sum and Difference of Ages"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Profit and Loss Percentage",
+      "Marked Price and Discount",
+      "Successive Discounts",
+      "Dishonest Dealings",
+      "Buying and Selling Multiple Articles"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Simple Interest Calculation",
+      "Time and Rate Problems",
+      "Amount and Principal Relations",
+      "Borrowing and Lending Problems",
+      "Installments at Simple Interest"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Compound Interest Formula",
+      "Half-Yearly and Quarterly Compounding",
+      "Difference Between SI and CI",
+      "Depreciation Problems",
+      "Installments Under Compound Interest"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Replacement Problems",
+      "Mixture of Different Prices",
+      "Milk and Water Mixture"
+     ]
+    },
+    {
+     "name": "Partnership",
+     "topics": [
+      "Simple Partnership",
+      "Partnership with Different Time Periods",
+      "Working and Sleeping Partners",
+      "Profit Sharing Ratio"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Individual and Combined Work",
+      "Work and Wages",
+      "Efficiency Based Work",
+      "Alternate Day Work",
+      "Chain Rule Problems"
+     ]
+    },
+    {
+     "name": "Pipes and Cisterns",
+     "topics": [
+      "Inlet and Outlet Pipes",
+      "Leakage Problems",
+      "Alternate Opening of Pipes",
+      "Capacity and Time Relations"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Speed Distance and Time Relations",
+      "Average Speed",
+      "Relative Speed",
+      "Circular Track Problems",
+      "Late and Early Arrival",
+      "Meeting and Overtaking"
+     ]
+    },
+    {
+     "name": "Boats and Streams",
+     "topics": [
+      "Upstream and Downstream Speed",
+      "Speed in Still Water",
+      "Round Trip Problems",
+      "Boats Meeting Problems"
+     ]
+    },
+    {
+     "name": "Problems on Trains",
+     "topics": [
+      "Train Crossing a Pole",
+      "Train Crossing a Platform",
+      "Trains in Opposite Directions",
+      "Trains in Same Direction",
+      "Train and Moving Person"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Triangles",
+      "Rectangles and Squares",
+      "Parallelogram Rhombus and Trapezium",
+      "Circles and Semicircles",
+      "Cube and Cuboid",
+      "Cylinder",
+      "Cones",
+      "Spheres and Hemispheres"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Fundamental Principle of Counting",
+      "Permutations",
+      "Combinations",
+      "Arrangements with Restrictions",
+      "Word and Number Formation",
+      "Selection of Committees"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Classical Probability",
+      "Probability with Cards Dice and Coins",
+      "Probability of Drawing Balls",
+      "Addition and Multiplication Rules"
+     ]
+    },
+    {
+     "name": "Tabular Data Interpretation",
+     "topics": [
+      "Single Table",
+      "Multiple Tables",
+      "Tables with Missing Data",
+      "Percentage and Ratio from Tables"
+     ]
+    },
+    {
+     "name": "Bar Graphs",
+     "topics": [
+      "Single Bar Graph",
+      "Double Bar Graph",
+      "Stacked Bar Graphs",
+      "Percentage Based Bar Graph"
+     ]
+    },
+    {
+     "name": "Line Graphs",
+     "topics": [
+      "Single Line Graphs",
+      "Multiple Line Graphs",
+      "Trend and Growth Analysis",
+      "Percentage Change from Line Graph"
+     ]
+    },
+    {
+     "name": "Pie Charts",
+     "topics": [
+      "Single Pie Chart",
+      "Double Pie Chart",
+      "Degree and Percentage Conversion",
+      "Pie Chart with Data Table"
+     ]
+    },
+    {
+     "name": "Caselet Data Interpretation",
+     "topics": [
+      "Number Based Caselets",
+      "Ratio and Percentage Caselets",
+      "Overlapping Group Caselets"
+     ]
+    },
+    {
+     "name": "Mixed Graph Data Interpretation",
+     "topics": [
+      "Bar and Line Combination",
+      "Table and Pie Combination",
+      "Radar Chart Questions",
+      "Missing Data Questions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "English Language",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Factual Questions",
+      "Inference Questions",
+      "Vocabulary in Context",
+      "Main Idea and Central Theme",
+      "Tone and Attitude of the Author",
+      "Statement Verification"
+     ]
+    },
+    {
+     "name": "Cloze Test",
+     "topics": [
+      "Grammar Based Blanks",
+      "Vocabulary Based Blanks",
+      "Context Based Blanks"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "Sentence Rearrangement",
+      "Rearrangement with Fixed Sentence",
+      "Pair Based Rearrangement",
+      "Starter Sentence Identification"
+     ]
+    },
+    {
+     "name": "Error Spotting",
+     "topics": [
+      "Subject-Verb Agreement",
+      "Tenses",
+      "Articles",
+      "Prepositions",
+      "Pronouns",
+      "Adjectives and Adverbs",
+      "Conjunctions",
+      "Common Usage Errors"
+     ]
+    },
+    {
+     "name": "Sentence Improvement",
+     "topics": [
+      "Phrase Replacement",
+      "Grammatical Corrections"
+     ]
+    },
+    {
+     "name": "Fill in the Blanks",
+     "topics": [
+      "Single Blank Sentences",
+      "Double Blank Sentences",
+      "Grammar Based Blanks",
+      "Vocabulary Based Blanks"
+     ]
+    },
+    {
+     "name": "Synonyms and Antonyms",
+     "topics": [
+      "Synonyms",
+      "Antonyms"
+     ]
+    },
+    {
+     "name": "Idioms and Phrases",
+     "topics": [
+      "Idiom Meanings",
+      "Idiom Usage",
+      "Phrasal Verbs"
+     ]
+    },
+    {
+     "name": "One Word Substitution",
+     "topics": [
+      "Words for Persons",
+      "Words for Things and Places",
+      "Words for Actions and States"
+     ]
+    },
+    {
+     "name": "Commonly Confused Words",
+     "topics": [
+      "Paronyms",
+      "Homophones"
+     ]
+    },
+    {
+     "name": "Sentence Connectors",
+     "topics": [
+      "Conjunction Based Connectors",
+      "Transition Words and Phrases"
+     ]
+    },
+    {
+     "name": "Paragraph Completion",
+     "topics": [
+      "Missing Sentence in Paragraph",
+      "Paragraph Conclusion"
+     ]
+    },
+    {
+     "name": "Word Swap",
+     "topics": [
+      "Single Pair Word Swap",
+      "Multiple Pair Word Swap"
+     ]
+    },
+    {
+     "name": "Descriptive Writing",
+     "topics": [
+      "Essay Writing",
+      "Letter Writing",
+      "Precis Writing"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Professional Knowledge",
+   "chapters": [
+    {
+     "name": "Computer Fundamentals",
+     "topics": [
+      "History and Generations of Computers",
+      "Types of Computers",
+      "Computer Terminology",
+      "Computer Abbreviations"
+     ]
+    },
+    {
+     "name": "Computer Hardware",
+     "topics": [
+      "CPU and Motherboard",
+      "Input Devices",
+      "Output Devices",
+      "Ports and Connectors"
+     ]
+    },
+    {
+     "name": "Computer Memory and Storage",
+     "topics": [
+      "Primary Memory",
+      "Secondary Storage",
+      "Cache and Virtual Memory",
+      "Memory Units"
+     ]
+    },
+    {
+     "name": "Computer Software",
+     "topics": [
+      "System Software",
+      "Application Software",
+      "Programming Languages",
+      "Language Translators"
+     ]
+    },
+    {
+     "name": "Operating Systems",
+     "topics": [
+      "Types of Operating Systems",
+      "Process Management",
+      "Memory Management",
+      "Deadlock",
+      "File Systems",
+      "Windows and Linux Basics"
+     ]
+    },
+    {
+     "name": "MS Office",
+     "topics": [
+      "MS Word",
+      "MS Excel",
+      "MS PowerPoint",
+      "MS Access",
+      "Keyboard Shortcuts"
+     ]
+    },
+    {
+     "name": "Computer Networks",
+     "topics": [
+      "Network Types and Topologies",
+      "Network Devices",
+      "OSI and TCP/IP Models",
+      "IP Addressing",
+      "Network Security"
+     ]
+    },
+    {
+     "name": "Database Management Systems",
+     "topics": [
+      "Database Concepts",
+      "Relational Model",
+      "SQL Queries",
+      "Keys and Normalisation",
+      "Transactions and Concurrency"
+     ]
+    },
+    {
+     "name": "Cyber Security",
+     "topics": [
+      "Malware and Viruses",
+      "Cyber Crimes and Frauds",
+      "Firewalls and Antivirus",
+      "Encryption and Cryptography",
+      "Authentication and Access Control"
+     ]
+    },
+    {
+     "name": "Software Engineering",
+     "topics": [
+      "Software Development Life Cycle",
+      "Software Process Models",
+      "Software Testing",
+      "Object Oriented Concepts"
+     ]
+    },
+    {
+     "name": "Data Structures and Algorithms",
+     "topics": [
+      "Arrays and Linked Lists",
+      "Stacks and Queues",
+      "Trees and Graphs",
+      "Searching and Sorting"
+     ]
+    },
+    {
+     "name": "Programming Fundamentals",
+     "topics": [
+      "Programming Constructs",
+      "Object Oriented Programming",
+      "Web Programming Basics"
+     ]
+    },
+    {
+     "name": "Financial Management",
+     "topics": [
+      "Time Value of Money",
+      "Capital Budgeting",
+      "Cost of Capital",
+      "Capital Structure",
+      "Dividend Policy",
+      "Working Capital Management"
+     ]
+    },
+    {
+     "name": "Financial Statement Analysis",
+     "topics": [
+      "Ratio Analysis",
+      "Cash Flow Statement",
+      "Balance Sheet and Income Statement"
+     ]
+    },
+    {
+     "name": "Risk Management",
+     "topics": [
+      "Credit Risk",
+      "Market Risk",
+      "Operational Risk",
+      "Liquidity Risk"
+     ]
+    },
+    {
+     "name": "Basel Norms",
+     "topics": [
+      "Basel I and II",
+      "Basel III Capital Norms",
+      "Liquidity Ratios"
+     ]
+    },
+    {
+     "name": "Organisational Behaviour",
+     "topics": [
+      "Motivation Theories",
+      "Leadership",
+      "Group Dynamics",
+      "Organisational Culture and Change"
+     ]
+    },
+    {
+     "name": "Human Resource Management",
+     "topics": [
+      "Recruitment and Selection",
+      "Training and Development",
+      "Performance Appraisal",
+      "Compensation Management"
+     ]
+    },
+    {
+     "name": "Marketing Management",
+     "topics": [
+      "Marketing Mix",
+      "Segmentation Targeting and Positioning",
+      "Consumer Behaviour",
+      "Product Life Cycle",
+      "Branding",
+      "Pricing Strategies"
+     ]
+    },
+    {
+     "name": "Financial Accounting",
+     "topics": [
+      "Accounting Principles and Standards",
+      "Journal Ledger and Trial Balance",
+      "Final Accounts",
+      "Depreciation and Inventory"
+     ]
+    },
+    {
+     "name": "Credit Management",
+     "topics": [
+      "Credit Appraisal",
+      "Types of Loans",
+      "Credit Rating and Scoring",
+      "NPA and Recovery"
+     ]
+    },
+    {
+     "name": "Banking Operations",
+     "topics": [
+      "Types of Accounts",
+      "KYC and Customer Services",
+      "Negotiable Instruments",
+      "Digital Payment Systems"
+     ]
+    },
+    {
+     "name": "Banking Laws",
+     "topics": [
+      "Banking Regulation Act",
+      "Negotiable Instruments Act",
+      "SARFAESI Act",
+      "Prevention of Money Laundering Act"
+     ]
+    },
+    {
+     "name": "Law of Contract",
+     "topics": [
+      "Indian Contract Act",
+      "Sale of Goods Act",
+      "Indemnity and Guarantee"
+     ]
+    },
+    {
+     "name": "Company Law",
+     "topics": [
+      "Incorporation of Companies",
+      "Share Capital and Debentures",
+      "Directors and Meetings",
+      "Winding Up"
+     ]
+    },
+    {
+     "name": "Constitutional Law",
+     "topics": [
+      "Fundamental Rights",
+      "Directive Principles",
+      "Writs and Judicial Review",
+      "Centre State Relations"
+     ]
+    },
+    {
+     "name": "Criminal Law",
+     "topics": [
+      "Bharatiya Nyaya Sanhita",
+      "Bharatiya Nagarik Suraksha Sanhita",
+      "Bharatiya Sakshya Adhiniyam"
+     ]
+    },
+    {
+     "name": "Industrial Relations and Labour Laws",
+     "topics": [
+      "Trade Unions and Collective Bargaining",
+      "Industrial Disputes Act",
+      "Labour Codes",
+      "Grievance and Discipline"
+     ]
+    },
+    {
+     "name": "Digital Marketing",
+     "topics": [
+      "Social Media Marketing",
+      "Search Engine Marketing",
+      "Content and Email Marketing",
+      "Web Analytics"
+     ]
+    },
+    {
+     "name": "Sales and Distribution Management",
+     "topics": [
+      "Sales Management",
+      "Channels of Distribution"
+     ]
+    }
+   ]
+  }
+ ]
+}

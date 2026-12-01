@@ -1,0 +1,1063 @@
+{
+ "exam": "SSC",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "General Intelligence and Reasoning",
+   "chapters": [
+    {
+     "name": "Analogy",
+     "topics": [
+      "Word Analogy",
+      "Number Analogy",
+      "Letter Analogy",
+      "Figure Analogy"
+     ]
+    },
+    {
+     "name": "Classification",
+     "topics": [
+      "Word Classification",
+      "Number Classification",
+      "Letter Classification",
+      "Figure Classification"
+     ]
+    },
+    {
+     "name": "Number Series",
+     "topics": [
+      "Missing Term in Series",
+      "Wrong Number in Series",
+      "Arithmetic and Geometric Series",
+      "Square and Cube Series",
+      "Mixed Pattern Series"
+     ]
+    },
+    {
+     "name": "Alphabet Series",
+     "topics": [
+      "Letter Series",
+      "Alphanumeric Series",
+      "Missing Letter Groups"
+     ]
+    },
+    {
+     "name": "Non-Verbal Series",
+     "topics": [
+      "Next Figure in Series",
+      "Missing Figure in Series",
+      "Rotation and Movement Patterns",
+      "Addition and Removal of Elements"
+     ]
+    },
+    {
+     "name": "Missing Number",
+     "topics": [
+      "Missing Number in Figures",
+      "Missing Number in Matrix",
+      "Missing Number in Triangle"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Substitution Coding",
+      "Mixed Coding",
+      "Conditional Coding"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Direct Relations",
+      "Coded Blood Relations",
+      "Family Tree Problems",
+      "Pointing Out Relations"
+     ]
+    },
+    {
+     "name": "Direction Sense",
+     "topics": [
+      "Distance and Direction",
+      "Turns and Final Direction",
+      "Shadow Problems",
+      "Shortest Distance"
+     ]
+    },
+    {
+     "name": "Order and Ranking",
+     "topics": [
+      "Rank from Top and Bottom",
+      "Position in a Row",
+      "Interchange of Positions",
+      "Ordering by Comparison",
+      "Alphabetical and Dictionary Order"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Parallel Row Seating"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Floor Based Puzzles",
+      "Day and Month Puzzles",
+      "Box Based Puzzles",
+      "Comparison Puzzles"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Categorical Statements",
+      "Possibility Cases",
+      "Either Or Cases",
+      "Venn Diagram Method",
+      "Conclusions from Multiple Statements"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Logical Venn Diagrams",
+      "Overlapping Sets and Counting"
+     ]
+    },
+    {
+     "name": "Statement and Conclusions",
+     "topics": [
+      "Drawing Conclusions",
+      "Assumptions",
+      "Strong and Weak Arguments",
+      "Courses of Action",
+      "Cause and Effect"
+     ]
+    },
+    {
+     "name": "Inequalities",
+     "topics": [
+      "Direct Inequalities",
+      "Coded Inequalities",
+      "Either Or Cases"
+     ]
+    },
+    {
+     "name": "Mathematical Operations",
+     "topics": [
+      "Symbol Substitution",
+      "Interchange of Signs and Numbers",
+      "Balancing Equations",
+      "Fictitious Operators"
+     ]
+    },
+    {
+     "name": "Arithmetical Reasoning",
+     "topics": [
+      "Number Puzzles",
+      "Arithmetical Word Problems",
+      "Counting Problems"
+     ]
+    },
+    {
+     "name": "Clocks",
+     "topics": [
+      "Angle Between Clock Hands",
+      "Faulty Clocks",
+      "Mirror Image of Clocks",
+      "Overlapping and Right Angle of Hands"
+     ]
+    },
+    {
+     "name": "Calendar",
+     "topics": [
+      "Odd Days",
+      "Day of the Week",
+      "Leap Year",
+      "Repeating Calendars"
+     ]
+    },
+    {
+     "name": "Cubes and Dice",
+     "topics": [
+      "Dice Opposite Faces",
+      "Cube Painting and Cutting",
+      "Dice Rolling"
+     ]
+    },
+    {
+     "name": "Paper Folding and Cutting",
+     "topics": [
+      "Paper Folding",
+      "Paper Cutting",
+      "Unfolding Patterns"
+     ]
+    },
+    {
+     "name": "Mirror and Water Images",
+     "topics": [
+      "Mirror Images of Figures",
+      "Mirror Images of Letters and Numbers",
+      "Water Images"
+     ]
+    },
+    {
+     "name": "Embedded Figures",
+     "topics": [
+      "Identifying the Hidden Figure",
+      "Finding Figures in Overlapping Patterns"
+     ]
+    },
+    {
+     "name": "Figure Counting",
+     "topics": [
+      "Counting Triangles",
+      "Counting Squares and Rectangles",
+      "Counting Lines and Cubes"
+     ]
+    },
+    {
+     "name": "Figure Completion",
+     "topics": [
+      "Completing the Pattern",
+      "Figure Formation and Analysis",
+      "Figure Matrix"
+     ]
+    },
+    {
+     "name": "Word Formation",
+     "topics": [
+      "Forming Words from Given Letters",
+      "Rearranging Letters",
+      "Letter Positions in Words"
+     ]
+    },
+    {
+     "name": "Data Sufficiency",
+     "topics": [
+      "Mathematical Data Sufficiency",
+      "Logical Data Sufficiency"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "General Awareness",
+   "chapters": [
+    {
+     "name": "Ancient Indian History",
+     "topics": [
+      "Prehistoric Cultures",
+      "Indus Valley Civilisation",
+      "Vedic Period",
+      "Buddhism and Jainism",
+      "Mauryan Empire",
+      "Post-Mauryan Dynasties",
+      "Gupta Empire",
+      "Sangam Age"
+     ]
+    },
+    {
+     "name": "Medieval Indian History",
+     "topics": [
+      "Early Medieval Dynasties",
+      "Delhi Sultanate",
+      "Vijayanagara and Bahmani Kingdoms",
+      "Mughal Empire",
+      "Maratha Empire",
+      "Bhakti and Sufi Movements"
+     ]
+    },
+    {
+     "name": "Modern Indian History",
+     "topics": [
+      "Advent of Europeans",
+      "British Conquest of India",
+      "Revolt of 1857",
+      "Socio-Religious Reform Movements",
+      "British Administration and Economic Policies",
+      "Constitutional Developments",
+      "Governors-General and Viceroys"
+     ]
+    },
+    {
+     "name": "Indian National Movement",
+     "topics": [
+      "Formation of Indian National Congress",
+      "Moderates and Extremists",
+      "Swadeshi and Partition of Bengal",
+      "Revolutionary Movements",
+      "Non-Cooperation and Civil Disobedience",
+      "Quit India Movement",
+      "Muslim League and Partition",
+      "Important Congress Sessions"
+     ]
+    },
+    {
+     "name": "Physical Geography",
+     "topics": [
+      "Solar System and Earth",
+      "Latitudes, Longitudes and Time Zones",
+      "Rocks and Landforms",
+      "Atmosphere and Winds",
+      "Weather and Climate",
+      "Oceans and Ocean Currents",
+      "Soils and Natural Vegetation"
+     ]
+    },
+    {
+     "name": "Indian Geography",
+     "topics": [
+      "Physiographic Divisions",
+      "Rivers and Drainage",
+      "Climate and Monsoon",
+      "Soils of India",
+      "Natural Vegetation and Wildlife",
+      "Agriculture and Crops",
+      "Minerals and Power Resources",
+      "Dams and Power Projects",
+      "Transport and Ports",
+      "Population and Census"
+     ]
+    },
+    {
+     "name": "World Geography",
+     "topics": [
+      "Continents and Oceans",
+      "Mountains, Plateaus and Deserts",
+      "Major Rivers and Lakes",
+      "Straits, Canals and Passes",
+      "Climatic Regions of the World",
+      "Major Crops, Minerals and Industries"
+     ]
+    },
+    {
+     "name": "Constitution of India",
+     "topics": [
+      "Making of the Constitution",
+      "Preamble",
+      "Salient Features and Schedules",
+      "Citizenship",
+      "Constitutional Amendments",
+      "Federal Structure and Centre-State Relations",
+      "Emergency Provisions"
+     ]
+    },
+    {
+     "name": "Fundamental Rights and Duties",
+     "topics": [
+      "Right to Equality and Freedom",
+      "Other Fundamental Rights",
+      "Writs",
+      "Directive Principles of State Policy",
+      "Fundamental Duties"
+     ]
+    },
+    {
+     "name": "Union and State Government",
+     "topics": [
+      "President and Vice President",
+      "Prime Minister and Council of Ministers",
+      "Parliament and Legislative Procedure",
+      "Budget and Parliamentary Committees",
+      "Governor and Chief Minister",
+      "State Legislature",
+      "Panchayati Raj and Urban Local Bodies"
+     ]
+    },
+    {
+     "name": "Judiciary",
+     "topics": [
+      "Supreme Court",
+      "High Courts",
+      "Subordinate Courts",
+      "Judicial Review and Activism",
+      "Public Interest Litigation"
+     ]
+    },
+    {
+     "name": "Constitutional Bodies",
+     "topics": [
+      "Election Commission",
+      "Union Public Service Commission",
+      "Finance Commission",
+      "Comptroller and Auditor General",
+      "Other Constitutional Bodies",
+      "Election System and Electoral Reforms"
+     ]
+    },
+    {
+     "name": "Economic Concepts and Systems",
+     "topics": [
+      "Types of Economic Systems",
+      "Sectors of the Economy",
+      "Factors of Production",
+      "Microeconomics and Macroeconomics"
+     ]
+    },
+    {
+     "name": "National Income",
+     "topics": [
+      "Five Year Plans",
+      "Planning Commission and NITI Aayog",
+      "GDP, GNP and NNP",
+      "Methods of Measuring National Income",
+      "Per Capita Income and Growth",
+      "Economic Growth and Development"
+     ]
+    },
+    {
+     "name": "Money and Banking",
+     "topics": [
+      "Functions and Types of Money",
+      "Reserve Bank of India",
+      "Commercial and Cooperative Banks",
+      "Monetary Policy",
+      "Payment Systems and Digital Banking",
+      "Non-Banking Financial Companies",
+      "Stock Market and SEBI"
+     ]
+    },
+    {
+     "name": "Inflation",
+     "topics": [
+      "Types and Causes of Inflation",
+      "Measuring Inflation",
+      "Deflation and Stagflation",
+      "Control of Inflation"
+     ]
+    },
+    {
+     "name": "Public Finance and Taxation",
+     "topics": [
+      "Union Budget",
+      "Direct and Indirect Taxes",
+      "Goods and Services Tax",
+      "Fiscal Deficit and Public Debt",
+      "Subsidies and Public Expenditure"
+     ]
+    },
+    {
+     "name": "Poverty and Unemployment",
+     "topics": [
+      "Poverty Estimation and Lines",
+      "Types of Unemployment",
+      "Poverty Alleviation Programmes",
+      "Employment Generation Programmes"
+     ]
+    },
+    {
+     "name": "Agriculture and Food Security",
+     "topics": [
+      "Land Reforms",
+      "Green Revolution and Agricultural Policy",
+      "Minimum Support Price and Procurement",
+      "Public Distribution System and Food Security",
+      "Agricultural Marketing and Credit"
+     ]
+    },
+    {
+     "name": "External Sector and Trade",
+     "topics": [
+      "Balance of Payments",
+      "Foreign Exchange and Exchange Rates",
+      "Foreign Trade Policy",
+      "Special Economic Zones"
+     ]
+    },
+    {
+     "name": "Physics",
+     "topics": [
+      "Units and Measurements",
+      "Motion and Force",
+      "Work, Energy and Power",
+      "Gravitation",
+      "Heat and Thermodynamics",
+      "Sound and Waves",
+      "Light and Optics",
+      "Electricity and Magnetism",
+      "Modern Physics and Radioactivity",
+      "Simple Machines and Pressure"
+     ]
+    },
+    {
+     "name": "Chemistry",
+     "topics": [
+      "States of Matter",
+      "Atomic Structure",
+      "Periodic Table",
+      "Chemical Reactions and Equations",
+      "Acids, Bases and Salts",
+      "Metals and Non-Metals",
+      "Carbon and Its Compounds",
+      "Polymers, Plastics and Fibres",
+      "Everyday Chemistry and Alloys",
+      "Water, Air and Fuels"
+     ]
+    },
+    {
+     "name": "Biology",
+     "topics": [
+      "Cell and Tissues",
+      "Classification of Living Organisms",
+      "Plant Physiology",
+      "Human Digestive and Circulatory Systems",
+      "Human Respiratory and Excretory Systems",
+      "Nervous and Endocrine Systems",
+      "Reproduction",
+      "Genetics and Heredity",
+      "Nutrition, Vitamins and Minerals",
+      "Diseases and Immunity"
+     ]
+    },
+    {
+     "name": "Scientific Research and Institutions",
+     "topics": [
+      "Indian Space Programme",
+      "Indian Missile Programme",
+      "Nuclear Energy Programme",
+      "Scientific Institutions and Awards",
+      "Scientists and Inventions"
+     ]
+    },
+    {
+     "name": "Environment and Ecology",
+     "topics": [
+      "Ecosystems and Food Chains",
+      "Biodiversity Hotspots",
+      "Environmental Pollution",
+      "Climate Change and Global Warming",
+      "National Parks and Sanctuaries",
+      "Environmental Conventions and Days"
+     ]
+    },
+    {
+     "name": "Indian Art and Culture",
+     "topics": [
+      "Temple and Monument Architecture",
+      "Painting Styles",
+      "Classical Dances",
+      "Folk Dances",
+      "Music and Musical Instruments",
+      "Festivals and Fairs",
+      "Handicrafts and Textiles",
+      "UNESCO World Heritage Sites"
+     ]
+    },
+    {
+     "name": "Books and Authors",
+     "topics": [
+      "Ancient and Classical Texts",
+      "Indian Authors and Works",
+      "International Authors and Works",
+      "Autobiographies and Memoirs"
+     ]
+    },
+    {
+     "name": "Awards and Honours",
+     "topics": [
+      "Bharat Ratna and Padma Awards",
+      "Gallantry Awards",
+      "Sports Awards",
+      "Literary Awards",
+      "Film and Cultural Awards",
+      "Nobel Prize"
+     ]
+    },
+    {
+     "name": "Important Days and Dates",
+     "topics": [
+      "National Days",
+      "International Days",
+      "Important Days and Themes",
+      "Important Dates in History"
+     ]
+    },
+    {
+     "name": "Sports and Games",
+     "topics": [
+      "Terms and Equipment",
+      "Trophies and Cups",
+      "Venues and Stadiums",
+      "Sportspersons and Records",
+      "Olympic History",
+      "Recent Tournaments and Winners"
+     ]
+    },
+    {
+     "name": "Countries Capitals and Currencies",
+     "topics": [
+      "Countries and Capitals",
+      "Currencies of Countries",
+      "Parliaments of Countries"
+     ]
+    },
+    {
+     "name": "States, Capitals and Union Territories",
+     "topics": [
+      "States and Capitals",
+      "Union Territories",
+      "Formation of States",
+      "Official Languages of States",
+      "National Symbols and Emblems"
+     ]
+    },
+    {
+     "name": "India and Its Neighbours",
+     "topics": [
+      "Neighbouring Countries and Borders",
+      "Boundary Lines and Border Disputes",
+      "Treaties with Neighbours",
+      "Neighbouring Countries Profiles"
+     ]
+    },
+    {
+     "name": "National Affairs",
+     "topics": [
+      "Elections and Political Developments",
+      "Laws and Bills",
+      "Judicial Verdicts",
+      "Infrastructure and Projects",
+      "Appointments and Resignations",
+      "Reports and Indices"
+     ]
+    },
+    {
+     "name": "International Affairs",
+     "topics": [
+      "Bilateral Agreements and Visits",
+      "Global Conflicts and Diplomacy",
+      "Summits and Conferences",
+      "International Organisations",
+      "Defence Exercises and Security"
+     ]
+    },
+    {
+     "name": "Government Schemes and Policies",
+     "topics": [
+      "Social Welfare Schemes",
+      "Agriculture and Rural Schemes",
+      "Health and Education Schemes",
+      "Financial Inclusion Schemes",
+      "Employment and Skill Development Schemes",
+      "Infrastructure and Urban Schemes"
+     ]
+    },
+    {
+     "name": "Computer Fundamentals",
+     "topics": [
+      "Generations and Types of Computers",
+      "Input and Output Devices",
+      "Memory and Storage",
+      "CPU and Architecture",
+      "Operating Systems",
+      "Number Systems and Codes",
+      "Computer Abbreviations"
+     ]
+    },
+    {
+     "name": "MS Office",
+     "topics": [
+      "MS Word",
+      "MS Excel",
+      "MS PowerPoint",
+      "Keyboard Shortcuts"
+     ]
+    },
+    {
+     "name": "Internet and Networking",
+     "topics": [
+      "Internet Basics",
+      "Email",
+      "Network Types and Topologies",
+      "Protocols and Web Terms",
+      "Viruses and Cyber Security"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Quantitative Aptitude",
+   "chapters": [
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "Prime and Composite Numbers",
+      "Factors and Multiples",
+      "Unit Digit and Cyclicity",
+      "Remainders and Remainder Theorem",
+      "Factorials and Trailing Zeros"
+     ]
+    },
+    {
+     "name": "HCF and LCM",
+     "topics": [
+      "HCF and LCM by Factorisation",
+      "HCF and LCM of Fractions",
+      "Largest Number Dividing Given Numbers",
+      "Smallest Number Divisible by Given Numbers",
+      "Word Problems on HCF and LCM"
+     ]
+    },
+    {
+     "name": "Simplification",
+     "topics": [
+      "BODMAS Rule",
+      "Fractions and Decimals in Simplification",
+      "Approximation",
+      "Square and Cube Roots in Simplification"
+     ]
+    },
+    {
+     "name": "Surds and Indices",
+     "topics": [
+      "Laws of Indices",
+      "Rationalisation of Surds",
+      "Comparison of Surds",
+      "Simplification of Surds"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Average of Numbers",
+      "Weighted Average",
+      "Change in Average",
+      "Average Age",
+      "Average of Consecutive Numbers"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Percentage Change",
+      "Successive Percentage Change",
+      "Population Growth and Depreciation",
+      "Expenditure and Consumption",
+      "Election and Result Problems"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Simplification and Comparison of Ratios",
+      "Proportion and Continued Proportion",
+      "Compound Ratio",
+      "Dividing a Quantity in a Ratio",
+      "Direct and Inverse Variation",
+      "Ratio Based Word Problems"
+     ]
+    },
+    {
+     "name": "Partnership",
+     "topics": [
+      "Simple Partnership",
+      "Compound Partnership",
+      "Working and Sleeping Partners"
+     ]
+    },
+    {
+     "name": "Problems on Ages",
+     "topics": [
+      "Present Age Problems",
+      "Ratio Based Age Problems",
+      "Past and Future Age Problems"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Basic Profit and Loss",
+      "Profit and Loss Percentage",
+      "Selling Two Articles",
+      "Dishonest Dealer",
+      "Successive Transactions",
+      "Profit Sharing and Overall Gain"
+     ]
+    },
+    {
+     "name": "Discount",
+     "topics": [
+      "Marked Price and Discount",
+      "Successive Discounts",
+      "Discount and Profit",
+      "Equivalent Single Discount"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Basic Simple Interest",
+      "Finding Rate, Time and Principal",
+      "Equal Instalments Under Simple Interest",
+      "Borrowing and Lending"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Annual Compounding",
+      "Half-Yearly and Quarterly Compounding",
+      "Difference Between Simple and Compound Interest",
+      "Instalments Under Compound Interest",
+      "Growth and Depreciation"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Individual and Combined Work",
+      "Work and Wages",
+      "Alternate Day Work",
+      "Efficiency Based Work",
+      "Chain Rule",
+      "Men, Days and Hours Problems"
+     ]
+    },
+    {
+     "name": "Pipes and Cisterns",
+     "topics": [
+      "Inlet and Outlet Pipes",
+      "Leakage Problems",
+      "Alternate Opening of Pipes"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Basic Speed, Time and Distance",
+      "Average Speed",
+      "Relative Speed",
+      "Problems on Trains",
+      "Circular Track Problems",
+      "Races and Games",
+      "Meeting Point Problems"
+     ]
+    },
+    {
+     "name": "Boats and Streams",
+     "topics": [
+      "Upstream and Downstream",
+      "Speed of Boat and Stream",
+      "Round Trip Problems"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Mixing Two Solutions",
+      "Replacement of Part of a Mixture",
+      "Mixture Price Problems"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Area and Perimeter of Triangles",
+      "Area and Perimeter of Quadrilaterals",
+      "Circles and Sectors",
+      "Cube and Cuboid",
+      "Cylinder",
+      "Cone and Sphere",
+      "Prism and Pyramid",
+      "Hemisphere and Frustum"
+     ]
+    },
+    {
+     "name": "Algebra",
+     "topics": [
+      "Algebraic Identities",
+      "Linear Equations",
+      "Quadratic Equations",
+      "Polynomials and Factor Theorem",
+      "Algebraic Expressions and Cube Identities",
+      "Maxima and Minima"
+     ]
+    },
+    {
+     "name": "Geometry",
+     "topics": [
+      "Lines and Angles",
+      "Properties of Triangles",
+      "Congruence and Similarity of Triangles",
+      "Centres of a Triangle",
+      "Quadrilaterals and Polygons",
+      "Chords of a Circle",
+      "Tangents to Circles"
+     ]
+    },
+    {
+     "name": "Trigonometry",
+     "topics": [
+      "Trigonometric Ratios",
+      "Trigonometric Identities",
+      "Complementary Angles",
+      "Maximum and Minimum Values"
+     ]
+    },
+    {
+     "name": "Heights and Distances",
+     "topics": [
+      "Angle of Elevation",
+      "Angle of Depression",
+      "Problems with Two Objects"
+     ]
+    },
+    {
+     "name": "Coordinate Geometry",
+     "topics": [
+      "Distance Formula",
+      "Section Formula",
+      "Equation of a Straight Line",
+      "Area of a Triangle in Coordinates"
+     ]
+    },
+    {
+     "name": "Statistics",
+     "topics": [
+      "Measures of Central Tendency",
+      "Measures of Dispersion",
+      "Frequency Distribution"
+     ]
+    },
+    {
+     "name": "Data Interpretation",
+     "topics": [
+      "Table with Chart",
+      "Bar Charts",
+      "Line Charts",
+      "Pie Charts",
+      "Mixed Charts",
+      "Caselet Data Interpretation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "English Comprehension",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Main Idea and Central Theme",
+      "Inference Questions",
+      "Vocabulary in Context",
+      "Tone and Attitude of the Author",
+      "Factual Questions"
+     ]
+    },
+    {
+     "name": "Cloze Test",
+     "topics": [
+      "Context Based Blanks",
+      "Grammar Based Blanks",
+      "Connector Based Blanks"
+     ]
+    },
+    {
+     "name": "Error Spotting",
+     "topics": [
+      "Subject-Verb Agreement",
+      "Tenses",
+      "Articles",
+      "Prepositions",
+      "Pronouns",
+      "Adjectives",
+      "Adverbs",
+      "Conjunctions",
+      "Modals",
+      "Degrees of Comparison"
+     ]
+    },
+    {
+     "name": "Sentence Improvement",
+     "topics": [
+      "Grammatical Corrections",
+      "Word Choice Corrections",
+      "Sentence Structure Corrections"
+     ]
+    },
+    {
+     "name": "Fill in the Blanks",
+     "topics": [
+      "Single Blank Sentences",
+      "Double Blank Sentences",
+      "Preposition and Article Blanks",
+      "Vocabulary Based Blanks"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "PQRS Rearrangement",
+      "Identifying the Opening Sentence",
+      "Connector and Pronoun Clues",
+      "Fixed Sentence Jumbles"
+     ]
+    },
+    {
+     "name": "Synonyms and Antonyms",
+     "topics": [
+      "Synonyms",
+      "Antonyms",
+      "Homonyms and Homophones",
+      "Commonly Confused Words"
+     ]
+    },
+    {
+     "name": "One Word Substitution",
+     "topics": [
+      "Terms for People",
+      "Terms for Places and Things",
+      "Terms for Actions and States"
+     ]
+    },
+    {
+     "name": "Idioms and Phrases",
+     "topics": [
+      "Idioms",
+      "Phrasal Verbs",
+      "Proverbs"
+     ]
+    },
+    {
+     "name": "Spelling Correction",
+     "topics": [
+      "Commonly Misspelt Words",
+      "Double Letter Spellings",
+      "Vowel and Silent Letter Spellings"
+     ]
+    },
+    {
+     "name": "Active and Passive Voice",
+     "topics": [
+      "Passive of Simple Tenses",
+      "Passive of Continuous and Perfect Tenses",
+      "Passive of Questions and Commands",
+      "Passive of Modals"
+     ]
+    },
+    {
+     "name": "Direct and Indirect Speech",
+     "topics": [
+      "Reporting Statements",
+      "Reporting Questions",
+      "Reporting Commands and Requests",
+      "Reporting Exclamations and Wishes"
+     ]
+    }
+   ]
+  }
+ ]
+}

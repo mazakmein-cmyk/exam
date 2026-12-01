@@ -315,11 +315,12 @@ test("turning a PYQ back into a mock can still clear the year it leaves behind",
 });
 
 test("duplicating an exam carries the year off the SOURCE row", () => {
-  for (const [file, src] of [
-    ["pages/ExamDetail.tsx", EDITOR],
-    ["pages/Dashboard.tsx", readSrc("pages/Dashboard.tsx")],
+  // The editor's freshly read row is `source`; its `exam` is page state, stale after a save.
+  for (const [file, src, row] of [
+    ["pages/ExamDetail.tsx", EDITOR, "source"],
+    ["pages/Dashboard.tsx", readSrc("pages/Dashboard.tsx"), "exam"],
   ]) {
-    assertContains(src, "paperYearCopyPatch(exam)", `${file} must carry the year onto the copy`);
+    assertContains(src, `paperYearCopyPatch(${row})`, `${file} must carry the year onto the copy`);
     assertContains(src, "...paperYearPatch,", `${file} must spread it into the insert`);
   }
 });

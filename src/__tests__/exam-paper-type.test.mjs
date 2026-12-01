@@ -293,11 +293,13 @@ test("both create paths send a paper type through the gated patch", () => {
 });
 
 test("duplicating an exam copies the source row's type, not UI state", () => {
-  for (const [file, src] of [
-    ["pages/ExamDetail.tsx", EDITOR],
-    ["pages/Dashboard.tsx", readSrc("pages/Dashboard.tsx")],
+  // Both pages copy from a row read at that moment: the dashboard calls it `exam`,
+  // the editor `source` (its own `exam` is the page's state, stale after a save).
+  for (const [file, src, row] of [
+    ["pages/ExamDetail.tsx", EDITOR, "source"],
+    ["pages/Dashboard.tsx", readSrc("pages/Dashboard.tsx"), "exam"],
   ]) {
-    assertContains(src, "paperTypeCopyPatch(exam)", `${file} must carry the type onto the copy`);
+    assertContains(src, `paperTypeCopyPatch(${row})`, `${file} must carry the type onto the copy`);
     assertContains(src, "...paperPatch,", `${file} must spread it into the insert`);
   }
 });

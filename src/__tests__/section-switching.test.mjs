@@ -423,7 +423,8 @@ test("a save that names a missing column tells the creator which migration to pa
 });
 
 test("duplicating an exam carries the mode across, gated", () => {
-  assertContains(readSrc("pages/ExamDetail.tsx"), "navigationCopyPatch(exam)");
+  // The editor copies from a row it has just read (`source`), not from page state.
+  assertContains(readSrc("pages/ExamDetail.tsx"), "navigationCopyPatch(source)");
   assertContains(readSrc("pages/Dashboard.tsx"), "navigationCopyPatch(exam)");
 });
 

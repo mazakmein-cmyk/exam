@@ -11,3 +11,11 @@ verify_jwt = true
 # check alone would let the anon key through.
 [functions.ai-pdf-import]
 verify_jwt = true
+
+# Background topic tagger, woken by pg_cron once a minute. pg_cron has no user
+# JWT to present, so the gateway check is off and the function authenticates
+# every request itself: a tick must carry topic_tagger_state.secret in the
+# x-tagger-secret header, "run" and "health" need an admin's JWT (checked by
+# admin_topic_tagger_gate), and everything else gets a 401 that says nothing.
+[functions.topic-tagger]
+verify_jwt = false

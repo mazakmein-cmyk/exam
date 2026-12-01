@@ -1,0 +1,752 @@
+{
+ "exam": "XAT",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "Verbal and Logical Ability",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Main Idea and Primary Purpose",
+      "Inference Questions",
+      "Factual Questions",
+      "Tone and Attitude of the Author",
+      "Vocabulary in Context",
+      "Application and Extrapolation",
+      "Passage Structure and Logic"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "Opening Sentence Identification",
+      "Mandatory Pairs",
+      "Logical Flow and Transitions",
+      "Five Sentence Para Jumbles"
+     ]
+    },
+    {
+     "name": "Para Summary",
+     "topics": [
+      "Central Idea Identification",
+      "Elimination of Distractors",
+      "Tone Based Summaries"
+     ]
+    },
+    {
+     "name": "Para Completion",
+     "topics": [
+      "Concluding Sentence Selection",
+      "Missing Sentence Insertion"
+     ]
+    },
+    {
+     "name": "Odd Sentence Out",
+     "topics": [
+      "Identifying Irrelevant Sentences",
+      "Thematic Coherence"
+     ]
+    },
+    {
+     "name": "Critical Reasoning",
+     "topics": [
+      "Strengthening Arguments",
+      "Weakening Arguments",
+      "Identifying Assumptions",
+      "Inferences and Conclusions",
+      "Resolving Paradoxes",
+      "Flaws in Reasoning"
+     ]
+    },
+    {
+     "name": "Sentence Correction",
+     "topics": [
+      "Subject-Verb Agreement",
+      "Tenses and Verb Forms",
+      "Pronoun Usage",
+      "Parallelism",
+      "Modifiers",
+      "Articles and Determiners"
+     ]
+    },
+    {
+     "name": "Fill in the Blanks",
+     "topics": [
+      "Single Blank Sentences",
+      "Double Blank Sentences",
+      "Grammar Based Blanks",
+      "Vocabulary Based Blanks"
+     ]
+    },
+    {
+     "name": "Cloze Test",
+     "topics": [
+      "Contextual Word Selection",
+      "Grammar in Context",
+      "Connectors and Transitions"
+     ]
+    },
+    {
+     "name": "Vocabulary",
+     "topics": [
+      "Synonyms",
+      "Antonyms",
+      "Word Usage",
+      "Confusable Words",
+      "Verbal Analogies"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Categorical Statements",
+      "Possibility Cases",
+      "Either Or Cases",
+      "Reverse Syllogism"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Parallel Row Seating",
+      "Floor and Scheduling Arrangement"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Direct Relations",
+      "Coded Blood Relations",
+      "Family Tree Problems"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Grid Puzzles",
+      "Matrix Arrangement",
+      "Selection and Grouping",
+      "Ordering and Ranking",
+      "Scheduling Puzzles",
+      "Conditional Puzzles"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Two Set Venn Diagrams",
+      "Three Set Venn Diagrams",
+      "Venn Diagrams for Logical Relations"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Substitution Coding",
+      "Conditional Coding"
+     ]
+    },
+    {
+     "name": "Binary Logic",
+     "topics": [
+      "Truth Tellers and Liars",
+      "True and False Statements",
+      "Knights and Knaves"
+     ]
+    },
+    {
+     "name": "Games and Tournaments",
+     "topics": [
+      "Round Robin Tournaments",
+      "Knockout Tournaments",
+      "Points Table Analysis",
+      "Match Scheduling"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Decision Making",
+   "chapters": [
+    {
+     "name": "Ethical Dilemmas",
+     "topics": [
+      "Conflict of Interest",
+      "Professional Ethics",
+      "Corporate Governance and Integrity",
+      "Social Responsibility"
+     ]
+    },
+    {
+     "name": "People Management Cases",
+     "topics": [
+      "Conflict Resolution",
+      "Performance Appraisal",
+      "Team Dynamics",
+      "Hiring and Retention"
+     ]
+    },
+    {
+     "name": "Strategy and Operations Cases",
+     "topics": [
+      "Market Entry and Expansion",
+      "Pricing and Cost Decisions",
+      "Operations and Supply Chain",
+      "Crisis Management"
+     ]
+    },
+    {
+     "name": "Public Policy Cases",
+     "topics": [
+      "Education and Healthcare Dilemmas",
+      "Environmental Issues",
+      "Urban and Rural Development",
+      "Stakeholder Trade-offs"
+     ]
+    },
+    {
+     "name": "Analytical Decision Making",
+     "topics": [
+      "Constraint Based Selection",
+      "Resource Allocation",
+      "Scheduling Decisions",
+      "Optimisation under Conditions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Quantitative Ability and Data Interpretation",
+   "chapters": [
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "Factors and Multiples",
+      "Prime Numbers",
+      "Remainders and Cyclicity",
+      "Unit Digit",
+      "Factorials and Trailing Zeros",
+      "Number Bases"
+     ]
+    },
+    {
+     "name": "HCF and LCM",
+     "topics": [
+      "Finding HCF and LCM",
+      "Word Problems on HCF and LCM",
+      "HCF and LCM of Fractions",
+      "Product of Numbers and HCF-LCM Relation"
+     ]
+    },
+    {
+     "name": "Surds and Indices",
+     "topics": [
+      "Laws of Indices",
+      "Surds and Radicals",
+      "Rationalisation of Surds",
+      "Exponential Equations"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Successive Percentage Change",
+      "Percentage Comparison",
+      "Population Growth and Depreciation",
+      "Expenditure and Consumption"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Cost Price and Selling Price",
+      "Marked Price and Discount",
+      "Successive Discounts",
+      "Dishonest Dealings",
+      "Partnership"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Simple Interest Formula",
+      "Time and Rate Problems",
+      "Instalment Problems",
+      "Equal Amounts at Different Rates"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Compound Interest Formula",
+      "Half-Yearly and Quarterly Compounding",
+      "Difference Between Simple and Compound Interest",
+      "Growth and Depreciation",
+      "Equated Instalments"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Ratio of Quantities",
+      "Proportion",
+      "Direct and Inverse Variation",
+      "Componendo and Dividendo",
+      "Partnership Ratios"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Simple Average",
+      "Weighted Average",
+      "Change in Average",
+      "Average of Arithmetic Progressions"
+     ]
+    },
+    {
+     "name": "Problems on Ages",
+     "topics": [
+      "Present and Past Age Relations",
+      "Ratio Based Age Problems",
+      "Average Age Problems"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Replacement of Mixtures",
+      "Cost Based Mixtures",
+      "Mixtures of Three Ingredients"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Combined Work Rate",
+      "Efficiency Based Work",
+      "Alternate Day Work",
+      "Pipes and Cisterns",
+      "Work and Wages"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Average Speed",
+      "Relative Speed",
+      "Trains",
+      "Boats and Streams",
+      "Races and Circular Tracks",
+      "Linear Motion Meeting Points"
+     ]
+    },
+    {
+     "name": "Linear Equations",
+     "topics": [
+      "Linear Equations in One Variable",
+      "Simultaneous Linear Equations",
+      "Word Problems on Linear Equations",
+      "Consistency of Linear Systems"
+     ]
+    },
+    {
+     "name": "Quadratic Equations",
+     "topics": [
+      "Roots of Quadratic Equations",
+      "Nature of Roots",
+      "Sum and Product of Roots",
+      "Word Problems on Quadratic Equations"
+     ]
+    },
+    {
+     "name": "Polynomials",
+     "topics": [
+      "Remainder and Factor Theorem",
+      "Roots of Polynomials",
+      "Polynomial Identities",
+      "Degree and Coefficients"
+     ]
+    },
+    {
+     "name": "Inequalities",
+     "topics": [
+      "Linear Inequalities",
+      "Quadratic Inequalities",
+      "Modulus Inequalities",
+      "AM-GM Inequality"
+     ]
+    },
+    {
+     "name": "Modulus",
+     "topics": [
+      "Properties of Modulus",
+      "Modulus Equations",
+      "Graphs of Modulus Functions"
+     ]
+    },
+    {
+     "name": "Functions and Graphs",
+     "topics": [
+      "Domain and Range",
+      "Composite and Inverse Functions",
+      "Graphs of Functions",
+      "Maxima and Minima",
+      "Functional Equations"
+     ]
+    },
+    {
+     "name": "Logarithms",
+     "topics": [
+      "Laws of Logarithms",
+      "Logarithmic Equations",
+      "Logarithmic Inequalities",
+      "Change of Base"
+     ]
+    },
+    {
+     "name": "Sequences and Series",
+     "topics": [
+      "Arithmetic Progression",
+      "Geometric Progression",
+      "Harmonic Progression",
+      "Sum of Special Series",
+      "Recursive Sequences"
+     ]
+    },
+    {
+     "name": "Lines and Angles",
+     "topics": [
+      "Parallel Lines and Transversals",
+      "Angle Properties",
+      "Angle Bisectors"
+     ]
+    },
+    {
+     "name": "Triangles",
+     "topics": [
+      "Congruence and Similarity",
+      "Properties of Triangles",
+      "Pythagoras Theorem",
+      "Centres of a Triangle",
+      "Special Triangles",
+      "Area of a Triangle"
+     ]
+    },
+    {
+     "name": "Polygons",
+     "topics": [
+      "Quadrilaterals",
+      "Regular Polygons",
+      "Interior and Exterior Angles",
+      "Diagonals of Polygons"
+     ]
+    },
+    {
+     "name": "Circles",
+     "topics": [
+      "Chords and Tangents",
+      "Angles in a Circle",
+      "Cyclic Quadrilaterals",
+      "Common Tangents",
+      "Arcs and Sectors"
+     ]
+    },
+    {
+     "name": "Coordinate Geometry",
+     "topics": [
+      "Distance and Section Formulae",
+      "Equation of a Straight Line",
+      "Area of Figures in the Plane",
+      "Equation of a Circle",
+      "Loci and Transformations"
+     ]
+    },
+    {
+     "name": "Trigonometry",
+     "topics": [
+      "Trigonometric Ratios",
+      "Trigonometric Identities",
+      "Trigonometric Equations",
+      "Inverse Trigonometric Functions",
+      "Trigonometric Maxima and Minima"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Area and Perimeter of Plane Figures",
+      "Cube and Cuboid",
+      "Prism and Pyramid",
+      "Cylinder, Cone and Sphere",
+      "Frustum and Combination of Solids",
+      "Cost and Paint Problems"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Fundamental Principle of Counting",
+      "Permutations",
+      "Combinations",
+      "Circular Permutations",
+      "Distribution of Objects",
+      "Arrangements with Restrictions",
+      "Derangements"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Basic Probability",
+      "Conditional Probability",
+      "Probability Using Counting",
+      "Dice, Coins and Cards",
+      "Binomial Probability"
+     ]
+    },
+    {
+     "name": "Sets",
+     "topics": [
+      "Operations on Sets",
+      "Venn Diagram Problems",
+      "Maximum and Minimum Overlap",
+      "Three Set Problems"
+     ]
+    },
+    {
+     "name": "Statistics",
+     "topics": [
+      "Mean, Median and Mode",
+      "Variance and Standard Deviation",
+      "Range and Quartiles",
+      "Weighted Means and Frequency Data"
+     ]
+    },
+    {
+     "name": "Tables",
+     "topics": [
+      "Reading Tabular Data",
+      "Percentage and Ratio from Tables",
+      "Growth Rate Calculations",
+      "Tables with Missing Data"
+     ]
+    },
+    {
+     "name": "Bar Graphs",
+     "topics": [
+      "Simple Bar Graphs",
+      "Stacked Bar Graphs",
+      "Multiple Bar Graphs",
+      "Percentage Change from Bars"
+     ]
+    },
+    {
+     "name": "Line Graphs",
+     "topics": [
+      "Single Line Graphs",
+      "Multiple Line Graphs",
+      "Trend and Growth Analysis"
+     ]
+    },
+    {
+     "name": "Pie Charts",
+     "topics": [
+      "Single Pie Chart",
+      "Multiple Pie Charts",
+      "Angle and Percentage Conversion"
+     ]
+    },
+    {
+     "name": "Mixed Graphs",
+     "topics": [
+      "Table with Chart",
+      "Two Charts Combined",
+      "Charts with Missing Data"
+     ]
+    },
+    {
+     "name": "Caselets",
+     "topics": [
+      "Text Based Caselets",
+      "Caselets with Percentages",
+      "Caselets with Constraints"
+     ]
+    },
+    {
+     "name": "Data Sufficiency",
+     "topics": [
+      "Quantitative Data Sufficiency",
+      "Logical Data Sufficiency",
+      "Yes or No Sufficiency"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "General Knowledge",
+   "chapters": [
+    {
+     "name": "Current Affairs",
+     "topics": [
+      "National Events",
+      "International Events",
+      "Economy and Business News",
+      "Appointments and Resignations",
+      "Summits and Conferences",
+      "Science and Technology News",
+      "Government Schemes and Policies"
+     ]
+    },
+    {
+     "name": "Indian Economy",
+     "topics": [
+      "Basic Economic Concepts",
+      "Banking and Monetary Policy",
+      "Budget and Taxation",
+      "Economic Indicators",
+      "Financial Markets",
+      "Planning and Economic Reforms"
+     ]
+    },
+    {
+     "name": "Business and Corporate Awareness",
+     "topics": [
+      "Company Headquarters and Leaders",
+      "Mergers and Acquisitions",
+      "Brands and Taglines",
+      "Startups and Unicorns",
+      "Stock Market Indices",
+      "Business Terms"
+     ]
+    },
+    {
+     "name": "Ancient and Medieval Indian History",
+     "topics": [
+      "Indus Valley Civilisation",
+      "Vedic Age",
+      "Mauryan and Gupta Empires",
+      "Delhi Sultanate",
+      "Mughal Empire",
+      "Regional Kingdoms"
+     ]
+    },
+    {
+     "name": "Modern Indian History",
+     "topics": [
+      "Advent of Europeans",
+      "Revolt of 1857",
+      "Indian National Congress",
+      "Freedom Struggle Movements",
+      "Social and Religious Reform Movements",
+      "Constitutional Developments"
+     ]
+    },
+    {
+     "name": "Indian Polity",
+     "topics": [
+      "Constitution of India",
+      "Fundamental Rights and Duties",
+      "Union Government",
+      "State Government",
+      "Judiciary",
+      "Constitutional Amendments"
+     ]
+    },
+    {
+     "name": "Indian Geography",
+     "topics": [
+      "Physical Features",
+      "Rivers and Drainage",
+      "Climate and Monsoon",
+      "Soils and Natural Vegetation",
+      "Agriculture and Industry",
+      "Transport and Resources"
+     ]
+    },
+    {
+     "name": "World Geography",
+     "topics": [
+      "Continents and Oceans",
+      "Countries and Capitals",
+      "Important Straits and Lakes",
+      "Landforms and Climate"
+     ]
+    },
+    {
+     "name": "Science and Technology",
+     "topics": [
+      "Everyday Science",
+      "Space and Defence",
+      "Information Technology",
+      "Biotechnology and Health",
+      "Energy and Environment"
+     ]
+    },
+    {
+     "name": "Awards and Honours",
+     "topics": [
+      "National Awards",
+      "International Awards",
+      "Literary Awards",
+      "Sports Awards"
+     ]
+    },
+    {
+     "name": "Books and Authors",
+     "topics": [
+      "Famous Books and Authors",
+      "Recent Publications",
+      "Literary Works and Characters"
+     ]
+    },
+    {
+     "name": "Sports",
+     "topics": [
+      "Sporting Events and Venues",
+      "Sports Terminology",
+      "Records and Champions",
+      "Trophies and Cups"
+     ]
+    },
+    {
+     "name": "Indian Art and Culture",
+     "topics": [
+      "Classical Dance and Music",
+      "Festivals",
+      "Monuments and Architecture",
+      "Painting and Handicrafts",
+      "UNESCO World Heritage Sites"
+     ]
+    },
+    {
+     "name": "International Organisations",
+     "topics": [
+      "United Nations and Agencies",
+      "Economic Organisations",
+      "Regional Groupings",
+      "Headquarters and Reports"
+     ]
+    },
+    {
+     "name": "Important Days and Themes",
+     "topics": [
+      "National Days",
+      "International Days",
+      "Annual Themes"
+     ]
+    }
+   ]
+  }
+ ]
+}

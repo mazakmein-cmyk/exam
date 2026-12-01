@@ -34,6 +34,8 @@ import JsonUploadDialog from "@/components/JsonUploadDialog";
 import { mockExamJsonSource } from "@/components/jsonUploadSources";
 import AiPdfImportDialog from "@/components/AiPdfImportDialog";
 import { useAiImportAccess } from "@/hooks/use-ai-import-access";
+import { useQuestionTopics } from "@/hooks/use-question-topics";
+import QuestionTopicChip from "@/components/topics/QuestionTopicChip";
 import type { ParseReport } from "@/services/jsonImportParser";
 import {
   upsertExamDefault,
@@ -285,6 +287,10 @@ export default function ExamDetail() {
   // Off for everyone until an admin grants it; the edge function re-checks the
   // same grant, so this only decides whether the menu item renders.
   const { canUseAiImport } = useAiImportAccess();
+  // Topic chips on the question rows. Invisible until the topics migration is
+  // applied AND an admin grants this creator; the hook keeps what it learns in
+  // its own overlay, so a tag landing never goes through `setQuestions`.
+  const topics = useQuestionTopics({ examId, examCategory, questions, saving });
   const [examDescriptionTrans, setExamDescriptionTrans] = useState<Record<string, string>>({});
   const [generalInstructionTrans, setGeneralInstructionTrans] = useState<Record<string, string>>({});
   const [examSpecificInstructionTrans, setExamSpecificInstructionTrans] = useState<Record<string, string>>({});
@@ -1183,6 +1189,20 @@ export default function ExamDetail() {
         return;
       }
 
+      // The paper as it IS, not as this page loaded it: `exam` is never
+      // refreshed after a save, so a title, an instruction or — the one that
+      // matters most — a CATEGORY saved since then is not in it. The questions
+      // below are read fresh and bring their topic tags along; copied onto a
+      // paper with the old category, those tags would sit under another exam's
+      // syllabus. (The dashboard's Duplicate reads the row the same way.)
+      const { data: source, error: sourceError } = await supabase
+        .from("exams")
+        .select("*")
+        .eq("id", exam.id)
+        .single();
+      if (sourceError) throw sourceError;
+      if (!source) throw new Error("Could not read the exam to duplicate.");
+
       // Create a copy of the exam (including multi-language fields).
       // The navigation-mode fields come through a gated patch: on a database
       // without the migration they are simply absent and the copy lands in the
@@ -1191,9 +1211,9 @@ export default function ExamDetail() {
       // including for a creator whose grant was revoked after the original was
       // tagged. Absent (so default 'mock') on an un-migrated database.
       const [navPatch, paperPatch, paperYearPatch] = await Promise.all([
-        navigationCopyPatch(exam),
-        paperTypeCopyPatch(exam),
-        paperYearCopyPatch(exam),
+        navigationCopyPatch(source),
+        paperTypeCopyPatch(source),
+        paperYearCopyPatch(source),
       ]);
       const { data: newExam, error: examError } = await supabase
         .from("exams")
@@ -1201,17 +1221,17 @@ export default function ExamDetail() {
           ...navPatch,
           ...paperPatch,
           ...paperYearPatch,
-          name: `${exam.name} (Copy)`,
-          description: exam.description,
-          description_translations: exam.description_translations,
-          instruction: exam.instruction,
-          instruction_translations: exam.instruction_translations,
-          exam_instruction: exam.exam_instruction ?? null,
-          exam_instruction_translations: exam.exam_instruction_translations ?? {},
-          exam_category: exam.exam_category,
+          name: `${source.name} (Copy)`,
+          description: source.description,
+          description_translations: source.description_translations,
+          instruction: source.instruction,
+          instruction_translations: source.instruction_translations,
+          exam_instruction: source.exam_instruction ?? null,
+          exam_instruction_translations: source.exam_instruction_translations ?? {},
+          exam_category: source.exam_category,
           user_id: user.id,
-          supported_languages: (exam as any).supported_languages || ["en"],
-          primary_language: (exam as any).primary_language || "en",
+          supported_languages: (source as any).supported_languages || ["en"],
+          primary_language: (source as any).primary_language || "en",
         })
         .select()
         .single();
@@ -4891,6 +4911,7 @@ export default function ExamDetail() {
                                   />
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{q.answer_type}</span>
+                                    {topics.visible && <QuestionTopicChip state={topics.stateOf(q)} path={topics.pathOf(q)} source={topics.sourceOf(q)} index={topics.index} busy={topics.busyId === q.id} onChange={(topicId) => topics.setTopic(q, topicId)} />}
                                     {/* The chips are the way back to what the row had to
                                         leave out. Buttons, not labels: naming a hidden table
                                         without offering to show it is its own frustration.

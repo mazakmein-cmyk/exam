@@ -1,0 +1,2791 @@
+{
+ "exam": "GATE",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "General Aptitude",
+   "chapters": [
+    {
+     "name": "English Grammar",
+     "topics": [
+      "Tenses",
+      "Articles and Determiners",
+      "Prepositions",
+      "Subject-Verb Agreement",
+      "Pronouns and Conjunctions",
+      "Active and Passive Voice",
+      "Direct and Indirect Speech"
+     ]
+    },
+    {
+     "name": "Vocabulary",
+     "topics": [
+      "Synonyms and Antonyms",
+      "Words with Similar Meanings",
+      "Idioms and Phrases",
+      "Verbal Analogies",
+      "Word Usage"
+     ]
+    },
+    {
+     "name": "Sentence Completion",
+     "topics": [
+      "Fill in the Blanks",
+      "Sentence Correction",
+      "Sentence Improvement",
+      "Sentence Rearrangement"
+     ]
+    },
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Factual Questions",
+      "Inference Questions",
+      "Vocabulary in Context",
+      "Passage Theme and Tone"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "Sentence Ordering",
+      "Paragraph Completion",
+      "Odd Sentence Out"
+     ]
+    },
+    {
+     "name": "Critical Reasoning",
+     "topics": [
+      "Assumptions",
+      "Strengthening and Weakening Arguments",
+      "Inferences and Conclusions",
+      "Statement and Course of Action"
+     ]
+    },
+    {
+     "name": "Number System",
+     "topics": [
+      "Divisibility",
+      "Factors and Multiples",
+      "HCF and LCM",
+      "Remainders",
+      "Surds and Indices"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Successive Percentage Change",
+      "Population Growth and Depreciation",
+      "Percentage Comparison"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Cost Price and Selling Price",
+      "Discount",
+      "Successive Discounts",
+      "Marked Price Problems"
+     ]
+    },
+    {
+     "name": "Simple Interest and Compound Interest",
+     "topics": [
+      "Simple Interest",
+      "Compound Interest",
+      "Difference Between SI and CI",
+      "Installments"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Ratio",
+      "Proportion",
+      "Variation",
+      "Partnership"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Replacement of Mixtures",
+      "Mixing Two or More Items"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Work and Efficiency",
+      "Pipes and Cisterns",
+      "Alternate Day Work",
+      "Wages Distribution"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Relative Speed",
+      "Trains",
+      "Boats and Streams",
+      "Races",
+      "Average Speed",
+      "Circular Motion"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Weighted Average",
+      "Change in Average",
+      "Problems on Ages"
+     ]
+    },
+    {
+     "name": "Algebra",
+     "topics": [
+      "Linear Equations",
+      "Quadratic Equations",
+      "Inequalities",
+      "Functions and Graphs",
+      "Sequences and Series"
+     ]
+    },
+    {
+     "name": "Geometry and Mensuration",
+     "topics": [
+      "Lines and Angles",
+      "Triangles",
+      "Circles",
+      "Polygons",
+      "Areas and Perimeters",
+      "Volumes and Surface Areas",
+      "Coordinate Geometry"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Counting Principles",
+      "Permutations",
+      "Combinations",
+      "Circular Permutations"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Basic Probability",
+      "Conditional Probability",
+      "Dice, Coins and Cards",
+      "Independent Events"
+     ]
+    },
+    {
+     "name": "Data Interpretation",
+     "topics": [
+      "Tables",
+      "Bar Graphs",
+      "Line Graphs",
+      "Pie Charts",
+      "Caselets"
+     ]
+    },
+    {
+     "name": "Logical Reasoning",
+     "topics": [
+      "Statement and Conclusions",
+      "Logical Deductions",
+      "Truth Tellers and Liars",
+      "Logical Puzzles",
+      "Assumptions in Arguments"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Categorical Statements",
+      "Venn Diagram Method",
+      "Possibility Cases"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Family Tree Problems",
+      "Coded Relations",
+      "Direct Relations"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Floor and Scheduling Arrangement"
+     ]
+    },
+    {
+     "name": "Number Series",
+     "topics": [
+      "Missing Number Series",
+      "Wrong Number in Series",
+      "Letter Series",
+      "Mixed Series"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Substitution Coding"
+     ]
+    },
+    {
+     "name": "Direction Sense",
+     "topics": [
+      "Distance and Direction",
+      "Shadow Problems",
+      "Final Position"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Set Relationships",
+      "Numerical Venn Diagrams"
+     ]
+    },
+    {
+     "name": "Paper Folding and Cutting",
+     "topics": [
+      "Paper Folding",
+      "Paper Cutting",
+      "Hole Punching Patterns"
+     ]
+    },
+    {
+     "name": "Cubes and Dice",
+     "topics": [
+      "Painted Cubes",
+      "Cutting of Cubes",
+      "Dice Positions",
+      "Dice Rolling"
+     ]
+    },
+    {
+     "name": "Pattern Completion",
+     "topics": [
+      "Missing Figure",
+      "Odd Figure Out",
+      "Figure Series",
+      "Figure Analogy"
+     ]
+    },
+    {
+     "name": "Mirror and Water Images",
+     "topics": [
+      "Mirror Images",
+      "Water Images",
+      "Rotation of Figures"
+     ]
+    },
+    {
+     "name": "Views and Projections",
+     "topics": [
+      "Top and Front Views",
+      "Isometric Views",
+      "Assembling and Unfolding Solids"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Engineering Mathematics",
+   "chapters": [
+    {
+     "name": "Linear Algebra",
+     "topics": [
+      "Algebra of Matrices",
+      "System of Linear Equations",
+      "Eigenvalues and Eigenvectors",
+      "Rank and Determinants",
+      "LU Decomposition"
+     ]
+    },
+    {
+     "name": "Calculus",
+     "topics": [
+      "Limits, Continuity and Differentiability",
+      "Mean Value Theorems",
+      "Maxima and Minima",
+      "Definite and Improper Integrals",
+      "Partial Derivatives",
+      "Taylor Series"
+     ]
+    },
+    {
+     "name": "Differential Equations",
+     "topics": [
+      "First Order Equations",
+      "Linear Higher Order Equations",
+      "Cauchy-Euler Equation",
+      "Initial and Boundary Value Problems",
+      "Partial Differential Equations"
+     ]
+    },
+    {
+     "name": "Probability and Statistics",
+     "topics": [
+      "Random Variables",
+      "Probability Distributions",
+      "Mean, Median, Mode and Standard Deviation",
+      "Conditional Probability and Bayes Theorem",
+      "Hypothesis Testing",
+      "Correlation and Regression"
+     ]
+    },
+    {
+     "name": "Vector Calculus",
+     "topics": [
+      "Gradient, Divergence and Curl",
+      "Line, Surface and Volume Integrals",
+      "Green's Theorem",
+      "Stokes' Theorem",
+      "Gauss Divergence Theorem"
+     ]
+    },
+    {
+     "name": "Complex Variables",
+     "topics": [
+      "Analytic Functions",
+      "Cauchy's Integral Theorem",
+      "Taylor and Laurent Series",
+      "Residue Theorem"
+     ]
+    },
+    {
+     "name": "Transform Theory",
+     "topics": [
+      "Laplace Transform",
+      "Fourier Transform",
+      "Z-Transform",
+      "Fourier Series"
+     ]
+    },
+    {
+     "name": "Numerical Methods",
+     "topics": [
+      "Roots of Nonlinear Equations",
+      "Numerical Integration",
+      "Numerical Solution of Differential Equations",
+      "Interpolation",
+      "Solution of Linear Equations"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Digital Logic",
+   "chapters": [
+    {
+     "name": "Boolean Algebra",
+     "topics": [
+      "Boolean Laws and Identities",
+      "Canonical Forms",
+      "Logic Gates",
+      "Functional Completeness"
+     ]
+    },
+    {
+     "name": "Minimization of Boolean Functions",
+     "topics": [
+      "Karnaugh Map",
+      "Quine-McCluskey Method",
+      "Don't Care Conditions",
+      "Prime Implicants"
+     ]
+    },
+    {
+     "name": "Combinational Circuits",
+     "topics": [
+      "Adders and Subtractors",
+      "Multiplexers and Demultiplexers",
+      "Encoders and Decoders",
+      "Comparators",
+      "Programmable Logic Arrays",
+      "Hazards"
+     ]
+    },
+    {
+     "name": "Sequential Circuits",
+     "topics": [
+      "Latches and Flip-Flops",
+      "Counters",
+      "Shift Registers",
+      "State Machines",
+      "Timing Analysis"
+     ]
+    },
+    {
+     "name": "Number Representation and Computer Arithmetic",
+     "topics": [
+      "Number Systems and Conversions",
+      "Signed Number Representation",
+      "Floating Point Representation",
+      "Fixed Point Arithmetic",
+      "Error Detection Codes"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Computer Organization and Architecture",
+   "chapters": [
+    {
+     "name": "Machine Instructions and Addressing Modes",
+     "topics": [
+      "Instruction Formats",
+      "Addressing Modes",
+      "Instruction Set Design",
+      "Assembly Language"
+     ]
+    },
+    {
+     "name": "ALU and Data Path",
+     "topics": [
+      "Arithmetic Logic Unit",
+      "Data Path Design",
+      "Booth's Algorithm",
+      "Floating Point Arithmetic"
+     ]
+    },
+    {
+     "name": "Control Unit Design",
+     "topics": [
+      "Hardwired Control",
+      "Microprogrammed Control",
+      "Micro-Operations"
+     ]
+    },
+    {
+     "name": "Instruction Pipelining",
+     "topics": [
+      "Pipeline Stages",
+      "Data Hazards",
+      "Control Hazards",
+      "Structural Hazards",
+      "Pipeline Speedup",
+      "Branch Prediction"
+     ]
+    },
+    {
+     "name": "Memory Hierarchy",
+     "topics": [
+      "Cache Memory",
+      "Cache Mapping Techniques",
+      "Cache Replacement and Write Policies",
+      "Main Memory",
+      "Secondary Storage",
+      "Memory Access Time"
+     ]
+    },
+    {
+     "name": "Input and Output Interface",
+     "topics": [
+      "Interrupts",
+      "DMA",
+      "Programmed I/O",
+      "I/O Interfaces"
+     ]
+    },
+    {
+     "name": "Performance of Processors",
+     "topics": [
+      "CPI and MIPS",
+      "Amdahl's Law",
+      "Clock Speed and Throughput"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Programming and Data Structures",
+   "chapters": [
+    {
+     "name": "Programming in C",
+     "topics": [
+      "Data Types and Operators",
+      "Control Structures",
+      "Pointers",
+      "Arrays and Strings",
+      "Structures and Unions",
+      "Storage Classes and Scope",
+      "Output Prediction"
+     ]
+    },
+    {
+     "name": "Functions and Recursion",
+     "topics": [
+      "Parameter Passing",
+      "Recursion",
+      "Activation Records",
+      "Static and Dynamic Scoping"
+     ]
+    },
+    {
+     "name": "Arrays and Linked Lists",
+     "topics": [
+      "Arrays",
+      "Singly Linked List",
+      "Doubly Linked List",
+      "Circular Linked List",
+      "Sparse Matrices"
+     ]
+    },
+    {
+     "name": "Stacks and Queues",
+     "topics": [
+      "Stack Operations",
+      "Queue Operations",
+      "Circular Queue",
+      "Priority Queue",
+      "Expression Evaluation"
+     ]
+    },
+    {
+     "name": "Trees",
+     "topics": [
+      "Binary Trees",
+      "Binary Search Trees",
+      "Tree Traversals",
+      "AVL Trees",
+      "Heaps",
+      "B-Trees"
+     ]
+    },
+    {
+     "name": "Graphs",
+     "topics": [
+      "Graph Representation",
+      "Graph Traversal",
+      "Spanning Trees",
+      "Shortest Paths"
+     ]
+    },
+    {
+     "name": "Hashing",
+     "topics": [
+      "Hash Functions",
+      "Collision Resolution",
+      "Open Addressing",
+      "Chaining"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Algorithms",
+   "chapters": [
+    {
+     "name": "Asymptotic Analysis",
+     "topics": [
+      "Asymptotic Notations",
+      "Best, Worst and Average Case",
+      "Recurrence Relations",
+      "Master Theorem"
+     ]
+    },
+    {
+     "name": "Searching and Sorting",
+     "topics": [
+      "Linear and Binary Search",
+      "Merge Sort",
+      "Quick Sort",
+      "Heap Sort",
+      "Elementary Sorting",
+      "Lower Bounds for Sorting"
+     ]
+    },
+    {
+     "name": "Divide and Conquer",
+     "topics": [
+      "Strassen's Matrix Multiplication",
+      "Closest Pair of Points",
+      "Maximum Subarray"
+     ]
+    },
+    {
+     "name": "Greedy Algorithms",
+     "topics": [
+      "Huffman Coding",
+      "Job Sequencing",
+      "Fractional Knapsack",
+      "Activity Selection"
+     ]
+    },
+    {
+     "name": "Dynamic Programming",
+     "topics": [
+      "Longest Common Subsequence",
+      "0/1 Knapsack",
+      "Matrix Chain Multiplication",
+      "Edit Distance",
+      "Optimal Substructure"
+     ]
+    },
+    {
+     "name": "Graph Algorithms",
+     "topics": [
+      "Breadth First Search",
+      "Depth First Search",
+      "Minimum Spanning Tree",
+      "Single Source Shortest Path",
+      "All Pairs Shortest Path",
+      "Topological Sorting"
+     ]
+    },
+    {
+     "name": "Complexity Classes",
+     "topics": [
+      "P and NP",
+      "NP-Completeness",
+      "Reductions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Theory of Computation",
+   "chapters": [
+    {
+     "name": "Regular Languages and Finite Automata",
+     "topics": [
+      "Deterministic Finite Automata",
+      "Nondeterministic Finite Automata",
+      "Regular Expressions",
+      "Minimization of DFA",
+      "Closure Properties of Regular Languages",
+      "Pumping Lemma for Regular Languages"
+     ]
+    },
+    {
+     "name": "Context-Free Languages and Pushdown Automata",
+     "topics": [
+      "Context-Free Grammars",
+      "Pushdown Automata",
+      "Parse Trees and Ambiguity",
+      "Normal Forms",
+      "Pumping Lemma for Context-Free Languages",
+      "Closure Properties of Context-Free Languages"
+     ]
+    },
+    {
+     "name": "Turing Machines",
+     "topics": [
+      "Turing Machine Design",
+      "Variants of Turing Machines",
+      "Recursive and Recursively Enumerable Languages"
+     ]
+    },
+    {
+     "name": "Undecidability",
+     "topics": [
+      "Halting Problem",
+      "Rice's Theorem",
+      "Reductions and Undecidable Problems",
+      "Post Correspondence Problem"
+     ]
+    },
+    {
+     "name": "Chomsky Hierarchy",
+     "topics": [
+      "Types of Grammars",
+      "Language Classes and Containment"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Compiler Design",
+   "chapters": [
+    {
+     "name": "Lexical Analysis",
+     "topics": [
+      "Tokens and Lexemes",
+      "Regular Expression to Lexer",
+      "Lexical Errors"
+     ]
+    },
+    {
+     "name": "Parsing",
+     "topics": [
+      "Top-Down Parsing",
+      "LL(1) Parsing",
+      "First and Follow Sets",
+      "Bottom-Up Parsing",
+      "LR Parsers",
+      "Operator Precedence Parsing"
+     ]
+    },
+    {
+     "name": "Syntax Directed Translation",
+     "topics": [
+      "Syntax Directed Definitions",
+      "Attribute Grammars",
+      "S-Attributed and L-Attributed Definitions"
+     ]
+    },
+    {
+     "name": "Runtime Environments",
+     "topics": [
+      "Activation Records",
+      "Stack Allocation",
+      "Parameter Passing Mechanisms"
+     ]
+    },
+    {
+     "name": "Intermediate Code Generation",
+     "topics": [
+      "Three-Address Code",
+      "Quadruples and Triples",
+      "Basic Blocks and Flow Graphs"
+     ]
+    },
+    {
+     "name": "Code Optimization",
+     "topics": [
+      "Local Optimization",
+      "Dataflow Analysis",
+      "Common Subexpression Elimination",
+      "Loop Optimization",
+      "Register Allocation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Operating Systems",
+   "chapters": [
+    {
+     "name": "System Calls and Process Concepts",
+     "topics": [
+      "System Calls",
+      "Process States",
+      "Process Control Block",
+      "Context Switching",
+      "Threads"
+     ]
+    },
+    {
+     "name": "CPU Scheduling",
+     "topics": [
+      "FCFS and SJF",
+      "Round Robin",
+      "Priority Scheduling",
+      "Multilevel Queue Scheduling",
+      "Scheduling Metrics"
+     ]
+    },
+    {
+     "name": "Interprocess Communication",
+     "topics": [
+      "Message Passing",
+      "Shared Memory",
+      "Pipes and Signals"
+     ]
+    },
+    {
+     "name": "Process Synchronization",
+     "topics": [
+      "Critical Section Problem",
+      "Semaphores",
+      "Monitors",
+      "Classical Synchronization Problems",
+      "Peterson's Solution"
+     ]
+    },
+    {
+     "name": "Deadlock",
+     "topics": [
+      "Deadlock Conditions",
+      "Resource Allocation Graph",
+      "Banker's Algorithm",
+      "Deadlock Detection and Recovery"
+     ]
+    },
+    {
+     "name": "Memory Management",
+     "topics": [
+      "Paging",
+      "Segmentation",
+      "Contiguous Allocation",
+      "Fragmentation",
+      "Address Translation"
+     ]
+    },
+    {
+     "name": "Virtual Memory",
+     "topics": [
+      "Demand Paging",
+      "Page Replacement Algorithms",
+      "Thrashing",
+      "Working Set"
+     ]
+    },
+    {
+     "name": "File Systems",
+     "topics": [
+      "File Allocation Methods",
+      "Directory Structures",
+      "Free Space Management",
+      "Inodes"
+     ]
+    },
+    {
+     "name": "Disk Scheduling",
+     "topics": [
+      "Disk Scheduling Algorithms",
+      "Disk Structure and Access Time",
+      "RAID"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Databases",
+   "chapters": [
+    {
+     "name": "ER Model",
+     "topics": [
+      "Entities and Relationships",
+      "Cardinality and Participation",
+      "ER to Relational Mapping"
+     ]
+    },
+    {
+     "name": "Relational Model",
+     "topics": [
+      "Keys",
+      "Integrity Constraints",
+      "Relational Algebra",
+      "Tuple Relational Calculus"
+     ]
+    },
+    {
+     "name": "SQL",
+     "topics": [
+      "Queries and Joins",
+      "Aggregate Functions",
+      "Nested Queries",
+      "Views and Triggers",
+      "Embedded SQL"
+     ]
+    },
+    {
+     "name": "Normalization",
+     "topics": [
+      "Functional Dependencies",
+      "Normal Forms",
+      "Decomposition",
+      "Lossless Join and Dependency Preservation",
+      "Closure of Attributes"
+     ]
+    },
+    {
+     "name": "Transactions and Concurrency Control",
+     "topics": [
+      "ACID Properties",
+      "Serializability",
+      "Two-Phase Locking",
+      "Timestamp Ordering",
+      "Recoverability"
+     ]
+    },
+    {
+     "name": "File Organization and Indexing",
+     "topics": [
+      "File Organization",
+      "Ordered Indices",
+      "B-Trees and B+ Trees",
+      "Hash Indexing"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Computer Networks",
+   "chapters": [
+    {
+     "name": "Network Models and Physical Layer",
+     "topics": [
+      "OSI and TCP/IP Models",
+      "Switching Techniques",
+      "Transmission Media",
+      "Multiplexing",
+      "Network Topologies"
+     ]
+    },
+    {
+     "name": "Data Link Layer",
+     "topics": [
+      "Framing",
+      "Error Detection and Correction",
+      "Flow Control Protocols",
+      "Sliding Window Protocols",
+      "Medium Access Control",
+      "Ethernet"
+     ]
+    },
+    {
+     "name": "Switching and LAN",
+     "topics": [
+      "Bridges and Switches",
+      "VLANs",
+      "Wireless LAN"
+     ]
+    },
+    {
+     "name": "Network Layer",
+     "topics": [
+      "IP Addressing",
+      "Subnetting and CIDR",
+      "Routing Algorithms",
+      "Distance Vector and Link State Routing",
+      "ICMP and ARP",
+      "IPv6"
+     ]
+    },
+    {
+     "name": "Transport Layer",
+     "topics": [
+      "TCP",
+      "UDP",
+      "Congestion Control",
+      "Flow Control and Sequence Numbers",
+      "Sockets"
+     ]
+    },
+    {
+     "name": "Application Layer",
+     "topics": [
+      "DNS",
+      "HTTP",
+      "SMTP and Email",
+      "FTP",
+      "DHCP"
+     ]
+    },
+    {
+     "name": "Network Security",
+     "topics": [
+      "Cryptography Basics",
+      "Public Key Cryptography",
+      "Digital Signatures",
+      "Firewalls"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Discrete Mathematics",
+   "chapters": [
+    {
+     "name": "Propositional and First Order Logic",
+     "topics": [
+      "Propositional Logic",
+      "Predicate Logic",
+      "Logical Equivalences",
+      "Inference Rules"
+     ]
+    },
+    {
+     "name": "Sets, Relations and Functions",
+     "topics": [
+      "Operations on Sets",
+      "Relations and Their Properties",
+      "Equivalence Relations",
+      "Partial Orders",
+      "Functions"
+     ]
+    },
+    {
+     "name": "Lattices and Boolean Algebra",
+     "topics": [
+      "Lattices",
+      "Hasse Diagrams",
+      "Boolean Lattices"
+     ]
+    },
+    {
+     "name": "Combinatorics",
+     "topics": [
+      "Counting Principles",
+      "Permutations and Combinations",
+      "Inclusion-Exclusion Principle",
+      "Pigeonhole Principle",
+      "Generating Functions",
+      "Recurrence Relations"
+     ]
+    },
+    {
+     "name": "Graph Theory",
+     "topics": [
+      "Graph Connectivity",
+      "Euler and Hamiltonian Graphs",
+      "Graph Coloring",
+      "Planar Graphs",
+      "Matching",
+      "Trees"
+     ]
+    },
+    {
+     "name": "Group Theory",
+     "topics": [
+      "Groups and Subgroups",
+      "Cyclic Groups",
+      "Lagrange's Theorem"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Networks, Signals and Systems",
+   "chapters": [
+    {
+     "name": "Network Solution Methods",
+     "topics": [
+      "Node and Mesh Analysis",
+      "Superposition Theorem",
+      "Thevenin and Norton Theorems",
+      "Maximum Power Transfer"
+     ]
+    },
+    {
+     "name": "Transient and Steady State Analysis",
+     "topics": [
+      "First Order Transient Response",
+      "Second Order Transient Response",
+      "Sinusoidal Steady State",
+      "Phasors and Resonance"
+     ]
+    },
+    {
+     "name": "Two-Port Networks",
+     "topics": [
+      "Impedance Parameters",
+      "Admittance Parameters",
+      "ABCD and Hybrid Parameters"
+     ]
+    },
+    {
+     "name": "Continuous-Time Signals",
+     "topics": [
+      "Fourier Series",
+      "Fourier Transform",
+      "Laplace Transform",
+      "Sampling Theorem"
+     ]
+    },
+    {
+     "name": "Discrete-Time Signals",
+     "topics": [
+      "Discrete-Time Fourier Transform",
+      "Z-Transform",
+      "DFT and FFT",
+      "Sampling and Aliasing"
+     ]
+    },
+    {
+     "name": "LTI Systems",
+     "topics": [
+      "Convolution",
+      "Impulse and Step Response",
+      "Causality and Stability",
+      "System Properties"
+     ]
+    },
+    {
+     "name": "Digital Filters",
+     "topics": [
+      "FIR Filters",
+      "IIR Filters",
+      "Filter Design"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Electronic Devices",
+   "chapters": [
+    {
+     "name": "Semiconductor Physics",
+     "topics": [
+      "Energy Bands",
+      "Carrier Concentration",
+      "Drift and Diffusion",
+      "Generation and Recombination"
+     ]
+    },
+    {
+     "name": "PN Junction Diode",
+     "topics": [
+      "Junction Characteristics",
+      "Diode Capacitance",
+      "Zener Diode",
+      "Breakdown Mechanisms"
+     ]
+    },
+    {
+     "name": "Bipolar Junction Transistor",
+     "topics": [
+      "BJT Operation",
+      "BJT Characteristics",
+      "Small Signal Model",
+      "Ebers-Moll Model"
+     ]
+    },
+    {
+     "name": "MOS Capacitor and MOSFET",
+     "topics": [
+      "MOS Capacitor",
+      "MOSFET Characteristics",
+      "Threshold Voltage",
+      "Short Channel Effects"
+     ]
+    },
+    {
+     "name": "Optoelectronic Devices",
+     "topics": [
+      "LED",
+      "Solar Cells",
+      "Photodiode",
+      "Laser Diode"
+     ]
+    },
+    {
+     "name": "Device Technology",
+     "topics": [
+      "IC Fabrication Process",
+      "Oxidation and Diffusion",
+      "Ion Implantation",
+      "Photolithography"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Analog Circuits",
+   "chapters": [
+    {
+     "name": "Diode Circuits",
+     "topics": [
+      "Clipping and Clamping",
+      "Rectifiers",
+      "Voltage Regulators"
+     ]
+    },
+    {
+     "name": "Transistor Biasing and Amplifiers",
+     "topics": [
+      "BJT Biasing",
+      "BJT Amplifiers",
+      "MOSFET Amplifiers",
+      "Small Signal Analysis",
+      "Frequency Response"
+     ]
+    },
+    {
+     "name": "Operational Amplifiers",
+     "topics": [
+      "Ideal Op-Amp Circuits",
+      "Inverting and Non-Inverting Amplifiers",
+      "Integrators and Differentiators",
+      "Comparators",
+      "Non-Ideal Op-Amp Behaviour"
+     ]
+    },
+    {
+     "name": "Feedback Amplifiers",
+     "topics": [
+      "Feedback Topologies",
+      "Stability of Feedback Amplifiers",
+      "Gain and Bandwidth with Feedback"
+     ]
+    },
+    {
+     "name": "Oscillators",
+     "topics": [
+      "RC Oscillators",
+      "LC Oscillators",
+      "Barkhausen Criterion",
+      "Crystal Oscillators"
+     ]
+    },
+    {
+     "name": "Power Amplifiers",
+     "topics": [
+      "Class A Amplifiers",
+      "Class B and AB Amplifiers",
+      "Efficiency"
+     ]
+    },
+    {
+     "name": "Waveform Generators",
+     "topics": [
+      "Multivibrators",
+      "Schmitt Trigger",
+      "555 Timer"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Digital Circuits",
+   "chapters": [
+    {
+     "name": "Logic Families",
+     "topics": [
+      "TTL",
+      "CMOS",
+      "Noise Margin and Fan-Out",
+      "Propagation Delay"
+     ]
+    },
+    {
+     "name": "Combinational Logic Design",
+     "topics": [
+      "Boolean Minimization",
+      "Arithmetic Circuits",
+      "Multiplexers and Decoders",
+      "Hazards"
+     ]
+    },
+    {
+     "name": "Sequential Logic Design",
+     "topics": [
+      "Flip-Flops",
+      "Counters",
+      "Shift Registers",
+      "Finite State Machines"
+     ]
+    },
+    {
+     "name": "Data Converters",
+     "topics": [
+      "Analog to Digital Converters",
+      "R-2R and Weighted Resistor DACs",
+      "Sample and Hold Circuits"
+     ]
+    },
+    {
+     "name": "Semiconductor Memories",
+     "topics": [
+      "ROM and PROM",
+      "RAM",
+      "Programmable Logic Devices"
+     ]
+    },
+    {
+     "name": "Microprocessor 8085",
+     "topics": [
+      "Architecture of 8085",
+      "Instruction Set and Programming",
+      "Memory and I/O Interfacing",
+      "Interrupts"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Control Systems",
+   "chapters": [
+    {
+     "name": "Block Diagrams and Signal Flow Graphs",
+     "topics": [
+      "Block Diagram Reduction",
+      "Signal Flow Graphs",
+      "Mason's Gain Formula"
+     ]
+    },
+    {
+     "name": "Transfer Function and Modeling",
+     "topics": [
+      "Transfer Functions",
+      "Mechanical and Electrical Analogies",
+      "Poles and Zeros"
+     ]
+    },
+    {
+     "name": "Time Response Analysis",
+     "topics": [
+      "First and Second Order Systems",
+      "Time Domain Specifications",
+      "Steady State Error",
+      "Error Constants"
+     ]
+    },
+    {
+     "name": "Stability Analysis",
+     "topics": [
+      "Routh-Hurwitz Criterion",
+      "Root Locus",
+      "Relative Stability"
+     ]
+    },
+    {
+     "name": "Frequency Response Analysis",
+     "topics": [
+      "Bode Plot",
+      "Nyquist Plot",
+      "Gain Margin and Phase Margin",
+      "Polar Plot"
+     ]
+    },
+    {
+     "name": "Compensators and Controllers",
+     "topics": [
+      "Lead and Lag Compensators",
+      "PID Controllers",
+      "Controller Design"
+     ]
+    },
+    {
+     "name": "State Variable Analysis",
+     "topics": [
+      "State Space Representation",
+      "Controllability and Observability",
+      "State Transition Matrix"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Communications",
+   "chapters": [
+    {
+     "name": "Random Processes",
+     "topics": [
+      "Stationary Processes",
+      "Autocorrelation and Power Spectral Density",
+      "Noise in Linear Systems",
+      "Gaussian Processes"
+     ]
+    },
+    {
+     "name": "Analog Communication",
+     "topics": [
+      "Amplitude Modulation",
+      "Angle Modulation",
+      "Superheterodyne Receiver",
+      "Noise Performance of Analog Systems"
+     ]
+    },
+    {
+     "name": "Digital Communication",
+     "topics": [
+      "Pulse Code Modulation",
+      "Delta Modulation",
+      "Digital Modulation Schemes",
+      "Matched Filter",
+      "Bit Error Rate",
+      "Intersymbol Interference"
+     ]
+    },
+    {
+     "name": "Information Theory",
+     "topics": [
+      "Entropy and Mutual Information",
+      "Source Coding",
+      "Channel Capacity",
+      "Error Control Coding"
+     ]
+    },
+    {
+     "name": "Optical Communication",
+     "topics": [
+      "Optical Fiber Characteristics",
+      "Optical Sources and Detectors",
+      "Link Budget"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Electromagnetics",
+   "chapters": [
+    {
+     "name": "Electrostatics",
+     "topics": [
+      "Coulomb's Law and Electric Field",
+      "Gauss's Law",
+      "Electric Potential",
+      "Boundary Conditions"
+     ]
+    },
+    {
+     "name": "Magnetostatics",
+     "topics": [
+      "Biot-Savart Law",
+      "Ampere's Law",
+      "Magnetic Vector Potential"
+     ]
+    },
+    {
+     "name": "Maxwell's Equations",
+     "topics": [
+      "Faraday's Law",
+      "Displacement Current",
+      "Poynting Theorem"
+     ]
+    },
+    {
+     "name": "Plane Waves",
+     "topics": [
+      "Wave Propagation in Free Space",
+      "Wave Propagation in Conductors",
+      "Reflection and Refraction",
+      "Polarization",
+      "Skin Effect"
+     ]
+    },
+    {
+     "name": "Transmission Lines",
+     "topics": [
+      "Characteristic Impedance",
+      "Reflection Coefficient and VSWR",
+      "Smith Chart",
+      "Impedance Matching"
+     ]
+    },
+    {
+     "name": "Waveguides",
+     "topics": [
+      "Rectangular Waveguides",
+      "Cut-Off Frequency",
+      "Propagation Modes"
+     ]
+    },
+    {
+     "name": "Antennas",
+     "topics": [
+      "Radiation Pattern",
+      "Dipole Antennas",
+      "Antenna Arrays",
+      "Friis Formula"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Electric Circuits",
+   "chapters": [
+    {
+     "name": "Network Elements and Laws",
+     "topics": [
+      "Kirchhoff's Laws",
+      "Dependent Sources",
+      "Series and Parallel Networks"
+     ]
+    },
+    {
+     "name": "Network Theorems",
+     "topics": [
+      "Superposition Theorem",
+      "Thevenin and Norton Theorems",
+      "Maximum Power Transfer",
+      "Reciprocity Theorem"
+     ]
+    },
+    {
+     "name": "Transient Analysis",
+     "topics": [
+      "RL and RC Circuits",
+      "RLC Circuits",
+      "Initial Conditions"
+     ]
+    },
+    {
+     "name": "Sinusoidal Steady State Analysis",
+     "topics": [
+      "Phasors",
+      "Complex Power",
+      "Resonance",
+      "Mutual Inductance"
+     ]
+    },
+    {
+     "name": "Three-Phase Circuits",
+     "topics": [
+      "Balanced Three-Phase Systems",
+      "Unbalanced Loads",
+      "Power Measurement"
+     ]
+    },
+    {
+     "name": "Two-Port Networks",
+     "topics": [
+      "Impedance Parameters",
+      "Admittance Parameters",
+      "ABCD and Hybrid Parameters"
+     ]
+    },
+    {
+     "name": "Network Graph Theory",
+     "topics": [
+      "Incidence Matrix",
+      "Tie-Set and Cut-Set",
+      "Network Functions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Electrical Machines",
+   "chapters": [
+    {
+     "name": "Transformers",
+     "topics": [
+      "Single Phase Transformers",
+      "Equivalent Circuit",
+      "Efficiency and Regulation",
+      "Three-Phase Transformers",
+      "Autotransformers"
+     ]
+    },
+    {
+     "name": "DC Machines",
+     "topics": [
+      "DC Generators",
+      "DC Motors",
+      "Speed Control of DC Motors",
+      "Starting and Braking"
+     ]
+    },
+    {
+     "name": "Induction Machines",
+     "topics": [
+      "Three-Phase Induction Motors",
+      "Torque-Slip Characteristics",
+      "Speed Control of Induction Motors",
+      "Single-Phase Induction Motors"
+     ]
+    },
+    {
+     "name": "Synchronous Machines",
+     "topics": [
+      "Alternators",
+      "Synchronous Motors",
+      "Voltage Regulation",
+      "Power Angle Characteristics",
+      "Parallel Operation"
+     ]
+    },
+    {
+     "name": "Special Machines",
+     "topics": [
+      "Stepper Motors",
+      "Brushless DC Motors",
+      "Universal Motors"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Power Systems",
+   "chapters": [
+    {
+     "name": "Power System Components",
+     "topics": [
+      "Transmission Line Parameters",
+      "Performance of Transmission Lines",
+      "Cables and Insulators",
+      "Distribution Systems"
+     ]
+    },
+    {
+     "name": "Per Unit System and Network Matrices",
+     "topics": [
+      "Per Unit System",
+      "Bus Admittance Matrix",
+      "Load Flow Studies"
+     ]
+    },
+    {
+     "name": "Fault Analysis",
+     "topics": [
+      "Symmetrical Faults",
+      "Unsymmetrical Faults",
+      "Symmetrical Components"
+     ]
+    },
+    {
+     "name": "Power System Stability",
+     "topics": [
+      "Swing Equation",
+      "Equal Area Criterion",
+      "Transient Stability"
+     ]
+    },
+    {
+     "name": "Power Generation and Economic Operation",
+     "topics": [
+      "Economic Load Dispatch",
+      "Hydro and Thermal Generation",
+      "Renewable Energy Sources"
+     ]
+    },
+    {
+     "name": "Protection",
+     "topics": [
+      "Circuit Breakers",
+      "Protective Relays",
+      "Overcurrent Protection",
+      "Differential Protection",
+      "Distance Protection"
+     ]
+    },
+    {
+     "name": "HVDC and FACTS",
+     "topics": [
+      "HVDC Transmission",
+      "FACTS Devices",
+      "Reactive Power Compensation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Power Electronics",
+   "chapters": [
+    {
+     "name": "Power Semiconductor Devices",
+     "topics": [
+      "Power Diode",
+      "Thyristor",
+      "Power MOSFET",
+      "IGBT"
+     ]
+    },
+    {
+     "name": "Phase Controlled Rectifiers",
+     "topics": [
+      "Single-Phase Controlled Rectifiers",
+      "Three-Phase Controlled Rectifiers",
+      "Effect of Source Inductance"
+     ]
+    },
+    {
+     "name": "DC-DC Converters",
+     "topics": [
+      "Buck Converter",
+      "Boost Converter",
+      "Buck-Boost Converter",
+      "Isolated Converters"
+     ]
+    },
+    {
+     "name": "Inverters",
+     "topics": [
+      "Single-Phase Inverters",
+      "Three-Phase Inverters",
+      "Pulse Width Modulation",
+      "Harmonic Reduction"
+     ]
+    },
+    {
+     "name": "AC Voltage Controllers",
+     "topics": [
+      "Phase Angle Control",
+      "Integral Cycle Control",
+      "Cycloconverters"
+     ]
+    },
+    {
+     "name": "Electric Drives",
+     "topics": [
+      "DC Motor Drives",
+      "Induction Motor Drives",
+      "Speed Control Techniques"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Electrical and Electronic Measurements",
+   "chapters": [
+    {
+     "name": "Measurement Errors and Standards",
+     "topics": [
+      "Accuracy and Precision",
+      "Types of Errors",
+      "Calibration"
+     ]
+    },
+    {
+     "name": "Analog Instruments",
+     "topics": [
+      "Moving Coil Instruments",
+      "Moving Iron Instruments",
+      "Dynamometer Instruments",
+      "Extension of Instrument Range"
+     ]
+    },
+    {
+     "name": "Bridges and Potentiometers",
+     "topics": [
+      "Wheatstone Bridge",
+      "AC Bridges",
+      "Kelvin Bridge",
+      "Potentiometer"
+     ]
+    },
+    {
+     "name": "Power and Energy Measurement",
+     "topics": [
+      "Wattmeters",
+      "Energy Meters",
+      "Three-Phase Power Measurement"
+     ]
+    },
+    {
+     "name": "Instrument Transformers",
+     "topics": [
+      "Current Transformers",
+      "Potential Transformers"
+     ]
+    },
+    {
+     "name": "Digital Instruments and Oscilloscope",
+     "topics": [
+      "Digital Voltmeters",
+      "Cathode Ray Oscilloscope",
+      "Q-Meter"
+     ]
+    },
+    {
+     "name": "Transducers and Sensors",
+     "topics": [
+      "Resistive Transducers",
+      "Capacitive and Inductive Transducers",
+      "Strain Gauges",
+      "Thermocouples"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Engineering Mechanics",
+   "chapters": [
+    {
+     "name": "Free Body Diagrams and Equilibrium",
+     "topics": [
+      "Free Body Diagrams",
+      "Equilibrium of Force Systems",
+      "Equations of Equilibrium"
+     ]
+    },
+    {
+     "name": "Trusses and Frames",
+     "topics": [
+      "Analysis of Plane Trusses",
+      "Method of Joints",
+      "Method of Sections",
+      "Frames and Machines"
+     ]
+    },
+    {
+     "name": "Friction",
+     "topics": [
+      "Static Friction",
+      "Wedges",
+      "Belt Friction",
+      "Screw Friction"
+     ]
+    },
+    {
+     "name": "Virtual Work",
+     "topics": [
+      "Principle of Virtual Work",
+      "Stability of Equilibrium"
+     ]
+    },
+    {
+     "name": "Particle Kinematics",
+     "topics": [
+      "Rectilinear Motion",
+      "Curvilinear Motion",
+      "Projectile Motion",
+      "Relative Motion"
+     ]
+    },
+    {
+     "name": "Particle Dynamics",
+     "topics": [
+      "Newton's Laws",
+      "Work and Energy",
+      "Impulse and Momentum",
+      "Impact"
+     ]
+    },
+    {
+     "name": "Rigid Body Dynamics",
+     "topics": [
+      "Plane Motion of Rigid Bodies",
+      "Instantaneous Centre of Rotation",
+      "Moment of Inertia"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Strength of Materials",
+   "chapters": [
+    {
+     "name": "Stress and Strain",
+     "topics": [
+      "Elastic Constants",
+      "Stress-Strain Diagrams",
+      "Thermal Stresses",
+      "Composite Bars"
+     ]
+    },
+    {
+     "name": "Mohr's Circle",
+     "topics": [
+      "Principal Stresses and Strains",
+      "Mohr's Circle of Stress",
+      "Plane Stress and Plane Strain"
+     ]
+    },
+    {
+     "name": "Shear Force and Bending Moment",
+     "topics": [
+      "Shear Force Diagrams",
+      "Bending Moment Diagrams",
+      "Relation Between Load, Shear and Moment"
+     ]
+    },
+    {
+     "name": "Bending and Shear Stresses in Beams",
+     "topics": [
+      "Bending Stress",
+      "Shear Stress Distribution",
+      "Section Modulus"
+     ]
+    },
+    {
+     "name": "Deflection of Beams",
+     "topics": [
+      "Double Integration Method",
+      "Moment Area Method",
+      "Superposition Method"
+     ]
+    },
+    {
+     "name": "Torsion",
+     "topics": [
+      "Torsion of Circular Shafts",
+      "Power Transmission",
+      "Combined Bending and Torsion"
+     ]
+    },
+    {
+     "name": "Buckling of Columns",
+     "topics": [
+      "Euler's Buckling Theory",
+      "Effective Length",
+      "Rankine's Formula"
+     ]
+    },
+    {
+     "name": "Thin Cylinders and Spheres",
+     "topics": [
+      "Thin Walled Pressure Vessels",
+      "Hoop and Longitudinal Stresses"
+     ]
+    },
+    {
+     "name": "Theories of Failure",
+     "topics": [
+      "Maximum Principal Stress Theory",
+      "Maximum Shear Stress Theory",
+      "Distortion Energy Theory",
+      "Strain Energy"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Theory of Machines",
+   "chapters": [
+    {
+     "name": "Kinematics of Mechanisms",
+     "topics": [
+      "Degrees of Freedom",
+      "Four-Bar Mechanisms",
+      "Velocity and Acceleration Analysis",
+      "Instantaneous Centres"
+     ]
+    },
+    {
+     "name": "Cams and Followers",
+     "topics": [
+      "Cam Profiles",
+      "Follower Motion",
+      "Pressure Angle"
+     ]
+    },
+    {
+     "name": "Gears and Gear Trains",
+     "topics": [
+      "Gear Terminology",
+      "Involute Gears",
+      "Simple and Compound Gear Trains",
+      "Epicyclic Gear Trains"
+     ]
+    },
+    {
+     "name": "Flywheels and Governors",
+     "topics": [
+      "Flywheel Design",
+      "Governors",
+      "Coefficient of Fluctuation of Energy"
+     ]
+    },
+    {
+     "name": "Balancing",
+     "topics": [
+      "Static Balancing",
+      "Dynamic Balancing of Rotors",
+      "Balancing of Reciprocating Masses"
+     ]
+    },
+    {
+     "name": "Mechanical Vibrations",
+     "topics": [
+      "Free Vibration",
+      "Damped Vibration",
+      "Forced Vibration",
+      "Critical Speed of Shafts",
+      "Vibration Isolation"
+     ]
+    },
+    {
+     "name": "Clutches and Brakes",
+     "topics": [
+      "Friction Clutches",
+      "Brakes",
+      "Belt and Rope Drives"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Machine Design",
+   "chapters": [
+    {
+     "name": "Design Considerations and Failure Theories",
+     "topics": [
+      "Static Failure Theories",
+      "Factor of Safety",
+      "Stress Concentration"
+     ]
+    },
+    {
+     "name": "Fatigue Design",
+     "topics": [
+      "Endurance Limit",
+      "S-N Curve",
+      "Soderberg and Goodman Diagrams"
+     ]
+    },
+    {
+     "name": "Joints",
+     "topics": [
+      "Bolted Joints",
+      "Welded Joints",
+      "Riveted Joints",
+      "Keys and Couplings"
+     ]
+    },
+    {
+     "name": "Shafts and Springs",
+     "topics": [
+      "Shaft Design",
+      "Helical Springs",
+      "Leaf Springs"
+     ]
+    },
+    {
+     "name": "Gears",
+     "topics": [
+      "Spur Gear Design",
+      "Helical Gear Design",
+      "Bevel and Worm Gears"
+     ]
+    },
+    {
+     "name": "Bearings",
+     "topics": [
+      "Rolling Contact Bearings",
+      "Sliding Contact Bearings",
+      "Bearing Life"
+     ]
+    },
+    {
+     "name": "Clutches and Brakes Design",
+     "topics": [
+      "Clutch Design",
+      "Brake Design"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Fluid Mechanics",
+   "chapters": [
+    {
+     "name": "Fluid Properties and Statics",
+     "topics": [
+      "Properties of Fluids",
+      "Manometry",
+      "Hydrostatic Forces",
+      "Buoyancy and Stability"
+     ]
+    },
+    {
+     "name": "Fluid Kinematics",
+     "topics": [
+      "Streamlines and Path Lines",
+      "Stream Function and Velocity Potential",
+      "Continuity Equation"
+     ]
+    },
+    {
+     "name": "Conservation Equations",
+     "topics": [
+      "Bernoulli's Equation",
+      "Momentum Equation",
+      "Control Volume Analysis",
+      "Euler's Equation"
+     ]
+    },
+    {
+     "name": "Dimensional Analysis and Similitude",
+     "topics": [
+      "Buckingham Pi Theorem",
+      "Dimensionless Numbers",
+      "Model Studies"
+     ]
+    },
+    {
+     "name": "Viscous Flow",
+     "topics": [
+      "Navier-Stokes Equations",
+      "Laminar Flow Between Plates",
+      "Hagen-Poiseuille Flow"
+     ]
+    },
+    {
+     "name": "Pipe Flow",
+     "topics": [
+      "Major and Minor Losses",
+      "Pipes in Series and Parallel",
+      "Moody Chart"
+     ]
+    },
+    {
+     "name": "Boundary Layer",
+     "topics": [
+      "Boundary Layer Thickness",
+      "Flow Separation",
+      "Drag and Lift"
+     ]
+    },
+    {
+     "name": "Turbomachinery",
+     "topics": [
+      "Pumps",
+      "Turbines",
+      "Specific Speed and Cavitation"
+     ]
+    },
+    {
+     "name": "Compressible Flow",
+     "topics": [
+      "Mach Number",
+      "Normal Shock",
+      "Isentropic Flow",
+      "Nozzles"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Heat Transfer",
+   "chapters": [
+    {
+     "name": "Conduction",
+     "topics": [
+      "Fourier's Law",
+      "One Dimensional Steady Conduction",
+      "Thermal Resistance",
+      "Fins",
+      "Critical Radius of Insulation"
+     ]
+    },
+    {
+     "name": "Transient Conduction",
+     "topics": [
+      "Lumped Capacitance",
+      "Biot and Fourier Numbers",
+      "Heisler Charts"
+     ]
+    },
+    {
+     "name": "Convection",
+     "topics": [
+      "Forced Convection",
+      "Natural Convection",
+      "Boundary Layer Concepts",
+      "Nusselt Number Correlations"
+     ]
+    },
+    {
+     "name": "Radiation",
+     "topics": [
+      "Black Body Radiation",
+      "View Factors",
+      "Radiation Shields",
+      "Gray Surfaces"
+     ]
+    },
+    {
+     "name": "Heat Exchangers",
+     "topics": [
+      "LMTD Method",
+      "Effectiveness-NTU Method",
+      "Fouling"
+     ]
+    },
+    {
+     "name": "Boiling and Condensation",
+     "topics": [
+      "Pool Boiling",
+      "Film and Dropwise Condensation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Thermodynamics",
+   "chapters": [
+    {
+     "name": "Basic Concepts and Zeroth Law",
+     "topics": [
+      "Thermodynamic Systems and Properties",
+      "Thermodynamic Equilibrium",
+      "Temperature Scales"
+     ]
+    },
+    {
+     "name": "First Law of Thermodynamics",
+     "topics": [
+      "Closed Systems",
+      "Open Systems",
+      "Steady Flow Energy Equation",
+      "Work and Heat Transfer"
+     ]
+    },
+    {
+     "name": "Second Law of Thermodynamics",
+     "topics": [
+      "Heat Engines and Refrigerators",
+      "Carnot Cycle",
+      "Clausius Inequality",
+      "Entropy",
+      "Availability and Irreversibility"
+     ]
+    },
+    {
+     "name": "Properties of Pure Substances",
+     "topics": [
+      "Steam Tables",
+      "Phase Change",
+      "Mollier Chart",
+      "Ideal and Real Gases"
+     ]
+    },
+    {
+     "name": "Thermodynamic Relations",
+     "topics": [
+      "Maxwell Relations",
+      "Clapeyron Equation",
+      "Joule-Thomson Coefficient"
+     ]
+    },
+    {
+     "name": "Power Cycles",
+     "topics": [
+      "Rankine Cycle",
+      "Otto Cycle",
+      "Diesel Cycle",
+      "Brayton Cycle"
+     ]
+    },
+    {
+     "name": "Refrigeration and Air Conditioning",
+     "topics": [
+      "Vapour Compression Cycle",
+      "Psychrometry",
+      "Air Conditioning Processes"
+     ]
+    },
+    {
+     "name": "Internal Combustion Engines",
+     "topics": [
+      "Engine Performance",
+      "Combustion in Engines",
+      "Fuels and Knocking"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Manufacturing Engineering",
+   "chapters": [
+    {
+     "name": "Metal Casting",
+     "topics": [
+      "Patterns and Moulds",
+      "Gating and Risering",
+      "Casting Processes",
+      "Casting Defects"
+     ]
+    },
+    {
+     "name": "Forming Processes",
+     "topics": [
+      "Rolling",
+      "Forging",
+      "Extrusion and Drawing",
+      "Sheet Metal Operations",
+      "Plasticity and Yield Criteria"
+     ]
+    },
+    {
+     "name": "Joining Processes",
+     "topics": [
+      "Arc Welding",
+      "Resistance Welding",
+      "Brazing and Soldering",
+      "Welding Defects"
+     ]
+    },
+    {
+     "name": "Machining and Machine Tool Operations",
+     "topics": [
+      "Orthogonal Cutting",
+      "Merchant's Theory",
+      "Tool Life",
+      "Cutting Forces",
+      "Machine Tools"
+     ]
+    },
+    {
+     "name": "Machining Economics",
+     "topics": [
+      "Tool Life Equation",
+      "Machining Time and Cost",
+      "Optimum Cutting Speed"
+     ]
+    },
+    {
+     "name": "Metrology and Inspection",
+     "topics": [
+      "Limits, Fits and Tolerances",
+      "Linear and Angular Measurement",
+      "Gauge Design",
+      "Surface Roughness"
+     ]
+    },
+    {
+     "name": "Advanced Manufacturing",
+     "topics": [
+      "Non-Traditional Machining",
+      "Additive Manufacturing",
+      "CNC Machines",
+      "Computer Integrated Manufacturing"
+     ]
+    },
+    {
+     "name": "Powder Metallurgy and Polymer Processing",
+     "topics": [
+      "Powder Metallurgy",
+      "Plastic Moulding"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Industrial Engineering",
+   "chapters": [
+    {
+     "name": "Production Planning and Control",
+     "topics": [
+      "Forecasting",
+      "Aggregate Planning",
+      "Scheduling",
+      "Materials Requirement Planning"
+     ]
+    },
+    {
+     "name": "Inventory Control",
+     "topics": [
+      "Economic Order Quantity",
+      "Safety Stock",
+      "ABC Analysis",
+      "Inventory Models"
+     ]
+    },
+    {
+     "name": "Operations Research",
+     "topics": [
+      "Linear Programming",
+      "Simplex Method",
+      "Transportation Problems",
+      "Assignment Problems",
+      "Network Models"
+     ]
+    },
+    {
+     "name": "Queueing Theory",
+     "topics": [
+      "Queueing Models",
+      "Little's Law"
+     ]
+    },
+    {
+     "name": "Work Study and Facility Layout",
+     "topics": [
+      "Method Study",
+      "Time Study",
+      "Work Sampling",
+      "Plant Layout"
+     ]
+    },
+    {
+     "name": "Quality Management",
+     "topics": [
+      "Control Charts",
+      "Process Capability",
+      "Acceptance Sampling",
+      "Six Sigma"
+     ]
+    },
+    {
+     "name": "Project Management",
+     "topics": [
+      "CPM",
+      "PERT",
+      "Project Crashing"
+     ]
+    },
+    {
+     "name": "Value Engineering and Cost Estimation",
+     "topics": [
+      "Value Analysis",
+      "Break-Even Analysis",
+      "Depreciation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Structural Engineering",
+   "chapters": [
+    {
+     "name": "Engineering Mechanics for Structures",
+     "topics": [
+      "Free Body Diagrams",
+      "Equilibrium",
+      "Centroid and Moment of Inertia"
+     ]
+    },
+    {
+     "name": "Solid Mechanics for Structures",
+     "topics": [
+      "Stress and Strain",
+      "Bending and Shear",
+      "Torsion",
+      "Mohr's Circle"
+     ]
+    },
+    {
+     "name": "Structural Analysis",
+     "topics": [
+      "Determinacy and Indeterminacy",
+      "Trusses",
+      "Influence Lines",
+      "Arches and Cables"
+     ]
+    },
+    {
+     "name": "Methods of Indeterminate Analysis",
+     "topics": [
+      "Force Method",
+      "Slope Deflection Method",
+      "Moment Distribution Method",
+      "Stiffness Method"
+     ]
+    },
+    {
+     "name": "Construction Materials and Management",
+     "topics": [
+      "Cement and Concrete",
+      "Steel and Bricks",
+      "Project Scheduling",
+      "CPM and PERT"
+     ]
+    },
+    {
+     "name": "Concrete Structures",
+     "topics": [
+      "Working Stress Method",
+      "Limit State Design",
+      "Beams and Slabs",
+      "Columns",
+      "Footings",
+      "Prestressed Concrete"
+     ]
+    },
+    {
+     "name": "Steel Structures",
+     "topics": [
+      "Tension and Compression Members",
+      "Beams and Plate Girders",
+      "Connections",
+      "Plastic Analysis"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Geotechnical Engineering",
+   "chapters": [
+    {
+     "name": "Soil Origin and Classification",
+     "topics": [
+      "Soil Formation",
+      "Index Properties",
+      "Soil Classification",
+      "Phase Relationships"
+     ]
+    },
+    {
+     "name": "Soil Compaction",
+     "topics": [
+      "Proctor Test",
+      "Factors Affecting Compaction",
+      "Field Compaction"
+     ]
+    },
+    {
+     "name": "Permeability and Seepage",
+     "topics": [
+      "Darcy's Law",
+      "Flow Nets",
+      "Quick Condition",
+      "Effective Stress Principle"
+     ]
+    },
+    {
+     "name": "Consolidation",
+     "topics": [
+      "Terzaghi's Theory",
+      "Compression Index",
+      "Settlement Analysis"
+     ]
+    },
+    {
+     "name": "Shear Strength of Soils",
+     "topics": [
+      "Mohr-Coulomb Theory",
+      "Direct Shear Test",
+      "Triaxial Test",
+      "Vane Shear Test"
+     ]
+    },
+    {
+     "name": "Earth Pressure and Retaining Walls",
+     "topics": [
+      "Rankine's Theory",
+      "Coulomb's Theory",
+      "Retaining Wall Stability"
+     ]
+    },
+    {
+     "name": "Slope Stability",
+     "topics": [
+      "Infinite Slopes",
+      "Finite Slopes",
+      "Method of Slices"
+     ]
+    },
+    {
+     "name": "Shallow Foundations",
+     "topics": [
+      "Bearing Capacity",
+      "Terzaghi's Bearing Capacity Theory",
+      "Settlement of Foundations"
+     ]
+    },
+    {
+     "name": "Deep Foundations",
+     "topics": [
+      "Pile Capacity",
+      "Pile Groups",
+      "Well Foundations"
+     ]
+    },
+    {
+     "name": "Subsurface Investigation",
+     "topics": [
+      "Boring and Sampling",
+      "Standard Penetration Test",
+      "Cone Penetration Test"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Water Resources Engineering",
+   "chapters": [
+    {
+     "name": "Fluid Mechanics for Hydraulics",
+     "topics": [
+      "Properties of Fluids",
+      "Hydrostatics",
+      "Continuity and Bernoulli Equations",
+      "Boundary Layer"
+     ]
+    },
+    {
+     "name": "Open Channel Flow",
+     "topics": [
+      "Uniform Flow",
+      "Gradually Varied Flow",
+      "Hydraulic Jump",
+      "Specific Energy"
+     ]
+    },
+    {
+     "name": "Pipe Flow and Hydraulic Machines",
+     "topics": [
+      "Pipe Network Analysis",
+      "Pumps",
+      "Turbines"
+     ]
+    },
+    {
+     "name": "Hydrology",
+     "topics": [
+      "Precipitation",
+      "Evaporation and Infiltration",
+      "Runoff",
+      "Hydrographs",
+      "Flood Frequency Analysis"
+     ]
+    },
+    {
+     "name": "Groundwater",
+     "topics": [
+      "Aquifers",
+      "Well Hydraulics",
+      "Darcy's Law for Groundwater"
+     ]
+    },
+    {
+     "name": "Irrigation Engineering",
+     "topics": [
+      "Water Requirements of Crops",
+      "Canal Design",
+      "Irrigation Methods",
+      "Gravity Dams and Spillways"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Environmental Engineering",
+   "chapters": [
+    {
+     "name": "Water Requirement and Quality",
+     "topics": [
+      "Population Forecasting",
+      "Water Demand",
+      "Water Quality Parameters"
+     ]
+    },
+    {
+     "name": "Water Treatment",
+     "topics": [
+      "Sedimentation",
+      "Coagulation and Flocculation",
+      "Filtration",
+      "Disinfection",
+      "Softening"
+     ]
+    },
+    {
+     "name": "Water Distribution",
+     "topics": [
+      "Distribution Systems",
+      "Pipe Networks"
+     ]
+    },
+    {
+     "name": "Wastewater Characteristics",
+     "topics": [
+      "BOD and COD",
+      "Sewage Flow Estimation",
+      "Sewer Design"
+     ]
+    },
+    {
+     "name": "Wastewater Treatment",
+     "topics": [
+      "Primary Treatment",
+      "Activated Sludge Process",
+      "Trickling Filters",
+      "Sludge Digestion"
+     ]
+    },
+    {
+     "name": "Air Pollution",
+     "topics": [
+      "Air Pollutants",
+      "Meteorology and Plume Behaviour",
+      "Air Pollution Control Devices",
+      "Air Quality Standards"
+     ]
+    },
+    {
+     "name": "Municipal Solid Waste",
+     "topics": [
+      "Waste Generation and Collection",
+      "Landfills",
+      "Waste Treatment and Disposal"
+     ]
+    },
+    {
+     "name": "Noise Pollution",
+     "topics": [
+      "Noise Measurement",
+      "Noise Control"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Transportation Engineering",
+   "chapters": [
+    {
+     "name": "Highway Planning and Geometric Design",
+     "topics": [
+      "Highway Alignment",
+      "Sight Distance",
+      "Horizontal Curves",
+      "Vertical Curves",
+      "Superelevation"
+     ]
+    },
+    {
+     "name": "Pavement Design",
+     "topics": [
+      "Flexible Pavements",
+      "Rigid Pavements",
+      "Pavement Materials",
+      "Bituminous Mix Design"
+     ]
+    },
+    {
+     "name": "Traffic Engineering",
+     "topics": [
+      "Traffic Flow Characteristics",
+      "Traffic Studies",
+      "Capacity and Level of Service",
+      "Traffic Signal Design"
+     ]
+    },
+    {
+     "name": "Highway Materials",
+     "topics": [
+      "Aggregate Tests",
+      "Bitumen Tests",
+      "Subgrade Soil and CBR"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Geomatics Engineering",
+   "chapters": [
+    {
+     "name": "Principles of Surveying",
+     "topics": [
+      "Chain and Compass Surveying",
+      "Levelling",
+      "Theodolite Traversing",
+      "Plane Table Surveying"
+     ]
+    },
+    {
+     "name": "Errors and Adjustment",
+     "topics": [
+      "Types of Errors",
+      "Least Squares Adjustment",
+      "Triangulation Adjustment"
+     ]
+    },
+    {
+     "name": "Curves and Setting Out",
+     "topics": [
+      "Simple Circular Curves",
+      "Transition Curves",
+      "Setting Out of Works"
+     ]
+    },
+    {
+     "name": "Photogrammetry",
+     "topics": [
+      "Aerial Photographs",
+      "Scale and Relief Displacement",
+      "Stereoscopy"
+     ]
+    },
+    {
+     "name": "Remote Sensing",
+     "topics": [
+      "Electromagnetic Spectrum",
+      "Sensors and Platforms",
+      "Image Interpretation"
+     ]
+    },
+    {
+     "name": "GIS and GPS",
+     "topics": [
+      "GIS Data Models",
+      "Spatial Analysis",
+      "GPS Principles"
+     ]
+    }
+   ]
+  }
+ ]
+}

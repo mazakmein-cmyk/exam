@@ -755,6 +755,8 @@ export type Database = {
           section_id: string
           section_label: string | null
           text: string
+          topic_id: string | null
+          topic_source: string | null
         }
         Insert: {
           answer_hint?: string | null
@@ -777,6 +779,8 @@ export type Database = {
           section_id: string
           section_label?: string | null
           text: string
+          topic_id?: string | null
+          topic_source?: string | null
         }
         Update: {
           answer_hint?: string | null
@@ -799,6 +803,8 @@ export type Database = {
           section_id?: string
           section_label?: string | null
           text?: string
+          topic_id?: string | null
+          topic_source?: string | null
         }
         Relationships: [
           {
@@ -930,6 +936,7 @@ export type Database = {
         Row: {
           can_set_paper_type: boolean
           can_use_ai_import: boolean
+          can_view_question_topics: boolean
           id: string
           updated_at: string | null
           username: string | null
@@ -941,6 +948,7 @@ export type Database = {
         Insert: {
           can_set_paper_type?: boolean
           can_use_ai_import?: boolean
+          can_view_question_topics?: boolean
           id: string
           updated_at?: string | null
           username?: string | null
@@ -952,6 +960,7 @@ export type Database = {
         Update: {
           can_set_paper_type?: boolean
           can_use_ai_import?: boolean
+          can_view_question_topics?: boolean
           id?: string
           updated_at?: string | null
           username?: string | null

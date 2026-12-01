@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
+import { Component, useState, useEffect, useRef, useMemo, lazy, Suspense, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { renderMathInHtml, renderMathInRichText } from "@/lib/renderMath";
 import { optionMatchKey } from "@/lib/richText";
@@ -16,11 +16,12 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-// This page is the ONLY caller of sonner toasts, so the sonner <Toaster> mounts
-// here (both render roots below) rather than in App — keeping the library out
-// of the entry chunk every visitor downloads.
+// The admin console (this page and the lazily loaded panels under
+// components/admin) is the ONLY caller of sonner toasts, so the sonner
+// <Toaster> mounts here (both render roots below) rather than in App — keeping
+// the library out of the entry chunk every visitor downloads.
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
-import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox } from "lucide-react";
+import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox, ListTree, Tags } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -29,6 +30,7 @@ import { DateRange } from "react-day-picker";
 import VerifiedBadge, { VerifiedSeal } from "@/components/VerifiedBadge";
 import { getVerificationTier } from "@/lib/verification";
 import SEO from "@/components/SEO";
+import ExamCategoriesPanel from "@/components/admin/ExamCategoriesPanel";
 // Compares SHA-256 digests, so no operator address ships in the bundle. The
 // check is cosmetic — every RPC re-authorises server-side. See lib/adminRoute.ts.
 import { isAdminEmail } from "@/lib/adminRoute";
@@ -50,7 +52,7 @@ const isReturningSignIn = (u: { created_at?: string | null; last_active_at?: str
     return format(new Date(active), 'yyyy-MM-dd') !== format(new Date(u.created_at), 'yyyy-MM-dd');
 };
 
-type Section = 'overview' | 'users' | 'exams' | 'settings';
+type Section = 'overview' | 'users' | 'exams' | 'topics' | 'settings';
 type UserTypeFilter = 'all' | 'student' | 'creator';
 type ExamStatusFilter = 'all' | 'published' | 'unpublished';
 type TrendRange = 'month' | 'year';
@@ -64,8 +66,33 @@ const SECTIONS: { value: Section; label: string; icon: typeof Users }[] = [
     { value: 'overview', label: 'Overview', icon: LayoutDashboard },
     { value: 'users', label: 'Users', icon: Users },
     { value: 'exams', label: 'Exams', icon: FileText },
+    { value: 'topics', label: 'Topics', icon: ListTree },
     { value: 'settings', label: 'Settings', icon: Settings2 },
 ];
+
+// Question topics (20261129000000_question_topics.sql). Lazy, so the panel and
+// the starter-syllabus files stay out of this page's chunk until the tab opens.
+const AdminTopicsPanel = lazy(() => import("@/components/admin/topics/AdminTopicsPanel"));
+
+// A rejected chunk import (a tab left open across a deploy) throws during
+// render; caught here it blanks the Topics tab only, not the whole console.
+class TopicsPanelBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+    state = { failed: false };
+    static getDerivedStateFromError() {
+        return { failed: true };
+    }
+    render() {
+        if (!this.state.failed) return this.props.children;
+        return (
+            <Panel className="space-y-3 p-4 sm:p-5">
+                <p className="text-sm text-foreground">Could not load the Topics panel — reload the page.</p>
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => window.location.reload()}>
+                    <RefreshCw className="h-4 w-4" /> Reload
+                </Button>
+            </Panel>
+        );
+    }
+}
 
 const PAGE_SIZE = 25;
 
@@ -129,6 +156,58 @@ const formatDay = (iso: string) =>
     new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const timeAgo = (iso: string) => formatDistanceToNowStrict(new Date(iso), { addSuffix: true });
+
+// ─── Exam filters ───────────────────────────────────────────────────────────
+
+// admin_get_all_exams carries exam_category from this migration on. Before it
+// is pasted the key is absent, and the category filter stays disabled rather
+// than filing every exam under "No category".
+const EXAM_CATEGORY_MIGRATION = "20261130000000_admin_exams_category.sql";
+
+const ALL_CATEGORIES = 'all';
+const NO_CATEGORY = 'none';
+
+type ExamCategoryOption = { value: string; label: string; count: number };
+
+const tidyCategory = (name: string) => name.trim().replace(/\s+/g, ' ');
+
+// exam_category is free text, not a key into exam_categories, so spacing and
+// case are ignored: "JEE Main" and "jee  main " are one category. Prefixed so
+// no category name can collide with the two sentinels.
+const examCategoryValue = (exam: { exam_category?: string | null }) => {
+    const key = tidyCategory(exam.exam_category ?? '').toLowerCase();
+    return key ? `category:${key}` : NO_CATEGORY;
+};
+
+const matchesExamCategory = (exam: { exam_category?: string | null }, category: string) =>
+    category === ALL_CATEGORIES || examCategoryValue(exam) === category;
+
+const matchesExamStatus = (exam: { is_published?: boolean }, status: ExamStatusFilter) =>
+    status === 'all' || !!exam.is_published === (status === 'published');
+
+/**
+ * One option per category any exam carries — not the Settings list, since a
+ * category removed there stays on the exams already filed under it — so an
+ * option never vanishes while the admin types a search. Counted over
+ * `inScope` so each says what choosing it would show. The Settings spelling
+ * labels it when there is one; "No category" sorts last.
+ */
+const buildExamCategoryOptions = (exams: any[], inScope: any[], settings: { name: string }[]): ExamCategoryOption[] => {
+    const settingsLabel = new Map(settings.map(c => [examCategoryValue({ exam_category: c.name }), tidyCategory(c.name)]));
+    const options = new Map<string, ExamCategoryOption>();
+    for (const exam of exams) {
+        const value = examCategoryValue(exam);
+        if (options.has(value)) continue;
+        const label = value === NO_CATEGORY ? 'No category' : settingsLabel.get(value) ?? tidyCategory(exam.exam_category);
+        options.set(value, { value, label, count: 0 });
+    }
+    for (const exam of inScope) {
+        const option = options.get(examCategoryValue(exam));
+        if (option) option.count++;
+    }
+    return [...options.values()].sort((a, b) =>
+        a.value === NO_CATEGORY ? 1 : b.value === NO_CATEGORY ? -1 : a.label.localeCompare(b.label));
+};
 
 // ─── Presentational pieces ──────────────────────────────────────────────────
 
@@ -628,6 +707,15 @@ const RoleBadges = ({ user }: { user: any }) => (
                 AI import
             </span>
         )}
+        {user.can_view_question_topics && (
+            <span
+                className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 ring-1 ring-inset ring-teal-600/20"
+                title="Sees and can change the topic of each question"
+            >
+                <Tags className="h-3 w-3" />
+                Topic tags
+            </span>
+        )}
     </div>
 );
 
@@ -675,6 +763,7 @@ const AdminDashboard = () => {
 
     // Filter State
     const [filter, setFilter] = useState<ExamStatusFilter>('all');
+    const [examCategory, setExamCategory] = useState<string>(ALL_CATEGORIES);
 
     // Exam Search & Sort State
     const [examSearch, setExamSearch] = useState("");
@@ -723,10 +812,6 @@ const AdminDashboard = () => {
 
     // Exam Categories State
     const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
-    const [newCategoryName, setNewCategoryName] = useState("");
-    const [addingCategory, setAddingCategory] = useState(false);
-    const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<{ id: string; name: string } | null>(null);
-    const [deleteCategoryConfirm, setDeleteCategoryConfirm] = useState("");
 
     // The newest year creators may date a previous-year paper. Seeded with the
     // current year — the same default every other reader of this setting uses,
@@ -746,7 +831,7 @@ const AdminDashboard = () => {
 
     useEffect(() => {
         setExamPage(0);
-    }, [examSearch, filter, examSortField, examSortOrder]);
+    }, [examSearch, filter, examCategory, examSortField, examSortOrder]);
 
     const setSection = (next: Section) => {
         setSectionState(next);
@@ -871,50 +956,6 @@ const AdminDashboard = () => {
         }
     };
 
-    const handleAddCategory = async () => {
-        const name = newCategoryName.trim();
-        if (!name) {
-            toast.error("Enter a category name");
-            return;
-        }
-        if (categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
-            toast.error(`"${name}" already exists`);
-            return;
-        }
-        setAddingCategory(true);
-        try {
-            const { error } = await (supabase.rpc as any)('admin_add_exam_category', {
-                category_name: name,
-            });
-            if (error) throw error;
-            toast.success(`Category "${name}" created`);
-            setNewCategoryName("");
-            fetchCategories();
-        } catch (error: any) {
-            console.error("Error adding category:", error);
-            toast.error(error.message || "Failed to add category");
-        } finally {
-            setAddingCategory(false);
-        }
-    };
-
-    const handleDeleteCategory = async (category: { id: string; name: string }) => {
-        try {
-            const { error } = await (supabase.rpc as any)('admin_delete_exam_category', {
-                category_id: category.id,
-            });
-            if (error) throw error;
-            toast.success(`Category "${category.name}" removed`);
-            setCategories(prev => prev.filter(c => c.id !== category.id));
-        } catch (error: any) {
-            console.error("Error deleting category:", error);
-            toast.error(error.message || "Failed to remove category");
-        } finally {
-            setDeleteCategoryTarget(null);
-            setDeleteCategoryConfirm("");
-        }
-    };
-
     /** Jump from a figure on the overview to the users behind it. */
     const showUsers = ({ type = 'all', time = null }: { type?: UserTypeFilter; time?: TimeFilter | null }) => {
         setUserTypeFilter(type);
@@ -926,6 +967,7 @@ const AdminDashboard = () => {
 
     const showExams = (status: ExamStatusFilter) => {
         setFilter(status);
+        setExamCategory(ALL_CATEGORIES);
         setExamSearch("");
         setSection('exams');
         window.scrollTo({ top: 0 });
@@ -1193,6 +1235,33 @@ const AdminDashboard = () => {
         }
     };
 
+    /**
+     * Grant or revoke "Topic tags" for one creator: the topic chip on every
+     * question of their Edit Exam page, and the right to change it. Tagging
+     * itself runs for everyone; this only decides who sees it. Same explicit
+     * set as the two grants above. An absent key (older SQL) reads as off.
+     */
+    const handleSetQuestionTopicsAccess = async (user: any, allow: boolean) => {
+        try {
+            const { data, error } = await (supabase.rpc as any)('admin_set_question_topics_access', {
+                target_user_id: user.id,
+                allow,
+            });
+            if (error) throw error;
+            const who = user.username || user.email;
+            toast.success(data
+                ? `${who} can now see and change question topics`
+                : `Topic tags removed from ${who}`);
+            setUsers(prev => prev.map(u => u.id === user.id ? { ...u, can_view_question_topics: data } : u));
+        } catch (error: any) {
+            console.error("Error updating topic tags access:", error);
+            const message = /does not exist|schema cache/i.test(error?.message || "")
+                ? "Apply 20261129000000_question_topics.sql first"
+                : error?.message || "Failed to update topic tags access";
+            toast.error(message);
+        }
+    };
+
     const handleViewAttempts = async (user: any) => {
         setActivityUser(user);
         setActivityMode('attempted');
@@ -1333,8 +1402,9 @@ const AdminDashboard = () => {
         toast.success("Logged out");
     };
 
-    // Search and status narrow the list; the status counts are taken before
-    // the status filter so each option says what choosing it would show.
+    // Search, category and status narrow the list. Each control's counts are
+    // taken with the other filters applied but not its own, so every option
+    // says what choosing it would show.
     const examsInScope = useMemo(() => {
         if (!examSearch.trim()) return exams;
         const q = examSearch.toLowerCase();
@@ -1346,17 +1416,28 @@ const AdminDashboard = () => {
     }, [exams, userById, examSearch]);
 
     const examStatusCounts = useMemo(() => {
-        const published = examsInScope.filter(e => e.is_published).length;
-        return { all: examsInScope.length, published, unpublished: examsInScope.length - published };
-    }, [examsInScope]);
+        const scoped = examsInScope.filter(e => matchesExamCategory(e, examCategory));
+        const published = scoped.filter(e => e.is_published).length;
+        return { all: scoped.length, published, unpublished: scoped.length - published };
+    }, [examsInScope, examCategory]);
+
+    const examCategoriesKnown = useMemo(() => exams.some(e => 'exam_category' in e), [exams]);
+
+    const examCategoryOptions = useMemo(() => examCategoriesKnown
+        ? buildExamCategoryOptions(exams, examsInScope.filter(e => matchesExamStatus(e, filter)), categories)
+        : [], [examCategoriesKnown, exams, examsInScope, filter, categories]);
+
+    // A refresh can take away the last exam in the chosen category; without
+    // this the trigger would read "All categories" over an empty list.
+    useEffect(() => {
+        if (examCategory !== ALL_CATEGORIES && !examCategoryOptions.some(o => o.value === examCategory)) {
+            setExamCategory(ALL_CATEGORIES);
+        }
+    }, [examCategory, examCategoryOptions]);
 
     const filteredExams = useMemo(() => {
         return examsInScope
-            .filter(e => {
-                if (filter === 'published') return e.is_published;
-                if (filter === 'unpublished') return !e.is_published;
-                return true;
-            })
+            .filter(e => matchesExamStatus(e, filter) && matchesExamCategory(e, examCategory))
             .sort((a, b) => {
                 const order = examSortOrder === 'asc' ? 1 : -1;
                 if (examSortField === 'status') {
@@ -1369,7 +1450,7 @@ const AdminDashboard = () => {
                 const bVal = (b[examSortField] || '').toString().toLowerCase();
                 return aVal < bVal ? -order : aVal > bVal ? order : 0;
             });
-    }, [examsInScope, filter, examSortField, examSortOrder]);
+    }, [examsInScope, filter, examCategory, examSortField, examSortOrder]);
 
     const toggleExamSort = (field: ExamSortField) => {
         if (examSortField === field) {
@@ -1587,6 +1668,14 @@ const AdminDashboard = () => {
                         ? 'Remove AI PDF Import'
                         : 'Allow AI PDF Import'}
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                    onClick={() => handleSetQuestionTopicsAccess(user, !user.can_view_question_topics)}
+                >
+                    <Tags className="mr-2 h-4 w-4" />
+                    {user.can_view_question_topics
+                        ? 'Remove Topic Tags'
+                        : 'Allow Topic Tags'}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem disabled className="opacity-50">
                     <Ban className="mr-2 h-4 w-4" />
@@ -1654,7 +1743,7 @@ const AdminDashboard = () => {
 
                         <div className="order-2 ml-auto flex items-center gap-1 sm:gap-2 lg:order-3">
                             {lastUpdated && (
-                                <span className="hidden text-xs text-muted-foreground md:inline">
+                                <span className="hidden text-xs text-muted-foreground md:inline lg:hidden xl:inline">
                                     Updated {format(lastUpdated, 'h:mm a')}
                                 </span>
                             )}
@@ -1676,12 +1765,12 @@ const AdminDashboard = () => {
                         </div>
 
                         <nav aria-label="Admin sections" className="order-3 w-full pb-3 lg:order-2 lg:ml-4 lg:w-auto lg:pb-0">
-                            <TabsList className="grid h-auto w-full grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1 lg:flex lg:w-auto">
+                            <TabsList className="grid h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted/60 p-1 lg:flex lg:w-auto">
                                 {SECTIONS.map(({ value, label, icon: Icon }) => (
                                     <TabsTrigger
                                         key={value}
                                         value={value}
-                                        className="flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground sm:flex-row sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                                        className="flex flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground sm:flex-row sm:gap-2 sm:px-3 sm:text-sm data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
                                     >
                                         <Icon className="h-4 w-4" />
                                         {label}
@@ -2126,26 +2215,59 @@ const AdminDashboard = () => {
                             <div ref={examsListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                     <SearchInput value={examSearch} onChange={setExamSearch} placeholder="Search by title or creator" />
-                                    <div className="sm:w-48 lg:hidden">
-                                        <Select
-                                            value={`${examSortField}:${examSortOrder}`}
-                                            onValueChange={(value) => {
-                                                const [field, order] = value.split(':') as [ExamSortField, 'asc' | 'desc'];
-                                                setExamSortField(field);
-                                                setExamSortOrder(order);
-                                            }}
+                                    <div className="flex gap-2">
+                                        <div
+                                            className="min-w-0 flex-1 sm:w-52 sm:flex-none"
+                                            title={!loadingData && exams.length > 0 && !examCategoriesKnown ? `Category filter needs ${EXAM_CATEGORY_MIGRATION}` : undefined}
                                         >
-                                            <SelectTrigger className="h-10" aria-label="Sort exams">
-                                                <SelectValue placeholder="Sort" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="created_at:desc">Newest first</SelectItem>
-                                                <SelectItem value="created_at:asc">Oldest first</SelectItem>
-                                                <SelectItem value="name:asc">Title A–Z</SelectItem>
-                                                <SelectItem value="username:asc">Creator A–Z</SelectItem>
-                                                <SelectItem value="status:desc">Published first</SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                            <Select value={examCategory} onValueChange={setExamCategory} disabled={!examCategoriesKnown}>
+                                                <SelectTrigger
+                                                    className={cn("h-10", examCategory !== ALL_CATEGORIES && "border-primary/40 text-primary")}
+                                                    aria-label="Filter by category"
+                                                >
+                                                    {/* Children, so the trigger shows the name without the count. */}
+                                                    <SelectValue>
+                                                        {examCategoryOptions.find(o => o.value === examCategory)?.label ?? "All categories"}
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value={ALL_CATEGORIES}>
+                                                        All categories
+                                                        {/* Opacity, not a muted colour: it must stay legible on the highlighted row. */}
+                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">
+                                                            {formatCount(examCategoryOptions.reduce((n, o) => n + o.count, 0))}
+                                                        </span>
+                                                    </SelectItem>
+                                                    {examCategoryOptions.map(option => (
+                                                        <SelectItem key={option.value} value={option.value}>
+                                                            {option.label}
+                                                            <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex-1 sm:w-48 sm:flex-none lg:hidden">
+                                            <Select
+                                                value={`${examSortField}:${examSortOrder}`}
+                                                onValueChange={(value) => {
+                                                    const [field, order] = value.split(':') as [ExamSortField, 'asc' | 'desc'];
+                                                    setExamSortField(field);
+                                                    setExamSortOrder(order);
+                                                }}
+                                            >
+                                                <SelectTrigger className="h-10" aria-label="Sort exams">
+                                                    <SelectValue placeholder="Sort" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="created_at:desc">Newest first</SelectItem>
+                                                    <SelectItem value="created_at:asc">Oldest first</SelectItem>
+                                                    <SelectItem value="name:asc">Title A–Z</SelectItem>
+                                                    <SelectItem value="username:asc">Creator A–Z</SelectItem>
+                                                    <SelectItem value="status:desc">Published first</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
                                     </div>
                                 </div>
                                 <SegmentedControl
@@ -2164,12 +2286,12 @@ const AdminDashboard = () => {
                             {loadingData ? (
                                 <ListSkeleton />
                             ) : filteredExams.length === 0 ? (
-                                examSearch.trim() || filter !== 'all' ? (
+                                examSearch.trim() || filter !== 'all' || examCategory !== ALL_CATEGORIES ? (
                                     <EmptyState
                                         icon={SearchX}
                                         title="No exams match these filters"
-                                        description="Try a different search or status."
-                                        action={<Button variant="outline" size="sm" onClick={() => { setExamSearch(""); setFilter('all'); }}>Clear filters</Button>}
+                                        description="Try a different search, category or status."
+                                        action={<Button variant="outline" size="sm" onClick={() => { setExamSearch(""); setFilter('all'); setExamCategory(ALL_CATEGORIES); }}>Clear filters</Button>}
                                     />
                                 ) : (
                                     <EmptyState icon={Inbox} title="No exams found." />
@@ -2192,6 +2314,9 @@ const AdminDashboard = () => {
                                                     <tr key={exam.id} className="transition-colors hover:bg-muted/30">
                                                         <td className="max-w-[360px] py-3 pl-5 pr-4">
                                                             <p className="line-clamp-2 font-medium text-foreground" title={exam.name}>{exam.name || "Untitled Exam"}</p>
+                                                            {exam.exam_category?.trim() && (
+                                                                <p className="mt-0.5 truncate text-xs text-muted-foreground">{tidyCategory(exam.exam_category)}</p>
+                                                            )}
                                                         </td>
                                                         <td className="max-w-[260px] px-4 py-3">
                                                             <p className="truncate font-medium text-foreground">{exam.username || "Unknown"}</p>
@@ -2234,7 +2359,10 @@ const AdminDashboard = () => {
                                                     {exam.username || "Unknown"}
                                                     {userById.get(exam.user_id)?.email && ` · ${userById.get(exam.user_id)?.email}`}
                                                 </p>
-                                                <p className="mt-0.5 text-xs text-muted-foreground">Created {formatDay(exam.created_at)}</p>
+                                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                                    Created {formatDay(exam.created_at)}
+                                                    {exam.exam_category?.trim() && ` · ${tidyCategory(exam.exam_category)}`}
+                                                </p>
                                                 <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2">
                                                     <div className="flex items-center gap-3">
                                                         <Switch
@@ -2264,81 +2392,13 @@ const AdminDashboard = () => {
                         <SectionHeader title="Settings" description="Lists creators choose from when they set up an exam." />
 
                         <div className="grid items-start gap-4 lg:grid-cols-2">
-                            {/* Exam Categories Management */}
-                            <Panel>
-                                <header className="flex items-start gap-3 border-b border-border/60 p-4 sm:p-5">
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                        <Tag className="h-4 w-4" />
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <h2 className="text-base font-semibold text-foreground">Exam categories</h2>
-                                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{categories.length}</span>
-                                        </div>
-                                        <p className="mt-0.5 text-sm text-muted-foreground">
-                                            {categories.length} categor{categories.length === 1 ? 'y' : 'ies'} available to creators when they create or edit an exam.
-                                        </p>
-                                    </div>
-                                </header>
-                                <div className="space-y-5 p-4 sm:p-5">
-                                    <div>
-                                        <Label htmlFor="new-category" className="text-xs font-medium text-muted-foreground">
-                                            Create a new category
-                                        </Label>
-                                        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                                            <Input
-                                                id="new-category"
-                                                placeholder="e.g. NEET, UPSC CSE, SSC CGL..."
-                                                value={newCategoryName}
-                                                onChange={(e) => setNewCategoryName(e.target.value)}
-                                                onKeyDown={(e) => { if (e.key === 'Enter') handleAddCategory(); }}
-                                                className="h-10 bg-background"
-                                            />
-                                            <Button
-                                                onClick={handleAddCategory}
-                                                disabled={addingCategory || !newCategoryName.trim()}
-                                                className="h-10 gap-2 whitespace-nowrap"
-                                            >
-                                                <Plus className="h-4 w-4" />
-                                                {addingCategory ? "Adding..." : "Add Category"}
-                                            </Button>
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <p className="mb-2 text-xs font-medium text-muted-foreground">Existing categories</p>
-                                        {loadingData ? (
-                                            <div className="flex flex-wrap gap-2">
-                                                {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-24 rounded-full" />)}
-                                            </div>
-                                        ) : categories.length === 0 ? (
-                                            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-                                                No categories yet. Add your first one above.
-                                            </p>
-                                        ) : (
-                                            <div className="flex flex-wrap gap-2">
-                                                {categories.map((cat) => (
-                                                    <span
-                                                        key={cat.id}
-                                                        className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-1 pl-3 pr-1 text-sm text-foreground"
-                                                    >
-                                                        {cat.name}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setDeleteCategoryTarget(cat)}
-                                                            className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
-                                                            title={`Remove ${cat.name}`}
-                                                            aria-label={`Remove ${cat.name}`}
-                                                        >
-                                                            <X className="h-3.5 w-3.5" />
-                                                        </button>
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </Panel>
+                            <ExamCategoriesPanel
+                                categories={categories}
+                                onCategoriesChange={setCategories}
+                                loading={loadingData}
+                                exams={exams}
+                                examCategoriesKnown={examCategoriesKnown}
+                            />
 
                             {/* Paper Years — how far ahead a paper may be dated.
                                 Sits next to Exam Categories because it is the same kind of
@@ -2420,6 +2480,18 @@ const AdminDashboard = () => {
                             </Panel>
                         </div>
                     </TabsContent>
+
+                    <TabsContent value="topics" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader
+                            title="Topics"
+                            description="The syllabus every question is tagged against, what the AI added, and whether the tagger is healthy."
+                        />
+                        <TopicsPanelBoundary>
+                            <Suspense fallback={<Panel className="overflow-hidden"><ListSkeleton rows={4} /></Panel>}>
+                                <AdminTopicsPanel />
+                            </Suspense>
+                        </TopicsPanelBoundary>
+                    </TabsContent>
                 </main>
             </Tabs>
 
@@ -2441,57 +2513,6 @@ const AdminDashboard = () => {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={() => verifyTargetUser && handleToggleVerified(verifyTargetUser)}>
                             {verifyTargetUser?.is_verified ? 'Remove Blue Tick' : 'Give Blue Tick'}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-
-            {/* Delete Category Confirmation Dialog */}
-            <AlertDialog
-                open={!!deleteCategoryTarget}
-                onOpenChange={(open) => { if (!open) { setDeleteCategoryTarget(null); setDeleteCategoryConfirm(""); } }}
-            >
-                <AlertDialogContent className="w-[calc(100vw-2rem)] rounded-2xl sm:w-full">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Remove category?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Remove <strong>"{deleteCategoryTarget?.name}"</strong> from the category list? Creators
-                            will no longer be able to pick it for new exams. Exams already tagged with it keep their
-                            category and are not affected.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-
-                    <div className="space-y-2">
-                        <label htmlFor="delete-category-confirm" className="text-sm text-muted-foreground">
-                            To confirm, type <strong className="text-foreground">{deleteCategoryTarget?.name}</strong> below:
-                        </label>
-                        <Input
-                            id="delete-category-confirm"
-                            autoFocus
-                            value={deleteCategoryConfirm}
-                            onChange={(e) => setDeleteCategoryConfirm(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (
-                                    e.key === 'Enter' &&
-                                    deleteCategoryTarget &&
-                                    deleteCategoryConfirm.trim() === deleteCategoryTarget.name
-                                ) {
-                                    handleDeleteCategory(deleteCategoryTarget);
-                                }
-                            }}
-                            placeholder={deleteCategoryTarget?.name}
-                            className="bg-background"
-                        />
-                    </div>
-
-                    <AlertDialogFooter className="gap-2 sm:gap-0">
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={!deleteCategoryTarget || deleteCategoryConfirm.trim() !== deleteCategoryTarget.name}
-                            onClick={() => deleteCategoryTarget && handleDeleteCategory(deleteCategoryTarget)}
-                            className="bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
-                        >
-                            Remove
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

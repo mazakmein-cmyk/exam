@@ -1,0 +1,1321 @@
+{
+ "exam": "UPSC",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "History",
+   "chapters": [
+    {
+     "name": "Prehistory and Indus Valley Civilisation",
+     "topics": [
+      "Stone Age Cultures",
+      "Chalcolithic Cultures",
+      "Harappan Town Planning",
+      "Harappan Economy and Society",
+      "Decline of Harappan Civilisation"
+     ]
+    },
+    {
+     "name": "Vedic Period",
+     "topics": [
+      "Early Vedic Age",
+      "Later Vedic Age",
+      "Vedic Literature",
+      "Vedic Society and Polity"
+     ]
+    },
+    {
+     "name": "Buddhism and Jainism",
+     "topics": [
+      "Life and Teachings of Mahavira",
+      "Life and Teachings of Buddha",
+      "Buddhist Councils and Sects",
+      "Spread and Decline of Heterodox Sects"
+     ]
+    },
+    {
+     "name": "Mahajanapadas and Mauryan Empire",
+     "topics": [
+      "Mahajanapadas and Rise of Magadha",
+      "Chandragupta Maurya and Ashoka",
+      "Mauryan Administration",
+      "Mauryan Art and Economy"
+     ]
+    },
+    {
+     "name": "Post-Mauryan Period",
+     "topics": [
+      "Shungas and Kanvas",
+      "Indo-Greeks and Shakas",
+      "Kushanas",
+      "Satavahanas"
+     ]
+    },
+    {
+     "name": "Gupta and Post-Gupta Period",
+     "topics": [
+      "Gupta Administration and Society",
+      "Gupta Art, Science and Literature",
+      "Harshavardhana",
+      "Chalukyas and Pallavas"
+     ]
+    },
+    {
+     "name": "Sangam Age and South Indian Kingdoms",
+     "topics": [
+      "Sangam Literature and Society",
+      "Cholas",
+      "Cheras and Pandyas",
+      "Rashtrakutas"
+     ]
+    },
+    {
+     "name": "Early Medieval India",
+     "topics": [
+      "Rajput Dynasties",
+      "Arab and Turkish Invasions",
+      "Cholas and Local Self-Government",
+      "Medieval Temple Architecture"
+     ]
+    },
+    {
+     "name": "Delhi Sultanate",
+     "topics": [
+      "Slave and Khalji Dynasties",
+      "Tughlaq and Later Dynasties",
+      "Administration and Economy of the Sultanate",
+      "Sultanate Art and Architecture"
+     ]
+    },
+    {
+     "name": "Vijayanagara and Bahmani Kingdoms",
+     "topics": [
+      "Vijayanagara Empire",
+      "Bahmani Kingdom",
+      "Provincial Kingdoms"
+     ]
+    },
+    {
+     "name": "Mughal Empire",
+     "topics": [
+      "Babur and Humayun",
+      "Sher Shah Suri",
+      "Akbar and His Policies",
+      "Later Mughals",
+      "Mughal Administration and Economy",
+      "Mughal Art and Architecture"
+     ]
+    },
+    {
+     "name": "Maratha Empire",
+     "topics": [
+      "Shivaji and His Administration",
+      "Peshwas",
+      "Anglo-Maratha Wars"
+     ]
+    },
+    {
+     "name": "Bhakti and Sufi Movements",
+     "topics": [
+      "Bhakti Saints",
+      "Sufi Orders",
+      "Impact on Society and Literature"
+     ]
+    },
+    {
+     "name": "Advent of Europeans",
+     "topics": [
+      "Portuguese, Dutch and French",
+      "British East India Company",
+      "Anglo-French Rivalry"
+     ]
+    },
+    {
+     "name": "British Conquest of India",
+     "topics": [
+      "Battles of Plassey and Buxar",
+      "Anglo-Mysore and Maratha Wars",
+      "Annexation Policies",
+      "Subsidiary Alliance and Doctrine of Lapse"
+     ]
+    },
+    {
+     "name": "Revolt of 1857",
+     "topics": [
+      "Causes of the Revolt",
+      "Centres and Leaders",
+      "Failure and Consequences"
+     ]
+    },
+    {
+     "name": "Socio-Religious Reform Movements",
+     "topics": [
+      "Brahmo Samaj and Arya Samaj",
+      "Ramakrishna Mission and Theosophy",
+      "Muslim Reform Movements",
+      "Caste and Women Reform Movements"
+     ]
+    },
+    {
+     "name": "British Administration and Economic Policies",
+     "topics": [
+      "Land Revenue Systems",
+      "Commercialisation and Deindustrialisation",
+      "Drain of Wealth",
+      "Civil Services, Army and Judiciary",
+      "Education Policy"
+     ]
+    },
+    {
+     "name": "Constitutional Developments",
+     "topics": [
+      "Regulating Act and Pitt's India Act",
+      "Charter Acts",
+      "Indian Councils Acts",
+      "Government of India Acts 1919 and 1935",
+      "Cabinet Mission and Independence Act"
+     ]
+    },
+    {
+     "name": "Indian National Movement",
+     "topics": [
+      "Formation of Indian National Congress",
+      "Moderates and Extremists",
+      "Swadeshi and Partition of Bengal",
+      "Revolutionary Movements",
+      "Non-Cooperation and Civil Disobedience",
+      "Quit India Movement",
+      "Muslim League and Partition",
+      "Peasant and Tribal Movements"
+     ]
+    },
+    {
+     "name": "Post-Independence India",
+     "topics": [
+      "Integration of Princely States",
+      "Linguistic Reorganisation of States",
+      "Indo-Pak and Indo-China Wars",
+      "Emergency and Its Aftermath",
+      "Major Social and Political Movements"
+     ]
+    },
+    {
+     "name": "World History",
+     "topics": [
+      "Renaissance and Reformation",
+      "Industrial Revolution",
+      "American and French Revolutions",
+      "Russian Revolution",
+      "World Wars",
+      "Decolonisation and Cold War",
+      "Fascism and Nazism"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Geography",
+   "chapters": [
+    {
+     "name": "Universe and Solar System",
+     "topics": [
+      "Origin of the Universe",
+      "Solar System",
+      "Earth Motions and Seasons",
+      "Latitudes, Longitudes and Time Zones",
+      "Interior of the Earth"
+     ]
+    },
+    {
+     "name": "Geomorphology",
+     "topics": [
+      "Plate Tectonics",
+      "Earthquakes and Volcanoes",
+      "Rocks and Minerals",
+      "Weathering and Erosion",
+      "Landforms and Cycle of Erosion"
+     ]
+    },
+    {
+     "name": "Climatology",
+     "topics": [
+      "Structure and Composition of Atmosphere",
+      "Insolation and Heat Budget",
+      "Pressure Belts and Winds",
+      "Cyclones and Air Masses",
+      "Precipitation and Climate Classification"
+     ]
+    },
+    {
+     "name": "Oceanography",
+     "topics": [
+      "Ocean Floor Relief",
+      "Temperature and Salinity",
+      "Ocean Currents",
+      "Tides and Waves",
+      "Coral Reefs and Marine Resources"
+     ]
+    },
+    {
+     "name": "Soils and Natural Vegetation",
+     "topics": [
+      "Soil Formation and Types",
+      "Soil Erosion and Conservation",
+      "Forest Types of India",
+      "Natural Vegetation of the World"
+     ]
+    },
+    {
+     "name": "Indian Physiography",
+     "topics": [
+      "Himalayas",
+      "Northern Plains",
+      "Peninsular Plateau",
+      "Coastal Plains and Islands",
+      "Deserts of India"
+     ]
+    },
+    {
+     "name": "Indian Drainage System",
+     "topics": [
+      "Himalayan Rivers",
+      "Peninsular Rivers",
+      "Lakes and Waterfalls",
+      "River Water Disputes"
+     ]
+    },
+    {
+     "name": "Indian Climate and Monsoon",
+     "topics": [
+      "Mechanism of the Monsoon",
+      "Seasons of India",
+      "Western Disturbances and Cyclones",
+      "El Nino, La Nina and Indian Ocean Dipole"
+     ]
+    },
+    {
+     "name": "Agriculture in India",
+     "topics": [
+      "Cropping Patterns and Major Crops",
+      "Irrigation",
+      "Green Revolution and Agricultural Regions",
+      "Plantation and Cash Crops"
+     ]
+    },
+    {
+     "name": "Mineral and Energy Resources",
+     "topics": [
+      "Distribution of Minerals",
+      "Coal, Oil and Natural Gas",
+      "Renewable Energy Sources"
+     ]
+    },
+    {
+     "name": "Industries and Transport",
+     "topics": [
+      "Major Industries and Locations",
+      "Industrial Regions and Corridors",
+      "Roadways and Railways",
+      "Waterways, Ports and Airways"
+     ]
+    },
+    {
+     "name": "Population and Settlements",
+     "topics": [
+      "Census and Demographic Trends",
+      "Urbanisation and Migration",
+      "Human Settlements",
+      "Tribes of India"
+     ]
+    },
+    {
+     "name": "World Geography",
+     "topics": [
+      "Major Mountains, Deserts and Plateaus",
+      "Major Rivers and Lakes",
+      "Straits, Canals and Passes",
+      "Countries, Boundaries and Locations",
+      "Resources and Industries of the World",
+      "Map Based Questions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Indian Polity and Governance",
+   "chapters": [
+    {
+     "name": "Historical Background and Making of the Constitution",
+     "topics": [
+      "Constituent Assembly",
+      "Drafting Committee and Sources of the Constitution",
+      "Regulating Act to Independence Act"
+     ]
+    },
+    {
+     "name": "Preamble and Salient Features",
+     "topics": [
+      "Preamble",
+      "Salient Features of the Constitution",
+      "Schedules of the Constitution",
+      "Parts and Articles of the Constitution"
+     ]
+    },
+    {
+     "name": "Union and Its Territory",
+     "topics": [
+      "Union and State Territories",
+      "Formation of New States",
+      "Administration of Union Territories"
+     ]
+    },
+    {
+     "name": "Citizenship",
+     "topics": [
+      "Acquisition of Citizenship",
+      "Loss of Citizenship",
+      "Citizenship Amendment Acts"
+     ]
+    },
+    {
+     "name": "Fundamental Rights",
+     "topics": [
+      "Right to Equality",
+      "Right to Freedom",
+      "Right Against Exploitation",
+      "Right to Freedom of Religion",
+      "Cultural and Educational Rights",
+      "Right to Constitutional Remedies",
+      "Writs"
+     ]
+    },
+    {
+     "name": "Directive Principles and Fundamental Duties",
+     "topics": [
+      "Directive Principles of State Policy",
+      "Fundamental Duties",
+      "Fundamental Rights and Directive Principles Compared"
+     ]
+    },
+    {
+     "name": "Amendment of the Constitution",
+     "topics": [
+      "Amendment Procedure",
+      "Important Constitutional Amendments",
+      "Basic Structure Doctrine"
+     ]
+    },
+    {
+     "name": "Union Executive",
+     "topics": [
+      "President",
+      "Vice President",
+      "Prime Minister and Council of Ministers",
+      "Attorney General"
+     ]
+    },
+    {
+     "name": "Parliament",
+     "topics": [
+      "Lok Sabha and Rajya Sabha",
+      "Legislative Procedure and Bills",
+      "Budget and Money Bills",
+      "Parliamentary Committees",
+      "Parliamentary Privileges and Sessions",
+      "Anti-Defection Law"
+     ]
+    },
+    {
+     "name": "State Executive and Legislature",
+     "topics": [
+      "Governor",
+      "Chief Minister and Council of Ministers",
+      "State Legislature",
+      "Legislative Councils"
+     ]
+    },
+    {
+     "name": "Judiciary",
+     "topics": [
+      "Supreme Court",
+      "High Courts",
+      "Subordinate Courts",
+      "Judicial Review and Activism",
+      "Public Interest Litigation",
+      "Alternative Dispute Resolution"
+     ]
+    },
+    {
+     "name": "Federalism and Centre State Relations",
+     "topics": [
+      "Legislative Relations",
+      "Administrative and Financial Relations",
+      "Inter-State Relations and Councils",
+      "Seventh Schedule"
+     ]
+    },
+    {
+     "name": "Local Government",
+     "topics": [
+      "Panchayati Raj",
+      "Urban Local Bodies",
+      "73rd and 74th Amendments"
+     ]
+    },
+    {
+     "name": "Constitutional Bodies",
+     "topics": [
+      "Election Commission",
+      "Union Public Service Commission",
+      "Finance Commission",
+      "Comptroller and Auditor General",
+      "Other Constitutional Bodies"
+     ]
+    },
+    {
+     "name": "Non-Constitutional Bodies",
+     "topics": [
+      "NITI Aayog",
+      "National Human Rights Commission",
+      "Central Vigilance Commission and Lokpal",
+      "Central Information Commission"
+     ]
+    },
+    {
+     "name": "Elections and Electoral Reforms",
+     "topics": [
+      "Election System and Process",
+      "Electoral Reforms",
+      "Representation of the People Acts",
+      "Political Parties and Pressure Groups"
+     ]
+    },
+    {
+     "name": "Emergency Provisions",
+     "topics": [
+      "National Emergency",
+      "President's Rule",
+      "Financial Emergency"
+     ]
+    },
+    {
+     "name": "Scheduled and Tribal Areas",
+     "topics": [
+      "Fifth and Sixth Schedules",
+      "Special Provisions for States",
+      "Rights of Tribal Communities"
+     ]
+    },
+    {
+     "name": "Governance and Public Policy",
+     "topics": [
+      "E-Governance",
+      "Right to Information",
+      "Citizen's Charter and Social Audit",
+      "Civil Services and Accountability",
+      "Government Policies and Interventions"
+     ]
+    },
+    {
+     "name": "Social Justice",
+     "topics": [
+      "Welfare of Vulnerable Sections",
+      "Women, Children and Elderly Policies",
+      "Minority and Disability Rights",
+      "Self-Help Groups and NGOs"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Economy",
+   "chapters": [
+    {
+     "name": "Economic Concepts and Systems",
+     "topics": [
+      "Types of Economic Systems",
+      "Sectors of the Economy",
+      "Factors of Production",
+      "Microeconomics and Macroeconomics"
+     ]
+    },
+    {
+     "name": "Demand and Supply",
+     "topics": [
+      "Law of Demand",
+      "Elasticity of Demand",
+      "Supply and Market Equilibrium",
+      "Market Structures",
+      "Production and Cost"
+     ]
+    },
+    {
+     "name": "National Income",
+     "topics": [
+      "GDP, GNP and NNP",
+      "Methods of Measuring National Income",
+      "Per Capita Income and Growth",
+      "Economic Growth and Development"
+     ]
+    },
+    {
+     "name": "Money and Banking",
+     "topics": [
+      "Functions and Types of Money",
+      "Reserve Bank of India",
+      "Commercial and Cooperative Banks",
+      "Monetary Policy",
+      "Payment Systems and Digital Banking",
+      "Non-Banking Financial Companies"
+     ]
+    },
+    {
+     "name": "Inflation",
+     "topics": [
+      "Types and Causes of Inflation",
+      "Measuring Inflation",
+      "Deflation and Stagflation",
+      "Control of Inflation"
+     ]
+    },
+    {
+     "name": "Public Finance and Taxation",
+     "topics": [
+      "Union Budget",
+      "Direct and Indirect Taxes",
+      "Goods and Services Tax",
+      "Fiscal Deficit and Public Debt",
+      "Subsidies and Public Expenditure"
+     ]
+    },
+    {
+     "name": "Planning and NITI Aayog",
+     "topics": [
+      "Five Year Plans",
+      "Planning Commission and NITI Aayog",
+      "Sustainable Development Goals"
+     ]
+    },
+    {
+     "name": "Poverty and Unemployment",
+     "topics": [
+      "Poverty Estimation and Lines",
+      "Types of Unemployment",
+      "Poverty Alleviation Programmes",
+      "Employment Generation Programmes"
+     ]
+    },
+    {
+     "name": "Agriculture and Food Security",
+     "topics": [
+      "Land Reforms",
+      "Green Revolution and Agricultural Policy",
+      "Minimum Support Price and Procurement",
+      "Public Distribution System and Food Security",
+      "Agricultural Marketing and Credit"
+     ]
+    },
+    {
+     "name": "Industry and Infrastructure",
+     "topics": [
+      "Industrial Policy Resolutions",
+      "Public Sector and MSMEs",
+      "Infrastructure Development",
+      "Make in India and Industrial Corridors"
+     ]
+    },
+    {
+     "name": "Economic Reforms and Liberalisation",
+     "topics": [
+      "1991 Economic Reforms",
+      "Disinvestment and Privatisation",
+      "Foreign Direct Investment"
+     ]
+    },
+    {
+     "name": "External Sector and Trade",
+     "topics": [
+      "Balance of Payments",
+      "Foreign Exchange and Exchange Rates",
+      "Foreign Trade Policy",
+      "Special Economic Zones"
+     ]
+    },
+    {
+     "name": "International Economic Organisations",
+     "topics": [
+      "IMF and World Bank",
+      "World Trade Organisation",
+      "Regional Trade Blocs",
+      "Other International Financial Institutions"
+     ]
+    },
+    {
+     "name": "Capital and Financial Markets",
+     "topics": [
+      "Stock Market and SEBI",
+      "Money Market and Bond Market",
+      "Insurance and Pension Sector",
+      "Mutual Funds and Financial Inclusion"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Environment and Ecology",
+   "chapters": [
+    {
+     "name": "Ecology and Ecosystems",
+     "topics": [
+      "Ecological Concepts and Terminology",
+      "Food Chains and Energy Flow",
+      "Ecological Succession",
+      "Biogeochemical Cycles",
+      "Terrestrial and Aquatic Ecosystems"
+     ]
+    },
+    {
+     "name": "Biodiversity and Conservation",
+     "topics": [
+      "Levels and Patterns of Biodiversity",
+      "Biodiversity Hotspots",
+      "Endangered Species and Red List",
+      "In-Situ and Ex-Situ Conservation",
+      "Invasive Species"
+     ]
+    },
+    {
+     "name": "Protected Areas and Wildlife",
+     "topics": [
+      "National Parks and Sanctuaries",
+      "Tiger and Elephant Reserves",
+      "Biosphere Reserves and Ramsar Sites",
+      "Wildlife Conservation Projects"
+     ]
+    },
+    {
+     "name": "Environmental Pollution",
+     "topics": [
+      "Air Pollution",
+      "Water Pollution",
+      "Soil and Noise Pollution",
+      "Solid and Plastic Waste Management",
+      "E-Waste and Hazardous Waste"
+     ]
+    },
+    {
+     "name": "Climate Change",
+     "topics": [
+      "Greenhouse Effect and Global Warming",
+      "Ozone Depletion",
+      "Impacts of Climate Change",
+      "Carbon Markets and Mitigation"
+     ]
+    },
+    {
+     "name": "International Environmental Agreements",
+     "topics": [
+      "Climate Conventions and Protocols",
+      "Biodiversity and Wildlife Conventions",
+      "Ozone and Chemical Conventions",
+      "International Environmental Organisations"
+     ]
+    },
+    {
+     "name": "Environmental Laws and Policies",
+     "topics": [
+      "Environment Protection Act",
+      "Wildlife and Forest Acts",
+      "Environmental Impact Assessment",
+      "National Green Tribunal",
+      "National Action Plans and Missions"
+     ]
+    },
+    {
+     "name": "Sustainable Development and Energy",
+     "topics": [
+      "Sustainable Development Concepts",
+      "Renewable Energy Sources",
+      "Disaster Management",
+      "Sustainable Agriculture"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Science and Technology",
+   "chapters": [
+    {
+     "name": "Physics",
+     "topics": [
+      "Units and Measurements",
+      "Motion and Force",
+      "Work, Energy and Power",
+      "Gravitation",
+      "Heat and Thermodynamics",
+      "Sound and Waves",
+      "Light and Optics",
+      "Electricity and Magnetism",
+      "Modern Physics and Radioactivity",
+      "Simple Machines and Pressure"
+     ]
+    },
+    {
+     "name": "Chemistry",
+     "topics": [
+      "States of Matter",
+      "Atomic Structure",
+      "Periodic Table",
+      "Chemical Reactions and Equations",
+      "Acids, Bases and Salts",
+      "Metals and Non-Metals",
+      "Carbon and Its Compounds",
+      "Polymers, Plastics and Fibres",
+      "Everyday Chemistry and Alloys",
+      "Water, Air and Fuels"
+     ]
+    },
+    {
+     "name": "Biology",
+     "topics": [
+      "Cell and Tissues",
+      "Classification of Living Organisms",
+      "Plant Physiology",
+      "Human Digestive and Circulatory Systems",
+      "Human Respiratory and Excretory Systems",
+      "Nervous and Endocrine Systems",
+      "Reproduction",
+      "Genetics and Heredity",
+      "Nutrition, Vitamins and Minerals"
+     ]
+    },
+    {
+     "name": "Human Health and Disease",
+     "topics": [
+      "Communicable Diseases",
+      "Non-Communicable Diseases",
+      "Vaccines and Immunity",
+      "Nutrition and Deficiency Disorders",
+      "Drugs and Medicines"
+     ]
+    },
+    {
+     "name": "Space Technology",
+     "topics": [
+      "Launch Vehicles",
+      "Satellites and Applications",
+      "Indian Space Missions",
+      "Space Exploration and Telescopes"
+     ]
+    },
+    {
+     "name": "Defence Technology",
+     "topics": [
+      "Missile Systems",
+      "Aircraft and Naval Platforms",
+      "Defence Research and Indigenisation"
+     ]
+    },
+    {
+     "name": "Nuclear Technology",
+     "topics": [
+      "Nuclear Fission and Fusion",
+      "Nuclear Power in India",
+      "Nuclear Safety and Waste"
+     ]
+    },
+    {
+     "name": "Biotechnology",
+     "topics": [
+      "Genetic Engineering",
+      "Genetically Modified Crops",
+      "Stem Cells and Cloning",
+      "DNA Technologies",
+      "Biotechnology in Health and Agriculture"
+     ]
+    },
+    {
+     "name": "Nanotechnology and Materials",
+     "topics": [
+      "Nanomaterials and Applications",
+      "Superconductors and Advanced Materials",
+      "Graphene and Metamaterials"
+     ]
+    },
+    {
+     "name": "Information Technology and Telecom",
+     "topics": [
+      "Internet and Networking",
+      "Mobile Technology and 5G",
+      "Cloud Computing and Big Data",
+      "Blockchain and Digital Public Infrastructure",
+      "Satellite Navigation and Remote Sensing"
+     ]
+    },
+    {
+     "name": "Artificial Intelligence and Robotics",
+     "topics": [
+      "Machine Learning and Generative AI",
+      "Robotics and Automation",
+      "Internet of Things and Drones",
+      "Quantum Technologies"
+     ]
+    },
+    {
+     "name": "Cyber Security",
+     "topics": [
+      "Cyber Crimes",
+      "Malware and Viruses",
+      "Data Protection and Privacy",
+      "Encryption and Digital Signatures"
+     ]
+    },
+    {
+     "name": "Intellectual Property Rights",
+     "topics": [
+      "Patents and Copyrights",
+      "Trademarks and Geographical Indications",
+      "Traditional Knowledge and Biopiracy"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Art and Culture",
+   "chapters": [
+    {
+     "name": "Indian Architecture",
+     "topics": [
+      "Temple Architecture Styles",
+      "Rock-Cut and Cave Architecture",
+      "Buddhist Architecture",
+      "Indo-Islamic Architecture",
+      "Colonial and Modern Architecture"
+     ]
+    },
+    {
+     "name": "Indian Sculpture and Pottery",
+     "topics": [
+      "Mauryan and Gandhara Sculpture",
+      "Mathura and Amaravati Schools",
+      "Bronzes and Terracotta",
+      "Pottery Traditions"
+     ]
+    },
+    {
+     "name": "Indian Painting",
+     "topics": [
+      "Prehistoric and Mural Painting",
+      "Miniature Painting Schools",
+      "Mughal and Rajput Painting",
+      "Folk and Tribal Painting",
+      "Modern Indian Art"
+     ]
+    },
+    {
+     "name": "Indian Music",
+     "topics": [
+      "Hindustani Music",
+      "Carnatic Music",
+      "Folk Music and Instruments",
+      "Gharanas and Musicians"
+     ]
+    },
+    {
+     "name": "Indian Dance",
+     "topics": [
+      "Classical Dances",
+      "Folk Dances",
+      "Dancers and Exponents"
+     ]
+    },
+    {
+     "name": "Theatre and Puppetry",
+     "topics": [
+      "Classical Sanskrit Theatre",
+      "Folk Theatre Forms",
+      "Puppetry Traditions",
+      "Modern Theatre and Cinema"
+     ]
+    },
+    {
+     "name": "Indian Literature",
+     "topics": [
+      "Vedic and Sanskrit Literature",
+      "Pali, Prakrit and Tamil Literature",
+      "Medieval and Regional Literature",
+      "Classical Languages"
+     ]
+    },
+    {
+     "name": "Religion and Philosophy",
+     "topics": [
+      "Schools of Indian Philosophy",
+      "Buddhism and Jainism Philosophy",
+      "Sikhism and Other Religions",
+      "Saints and Reformers"
+     ]
+    },
+    {
+     "name": "Festivals and Fairs",
+     "topics": [
+      "Religious Festivals",
+      "Harvest Festivals",
+      "Fairs and Cultural Events"
+     ]
+    },
+    {
+     "name": "Handicrafts and Textiles",
+     "topics": [
+      "Textiles and Weaving Traditions",
+      "Metal, Wood and Stone Crafts",
+      "Geographical Indication Handicrafts"
+     ]
+    },
+    {
+     "name": "UNESCO World Heritage Sites",
+     "topics": [
+      "Cultural Heritage Sites in India",
+      "Natural Heritage Sites in India",
+      "Intangible Cultural Heritage"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Current Affairs",
+   "chapters": [
+    {
+     "name": "Government Schemes and Policies",
+     "topics": [
+      "Social Welfare Schemes",
+      "Agriculture and Rural Schemes",
+      "Health and Education Schemes",
+      "Financial Inclusion Schemes",
+      "Employment and Skill Development Schemes",
+      "Infrastructure and Urban Schemes"
+     ]
+    },
+    {
+     "name": "International Relations",
+     "topics": [
+      "Bilateral Relations",
+      "India and Its Neighbourhood",
+      "Global Conflicts and Diplomacy",
+      "Treaties and Agreements",
+      "Indian Diaspora"
+     ]
+    },
+    {
+     "name": "Summits and Conferences",
+     "topics": [
+      "Global Summits",
+      "Regional Summits",
+      "Climate Conferences",
+      "Ministerial Meetings"
+     ]
+    },
+    {
+     "name": "International Organisations and Groupings",
+     "topics": [
+      "United Nations and Agencies",
+      "Regional Groupings",
+      "Economic and Financial Institutions",
+      "Military Alliances"
+     ]
+    },
+    {
+     "name": "Defence and Security",
+     "topics": [
+      "Defence Exercises",
+      "Armed Forces Structure",
+      "Internal Security Challenges"
+     ]
+    },
+    {
+     "name": "Reports and Indices",
+     "topics": [
+      "Global Indices",
+      "National Reports and Surveys",
+      "India Rankings"
+     ]
+    },
+    {
+     "name": "Places in News",
+     "topics": [
+      "Geographical Locations in News",
+      "Conflict Zones",
+      "Heritage and Tourism Sites in News"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CSAT",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Main Idea and Central Theme",
+      "Inference Questions",
+      "Vocabulary in Context",
+      "Tone and Attitude of the Author",
+      "Factual Questions"
+     ]
+    },
+    {
+     "name": "Number Series",
+     "topics": [
+      "Missing Term in Series",
+      "Wrong Number in Series",
+      "Arithmetic and Geometric Series",
+      "Square and Cube Series",
+      "Mixed Pattern Series"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Substitution Coding",
+      "Mixed Coding"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Direct Relations",
+      "Coded Blood Relations",
+      "Family Tree Problems",
+      "Pointing Out Relations"
+     ]
+    },
+    {
+     "name": "Direction Sense",
+     "topics": [
+      "Distance and Direction",
+      "Turns and Final Direction",
+      "Shadow Problems",
+      "Shortest Distance"
+     ]
+    },
+    {
+     "name": "Order and Ranking",
+     "topics": [
+      "Rank from Top and Bottom",
+      "Position in a Row",
+      "Interchange of Positions",
+      "Ordering by Comparison",
+      "Alphabetical and Dictionary Order"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Parallel Row Seating"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Floor Based Puzzles",
+      "Day and Month Puzzles",
+      "Box Based Puzzles",
+      "Comparison Puzzles"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Categorical Statements",
+      "Possibility Cases",
+      "Either Or Cases",
+      "Venn Diagram Method",
+      "Conclusions from Multiple Statements"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Logical Venn Diagrams",
+      "Overlapping Sets and Counting"
+     ]
+    },
+    {
+     "name": "Statement and Conclusions",
+     "topics": [
+      "Drawing Conclusions",
+      "Assumptions",
+      "Strong and Weak Arguments",
+      "Courses of Action",
+      "Cause and Effect"
+     ]
+    },
+    {
+     "name": "Clocks",
+     "topics": [
+      "Angle Between Clock Hands",
+      "Faulty Clocks",
+      "Mirror Image of Clocks",
+      "Overlapping and Right Angle of Hands"
+     ]
+    },
+    {
+     "name": "Calendar",
+     "topics": [
+      "Odd Days",
+      "Day of the Week",
+      "Leap Year",
+      "Repeating Calendars"
+     ]
+    },
+    {
+     "name": "Data Sufficiency",
+     "topics": [
+      "Mathematical Data Sufficiency",
+      "Logical Data Sufficiency"
+     ]
+    },
+    {
+     "name": "Decision Making and Problem Solving",
+     "topics": [
+      "Situation Based Decisions",
+      "Logical Problem Solving",
+      "Administrative Scenarios",
+      "Ethical Dilemmas"
+     ]
+    },
+    {
+     "name": "Interpersonal and Communication Skills",
+     "topics": [
+      "Effective Communication",
+      "Interpersonal Relations"
+     ]
+    },
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "Prime and Composite Numbers",
+      "Factors and Multiples"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Percentage Change",
+      "Successive Percentage Change",
+      "Population Growth and Depreciation",
+      "Expenditure and Consumption",
+      "Election and Result Problems"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Simplification and Comparison of Ratios",
+      "Proportion and Continued Proportion",
+      "Compound Ratio",
+      "Dividing a Quantity in a Ratio",
+      "Direct and Inverse Variation",
+      "Ratio Based Word Problems"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Basic Profit and Loss",
+      "Profit and Loss Percentage",
+      "Selling Two Articles",
+      "Dishonest Dealer",
+      "Successive Transactions",
+      "Profit Sharing and Overall Gain"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Basic Simple Interest",
+      "Finding Rate, Time and Principal",
+      "Equal Instalments Under Simple Interest",
+      "Borrowing and Lending"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Annual Compounding",
+      "Half-Yearly and Quarterly Compounding",
+      "Difference Between Simple and Compound Interest",
+      "Growth and Depreciation"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Individual and Combined Work",
+      "Work and Wages",
+      "Alternate Day Work",
+      "Efficiency Based Work",
+      "Chain Rule",
+      "Men, Days and Hours Problems"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Basic Speed, Time and Distance",
+      "Average Speed",
+      "Relative Speed",
+      "Problems on Trains",
+      "Meeting Point Problems"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Area and Perimeter of Triangles",
+      "Area and Perimeter of Quadrilaterals",
+      "Circles and Sectors",
+      "Cube and Cuboid",
+      "Cylinder"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Fundamental Principle of Counting",
+      "Permutations",
+      "Combinations",
+      "Arrangements with Restrictions"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Basic Probability",
+      "Probability of Events",
+      "Dice, Coins and Cards"
+     ]
+    },
+    {
+     "name": "Data Interpretation",
+     "topics": [
+      "Table with Chart",
+      "Bar Charts",
+      "Line Charts",
+      "Pie Charts",
+      "Mixed Charts",
+      "Caselet Data Interpretation"
+     ]
+    }
+   ]
+  }
+ ]
+}

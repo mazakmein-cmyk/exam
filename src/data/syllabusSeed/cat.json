@@ -1,0 +1,485 @@
+{
+ "exam": "CAT",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "Verbal Ability and Reading Comprehension",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Main Idea and Primary Purpose",
+      "Inference Questions",
+      "Factual Questions",
+      "Tone and Attitude of the Author",
+      "Vocabulary in Context",
+      "Application and Extrapolation",
+      "Passage Structure and Logic"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "Opening Sentence Identification",
+      "Mandatory Pairs",
+      "Logical Flow and Transitions",
+      "Five Sentence Para Jumbles"
+     ]
+    },
+    {
+     "name": "Para Summary",
+     "topics": [
+      "Central Idea Identification",
+      "Elimination of Distractors",
+      "Tone Based Summaries"
+     ]
+    },
+    {
+     "name": "Para Completion",
+     "topics": [
+      "Concluding Sentence Selection",
+      "Missing Sentence Insertion"
+     ]
+    },
+    {
+     "name": "Odd Sentence Out",
+     "topics": [
+      "Identifying Irrelevant Sentences",
+      "Thematic Coherence"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Data Interpretation and Logical Reasoning",
+   "chapters": [
+    {
+     "name": "Tables",
+     "topics": [
+      "Reading Tabular Data",
+      "Percentage and Ratio from Tables",
+      "Growth Rate Calculations",
+      "Tables with Missing Data"
+     ]
+    },
+    {
+     "name": "Bar Graphs",
+     "topics": [
+      "Simple Bar Graphs",
+      "Stacked Bar Graphs",
+      "Multiple Bar Graphs",
+      "Percentage Change from Bars"
+     ]
+    },
+    {
+     "name": "Line Graphs",
+     "topics": [
+      "Single Line Graphs",
+      "Multiple Line Graphs",
+      "Trend and Growth Analysis"
+     ]
+    },
+    {
+     "name": "Pie Charts",
+     "topics": [
+      "Single Pie Chart",
+      "Multiple Pie Charts",
+      "Angle and Percentage Conversion"
+     ]
+    },
+    {
+     "name": "Mixed Graphs",
+     "topics": [
+      "Table with Chart",
+      "Two Charts Combined",
+      "Charts with Missing Data"
+     ]
+    },
+    {
+     "name": "Caselets",
+     "topics": [
+      "Text Based Caselets",
+      "Caselets with Percentages",
+      "Caselets with Constraints"
+     ]
+    },
+    {
+     "name": "Radar Charts and Scatter Plots",
+     "topics": [
+      "Radar Charts",
+      "Scatter Plots",
+      "Bubble Charts"
+     ]
+    },
+    {
+     "name": "Data Sufficiency",
+     "topics": [
+      "Quantitative Data Sufficiency",
+      "Logical Data Sufficiency",
+      "Yes or No Sufficiency"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating",
+      "Parallel Row Seating",
+      "Floor and Scheduling Arrangement"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Grid Puzzles",
+      "Matrix Arrangement",
+      "Selection and Grouping",
+      "Ordering and Ranking",
+      "Scheduling Puzzles",
+      "Conditional Puzzles"
+     ]
+    },
+    {
+     "name": "Games and Tournaments",
+     "topics": [
+      "Round Robin Tournaments",
+      "Knockout Tournaments",
+      "Points Table Analysis",
+      "Match Scheduling"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Two Set Venn Diagrams",
+      "Three Set Venn Diagrams",
+      "Venn Diagrams for Logical Relations"
+     ]
+    },
+    {
+     "name": "Binary Logic",
+     "topics": [
+      "Truth Tellers and Liars",
+      "True and False Statements",
+      "Knights and Knaves"
+     ]
+    },
+    {
+     "name": "Routes and Networks",
+     "topics": [
+      "Route Maps",
+      "Network Connectivity",
+      "Shortest Path Problems",
+      "Flow and Allocation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Quantitative Ability",
+   "chapters": [
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "Factors and Multiples",
+      "Prime Numbers",
+      "Remainders and Cyclicity",
+      "Unit Digit",
+      "Factorials and Trailing Zeros",
+      "Number Bases"
+     ]
+    },
+    {
+     "name": "HCF and LCM",
+     "topics": [
+      "Finding HCF and LCM",
+      "Word Problems on HCF and LCM",
+      "HCF and LCM of Fractions",
+      "Product of Numbers and HCF-LCM Relation"
+     ]
+    },
+    {
+     "name": "Surds and Indices",
+     "topics": [
+      "Laws of Indices",
+      "Surds and Radicals",
+      "Rationalisation of Surds",
+      "Exponential Equations"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Successive Percentage Change",
+      "Percentage Comparison",
+      "Population Growth and Depreciation",
+      "Expenditure and Consumption"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Cost Price and Selling Price",
+      "Marked Price and Discount",
+      "Successive Discounts",
+      "Dishonest Dealings",
+      "Partnership"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Simple Interest Formula",
+      "Time and Rate Problems",
+      "Instalment Problems",
+      "Equal Amounts at Different Rates"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Compound Interest Formula",
+      "Half-Yearly and Quarterly Compounding",
+      "Difference Between Simple and Compound Interest",
+      "Growth and Depreciation",
+      "Equated Instalments"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Ratio of Quantities",
+      "Proportion",
+      "Direct and Inverse Variation",
+      "Componendo and Dividendo",
+      "Partnership Ratios"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Simple Average",
+      "Weighted Average",
+      "Change in Average",
+      "Average of Arithmetic Progressions"
+     ]
+    },
+    {
+     "name": "Problems on Ages",
+     "topics": [
+      "Present and Past Age Relations",
+      "Ratio Based Age Problems",
+      "Average Age Problems"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Replacement of Mixtures",
+      "Cost Based Mixtures",
+      "Mixtures of Three Ingredients"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Combined Work Rate",
+      "Efficiency Based Work",
+      "Alternate Day Work",
+      "Pipes and Cisterns",
+      "Work and Wages"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Average Speed",
+      "Relative Speed",
+      "Trains",
+      "Boats and Streams",
+      "Races and Circular Tracks",
+      "Linear Motion Meeting Points"
+     ]
+    },
+    {
+     "name": "Linear Equations",
+     "topics": [
+      "Linear Equations in One Variable",
+      "Simultaneous Linear Equations",
+      "Word Problems on Linear Equations",
+      "Consistency of Linear Systems"
+     ]
+    },
+    {
+     "name": "Quadratic Equations",
+     "topics": [
+      "Roots of Quadratic Equations",
+      "Nature of Roots",
+      "Sum and Product of Roots",
+      "Word Problems on Quadratic Equations"
+     ]
+    },
+    {
+     "name": "Polynomials",
+     "topics": [
+      "Remainder and Factor Theorem",
+      "Roots of Polynomials",
+      "Polynomial Identities",
+      "Degree and Coefficients"
+     ]
+    },
+    {
+     "name": "Inequalities",
+     "topics": [
+      "Linear Inequalities",
+      "Quadratic Inequalities",
+      "Modulus Inequalities",
+      "AM-GM Inequality"
+     ]
+    },
+    {
+     "name": "Modulus",
+     "topics": [
+      "Properties of Modulus",
+      "Modulus Equations",
+      "Graphs of Modulus Functions"
+     ]
+    },
+    {
+     "name": "Functions and Graphs",
+     "topics": [
+      "Domain and Range",
+      "Composite and Inverse Functions",
+      "Graphs of Functions",
+      "Maxima and Minima",
+      "Functional Equations"
+     ]
+    },
+    {
+     "name": "Logarithms",
+     "topics": [
+      "Laws of Logarithms",
+      "Logarithmic Equations",
+      "Logarithmic Inequalities",
+      "Change of Base"
+     ]
+    },
+    {
+     "name": "Sequences and Series",
+     "topics": [
+      "Arithmetic Progression",
+      "Geometric Progression",
+      "Harmonic Progression",
+      "Sum of Special Series",
+      "Recursive Sequences"
+     ]
+    },
+    {
+     "name": "Lines and Angles",
+     "topics": [
+      "Parallel Lines and Transversals",
+      "Angle Properties",
+      "Angle Bisectors"
+     ]
+    },
+    {
+     "name": "Triangles",
+     "topics": [
+      "Congruence and Similarity",
+      "Properties of Triangles",
+      "Pythagoras Theorem",
+      "Centres of a Triangle",
+      "Special Triangles",
+      "Area of a Triangle"
+     ]
+    },
+    {
+     "name": "Polygons",
+     "topics": [
+      "Quadrilaterals",
+      "Regular Polygons",
+      "Interior and Exterior Angles",
+      "Diagonals of Polygons"
+     ]
+    },
+    {
+     "name": "Circles",
+     "topics": [
+      "Chords and Tangents",
+      "Angles in a Circle",
+      "Cyclic Quadrilaterals",
+      "Common Tangents",
+      "Arcs and Sectors"
+     ]
+    },
+    {
+     "name": "Coordinate Geometry",
+     "topics": [
+      "Distance and Section Formulae",
+      "Equation of a Straight Line",
+      "Area of Figures in the Plane",
+      "Equation of a Circle",
+      "Loci and Transformations"
+     ]
+    },
+    {
+     "name": "Trigonometry",
+     "topics": [
+      "Trigonometric Ratios",
+      "Trigonometric Identities",
+      "Trigonometric Equations",
+      "Inverse Trigonometric Functions",
+      "Trigonometric Maxima and Minima"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Area and Perimeter of Plane Figures",
+      "Cube and Cuboid",
+      "Prism and Pyramid",
+      "Cylinder, Cone and Sphere",
+      "Frustum and Combination of Solids",
+      "Cost and Paint Problems"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Fundamental Principle of Counting",
+      "Permutations",
+      "Combinations",
+      "Circular Permutations",
+      "Distribution of Objects",
+      "Arrangements with Restrictions",
+      "Derangements"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Basic Probability",
+      "Conditional Probability",
+      "Probability Using Counting",
+      "Dice, Coins and Cards",
+      "Binomial Probability"
+     ]
+    },
+    {
+     "name": "Sets",
+     "topics": [
+      "Operations on Sets",
+      "Venn Diagram Problems",
+      "Maximum and Minimum Overlap",
+      "Three Set Problems"
+     ]
+    }
+   ]
+  }
+ ]
+}

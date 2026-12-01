@@ -1,0 +1,1446 @@
+{
+ "exam": "SRMJEEE",
+ "version": 1,
+ "subjects": [
+  {
+   "name": "Physics",
+   "chapters": [
+    {
+     "name": "Units and Measurements",
+     "topics": [
+      "Systems of Units",
+      "Dimensional Analysis",
+      "Significant Figures",
+      "Errors in Measurement"
+     ]
+    },
+    {
+     "name": "Motion in a Plane",
+     "topics": [
+      "Projectile Motion",
+      "Uniform Circular Motion"
+     ]
+    },
+    {
+     "name": "Laws of Motion",
+     "topics": [
+      "Newton's Laws of Motion",
+      "Linear Momentum and Impulse",
+      "Conservation of Linear Momentum",
+      "Friction",
+      "Circular Motion Dynamics"
+     ]
+    },
+    {
+     "name": "Work, Energy and Power",
+     "topics": [
+      "Work Done by a Force",
+      "Work-Energy Theorem",
+      "Potential Energy and Conservative Forces",
+      "Conservation of Mechanical Energy",
+      "Power",
+      "Collisions"
+     ]
+    },
+    {
+     "name": "Gravitation",
+     "topics": [
+      "Newton's Law of Gravitation",
+      "Acceleration Due to Gravity",
+      "Gravitational Field and Potential",
+      "Gravitational Potential Energy",
+      "Kepler's Laws of Planetary Motion",
+      "Escape Velocity",
+      "Satellites and Orbital Velocity"
+     ]
+    },
+    {
+     "name": "Mechanical Properties of Solids",
+     "topics": [
+      "Stress and Strain",
+      "Hooke's Law and Young's Modulus",
+      "Bulk Modulus and Modulus of Rigidity"
+     ]
+    },
+    {
+     "name": "Mechanical Properties of Fluids",
+     "topics": [
+      "Streamline Flow and Equation of Continuity",
+      "Bernoulli's Principle",
+      "Viscosity and Stokes' Law",
+      "Surface Tension and Surface Energy",
+      "Capillary Rise and Excess Pressure"
+     ]
+    },
+    {
+     "name": "Electric Charges and Fields",
+     "topics": [
+      "Electric Charge and Coulomb's Law",
+      "Electric Field and Field Lines",
+      "Electric Dipole",
+      "Continuous Charge Distributions",
+      "Electric Flux",
+      "Gauss's Law"
+     ]
+    },
+    {
+     "name": "Electrostatic Potential and Capacitance",
+     "topics": [
+      "Electric Potential",
+      "Equipotential Surfaces",
+      "Electrostatic Potential Energy",
+      "Electrostatics of Conductors",
+      "Dielectrics and Electric Polarisation",
+      "Parallel Plate Capacitor",
+      "Combination of Capacitors",
+      "Energy Stored in a Capacitor"
+     ]
+    },
+    {
+     "name": "Current Electricity",
+     "topics": [
+      "Electric Current and Drift Velocity",
+      "Ohm's Law and Resistance",
+      "Resistivity and Temperature Dependence",
+      "Carbon Resistors and Colour Code",
+      "Combination of Resistors",
+      "Electrical Energy and Power",
+      "Cells, EMF and Internal Resistance",
+      "Kirchhoff's Laws",
+      "Wheatstone Bridge and Meter Bridge",
+      "Potentiometer"
+     ]
+    },
+    {
+     "name": "Moving Charges and Magnetism",
+     "topics": [
+      "Biot-Savart Law",
+      "Ampere's Circuital Law",
+      "Motion of Charges in Magnetic Fields",
+      "Force on a Current-Carrying Conductor",
+      "Force Between Parallel Currents",
+      "Torque on a Current Loop",
+      "Moving Coil Galvanometer",
+      "Ammeter and Voltmeter"
+     ]
+    },
+    {
+     "name": "Magnetism and Matter",
+     "topics": [
+      "Bar Magnet as a Magnetic Dipole",
+      "Torque on a Magnetic Dipole",
+      "Earth's Magnetism",
+      "Tangent Galvanometer",
+      "Magnetic Properties of Materials"
+     ]
+    },
+    {
+     "name": "Electromagnetic Induction",
+     "topics": [
+      "Faraday's Law and Lenz's Law",
+      "Motional EMF",
+      "Eddy Currents",
+      "Self and Mutual Inductance"
+     ]
+    },
+    {
+     "name": "Alternating Current",
+     "topics": [
+      "Peak and RMS Values",
+      "Reactance and Impedance",
+      "Series LCR Circuit and Resonance",
+      "Power in AC Circuits",
+      "LC Oscillations",
+      "AC Generator and Transformer"
+     ]
+    },
+    {
+     "name": "Electromagnetic Waves",
+     "topics": [
+      "Characteristics of Electromagnetic Waves",
+      "Electromagnetic Spectrum"
+     ]
+    },
+    {
+     "name": "Ray Optics and Optical Instruments",
+     "topics": [
+      "Reflection and Spherical Mirrors",
+      "Refraction at Plane Surfaces",
+      "Total Internal Reflection",
+      "Refraction at Spherical Surfaces",
+      "Thin Lenses and Lens Maker's Formula",
+      "Combination of Lenses and Mirrors",
+      "Prism and Dispersion of Light",
+      "Scattering of Light",
+      "Microscopes and Telescopes"
+     ]
+    },
+    {
+     "name": "Wave Optics",
+     "topics": [
+      "Huygens' Principle and Wavefronts",
+      "Interference and Coherent Sources",
+      "Young's Double Slit Experiment",
+      "Single Slit Diffraction",
+      "Polarisation of Light"
+     ]
+    },
+    {
+     "name": "Dual Nature of Radiation and Matter",
+     "topics": [
+      "Photoelectric Effect",
+      "Einstein's Photoelectric Equation",
+      "Photons and Particle Nature of Light",
+      "Matter Waves and de Broglie Relation",
+      "Davisson-Germer Experiment"
+     ]
+    },
+    {
+     "name": "Atoms",
+     "topics": [
+      "Alpha Particle Scattering and Rutherford Model",
+      "Bohr Model of Hydrogen Atom",
+      "Hydrogen Spectrum"
+     ]
+    },
+    {
+     "name": "Nuclei",
+     "topics": [
+      "Nuclear Size and Composition",
+      "Mass Defect and Binding Energy",
+      "Nuclear Force",
+      "Radioactive Decay Law",
+      "Alpha, Beta and Gamma Decay",
+      "Nuclear Fission and Fusion"
+     ]
+    },
+    {
+     "name": "Semiconductor Electronics",
+     "topics": [
+      "Energy Bands in Solids",
+      "Intrinsic and Extrinsic Semiconductors",
+      "PN Junction Diode",
+      "Diode as a Rectifier",
+      "Zener Diode",
+      "Optoelectronic Devices",
+      "Junction Transistor",
+      "Transistor as Amplifier and Switch",
+      "Logic Gates"
+     ]
+    },
+    {
+     "name": "Communication Systems",
+     "topics": [
+      "Elements of a Communication System",
+      "Propagation of Electromagnetic Waves",
+      "Amplitude Modulation and Demodulation",
+      "Bandwidth of Signals and Transmission Media"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Chemistry",
+   "chapters": [
+    {
+     "name": "Chemical Thermodynamics",
+     "topics": [
+      "Thermodynamic Systems and State Functions",
+      "First Law of Thermodynamics",
+      "Enthalpy and Heat Capacity",
+      "Hess's Law and Enthalpies of Reaction",
+      "Entropy and Spontaneity",
+      "Gibbs Energy and Equilibrium",
+      "Third Law of Thermodynamics"
+     ]
+    },
+    {
+     "name": "Solutions",
+     "topics": [
+      "Concentration Terms",
+      "Solubility and Henry's Law",
+      "Vapour Pressure and Raoult's Law",
+      "Ideal and Non-Ideal Solutions",
+      "Relative Lowering of Vapour Pressure",
+      "Elevation of Boiling Point",
+      "Depression of Freezing Point",
+      "Osmotic Pressure",
+      "Van't Hoff Factor and Abnormal Molar Mass"
+     ]
+    },
+    {
+     "name": "Electrochemistry",
+     "topics": [
+      "Conductance of Electrolytic Solutions",
+      "Kohlrausch's Law",
+      "Galvanic Cells and Electrode Potential",
+      "Nernst Equation",
+      "Electrolysis and Faraday's Laws",
+      "Batteries and Fuel Cells",
+      "Corrosion"
+     ]
+    },
+    {
+     "name": "Chemical Kinetics",
+     "topics": [
+      "Rate of Reaction",
+      "Rate Law, Order and Molecularity",
+      "Integrated Rate Equations",
+      "Half-Life of a Reaction",
+      "Arrhenius Equation and Activation Energy",
+      "Collision Theory"
+     ]
+    },
+    {
+     "name": "Surface Chemistry",
+     "topics": [
+      "Physisorption and Chemisorption",
+      "Adsorption Isotherms",
+      "Catalysis",
+      "Classification of Colloids",
+      "Properties of Colloids",
+      "Emulsions and Micelles"
+     ]
+    },
+    {
+     "name": "p-Block Elements",
+     "topics": [
+      "Group 15 Elements",
+      "Group 16 Elements",
+      "Group 17 Elements",
+      "Group 18 Elements"
+     ]
+    },
+    {
+     "name": "d and f Block Elements",
+     "topics": [
+      "General Trends in Transition Elements",
+      "Oxidation States and Electrode Potentials",
+      "Magnetic Properties and Colour",
+      "Catalytic Properties, Alloys and Interstitial Compounds",
+      "Potassium Dichromate and Potassium Permanganate",
+      "Lanthanoids",
+      "Actinoids"
+     ]
+    },
+    {
+     "name": "Coordination Compounds",
+     "topics": [
+      "Werner's Theory and Ligands",
+      "Nomenclature of Coordination Compounds",
+      "Isomerism in Coordination Compounds",
+      "Valence Bond Theory of Complexes",
+      "Crystal Field Theory",
+      "Colour and Magnetism of Complexes",
+      "Applications of Coordination Compounds"
+     ]
+    },
+    {
+     "name": "Haloalkanes and Haloarenes",
+     "topics": [
+      "Preparation of Haloalkanes and Haloarenes",
+      "Nucleophilic Substitution Reactions",
+      "Elimination Reactions",
+      "Reactions of Haloarenes",
+      "Polyhalogen Compounds"
+     ]
+    },
+    {
+     "name": "Alcohols, Phenols and Ethers",
+     "topics": [
+      "Preparation of Alcohols",
+      "Reactions of Alcohols",
+      "Preparation of Phenols",
+      "Reactions of Phenols",
+      "Acidity of Alcohols and Phenols",
+      "Preparation and Reactions of Ethers"
+     ]
+    },
+    {
+     "name": "Aldehydes, Ketones and Carboxylic Acids",
+     "topics": [
+      "Preparation of Aldehydes and Ketones",
+      "Nucleophilic Addition Reactions",
+      "Aldol Condensation and Cannizzaro Reaction",
+      "Oxidation and Reduction of Carbonyl Compounds",
+      "Tests for Aldehydes and Ketones",
+      "Preparation of Carboxylic Acids",
+      "Acidity of Carboxylic Acids",
+      "Reactions of Carboxylic Acids"
+     ]
+    },
+    {
+     "name": "Organic Compounds Containing Nitrogen",
+     "topics": [
+      "Preparation of Amines",
+      "Basicity of Amines",
+      "Reactions of Amines",
+      "Tests for Amines",
+      "Diazonium Salts"
+     ]
+    },
+    {
+     "name": "Biomolecules",
+     "topics": [
+      "Monosaccharides",
+      "Disaccharides and Polysaccharides",
+      "Amino Acids and Peptides",
+      "Structure of Proteins",
+      "Vitamins",
+      "Nucleic Acids"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mathematics",
+   "chapters": [
+    {
+     "name": "Sets",
+     "topics": [
+      "Representation and Types of Sets",
+      "Subsets and Power Set",
+      "Operations on Sets",
+      "Venn Diagrams and Cardinality"
+     ]
+    },
+    {
+     "name": "Relations and Functions",
+     "topics": [
+      "Cartesian Product and Relations",
+      "Types of Relations",
+      "Equivalence Relations",
+      "Domain and Range of Functions",
+      "One-One and Onto Functions",
+      "Composition of Functions",
+      "Inverse of a Function"
+     ]
+    },
+    {
+     "name": "Complex Numbers",
+     "topics": [
+      "Algebra of Complex Numbers",
+      "Modulus, Argument and Conjugate",
+      "Argand Plane and Polar Form",
+      "Square Root of a Complex Number",
+      "Cube Roots of Unity"
+     ]
+    },
+    {
+     "name": "Quadratic Equations",
+     "topics": [
+      "Solution of Quadratic Equations",
+      "Nature of Roots",
+      "Relation Between Roots and Coefficients",
+      "Formation of Quadratic Equations",
+      "Symmetric Functions of Roots",
+      "Equations Reducible to Quadratic Form"
+     ]
+    },
+    {
+     "name": "Theory of Equations",
+     "topics": [
+      "Relation Between Roots and Coefficients",
+      "Cubic and Biquadratic Equations",
+      "Complex Roots in Conjugate Pairs",
+      "Transformation of Equations",
+      "Reciprocal Equations"
+     ]
+    },
+    {
+     "name": "Matrices and Determinants",
+     "topics": [
+      "Types of Matrices",
+      "Algebra of Matrices",
+      "Transpose and Symmetric Matrices",
+      "Rank of a Matrix",
+      "Evaluation of Determinants",
+      "Properties of Determinants",
+      "Adjoint and Inverse of a Matrix",
+      "System of Linear Equations"
+     ]
+    },
+    {
+     "name": "Permutations and Combinations",
+     "topics": [
+      "Fundamental Principle of Counting",
+      "Permutations",
+      "Combinations",
+      "Circular Permutations",
+      "Distribution into Groups"
+     ]
+    },
+    {
+     "name": "Trigonometric Ratios and Identities",
+     "topics": [
+      "Angles and Trigonometric Ratios",
+      "Compound Angle Formulae",
+      "Multiple and Submultiple Angles",
+      "Sum and Product Transformations",
+      "Graphs and Periodicity of Trigonometric Functions",
+      "Range of Trigonometric Expressions"
+     ]
+    },
+    {
+     "name": "Trigonometric Equations",
+     "topics": [
+      "General Solutions of Trigonometric Equations",
+      "Solutions in a Given Interval"
+     ]
+    },
+    {
+     "name": "Inverse Trigonometric Functions",
+     "topics": [
+      "Principal Values and Domain",
+      "Properties of Inverse Trigonometric Functions",
+      "Equations Involving Inverse Trigonometric Functions"
+     ]
+    },
+    {
+     "name": "Properties of Triangles",
+     "topics": [
+      "Sine and Cosine Rules",
+      "Circumradius and Inradius",
+      "Solution of Triangles",
+      "Heights and Distances"
+     ]
+    },
+    {
+     "name": "Straight Lines",
+     "topics": [
+      "Distance and Section Formulae",
+      "Locus",
+      "Slope and Equation of a Line",
+      "Angle Between Two Lines",
+      "Distance of a Point from a Line",
+      "Concurrency and Family of Lines",
+      "Centres of a Triangle",
+      "Angle Bisectors of Two Lines",
+      "Shift of Origin"
+     ]
+    },
+    {
+     "name": "Circles",
+     "topics": [
+      "Equation of a Circle",
+      "Intersection of a Line and a Circle",
+      "Tangent and Normal to a Circle",
+      "Intersection of Two Circles",
+      "Family of Circles"
+     ]
+    },
+    {
+     "name": "Parabola",
+     "topics": [
+      "Equation and Properties of a Parabola",
+      "Tangent and Normal to a Parabola"
+     ]
+    },
+    {
+     "name": "Ellipse",
+     "topics": [
+      "Equation and Properties of an Ellipse",
+      "Tangent and Normal to an Ellipse"
+     ]
+    },
+    {
+     "name": "Hyperbola",
+     "topics": [
+      "Equation and Properties of a Hyperbola",
+      "Tangent and Normal to a Hyperbola"
+     ]
+    },
+    {
+     "name": "Vector Algebra",
+     "topics": [
+      "Vector Addition and Components",
+      "Position Vector and Section Formula",
+      "Scalar Product",
+      "Vector Product",
+      "Scalar Triple Product",
+      "Vector Triple Product",
+      "Application of Vectors to Geometry"
+     ]
+    },
+    {
+     "name": "Limits",
+     "topics": [
+      "One-Sided Limits and Existence of Limit",
+      "Algebraic Limits",
+      "Trigonometric Limits",
+      "Exponential and Logarithmic Limits"
+     ]
+    },
+    {
+     "name": "Continuity and Differentiability",
+     "topics": [
+      "Continuity of a Function",
+      "Types of Discontinuity",
+      "Differentiability of a Function"
+     ]
+    },
+    {
+     "name": "Differentiation",
+     "topics": [
+      "Derivatives of Standard Functions",
+      "Product, Quotient and Chain Rules",
+      "Implicit and Parametric Differentiation",
+      "Logarithmic Differentiation",
+      "Derivatives of Inverse Trigonometric Functions",
+      "Second Order Derivatives"
+     ]
+    },
+    {
+     "name": "Application of Derivatives",
+     "topics": [
+      "Rate of Change of Quantities",
+      "Increasing and Decreasing Functions",
+      "Maxima and Minima",
+      "Tangents and Normals",
+      "Mean Value Theorems"
+     ]
+    },
+    {
+     "name": "Indefinite Integrals",
+     "topics": [
+      "Standard Integrals",
+      "Integration by Substitution",
+      "Integration by Parts",
+      "Integration by Partial Fractions",
+      "Integration Using Trigonometric Identities",
+      "Integrals of Special Forms"
+     ]
+    },
+    {
+     "name": "Definite Integrals",
+     "topics": [
+      "Fundamental Theorem of Calculus",
+      "Evaluation of Definite Integrals",
+      "Properties of Definite Integrals",
+      "Definite Integral as Limit of a Sum"
+     ]
+    },
+    {
+     "name": "Application of Integrals",
+     "topics": [
+      "Area Under Simple Curves",
+      "Area Between Two Curves"
+     ]
+    },
+    {
+     "name": "Differential Equations",
+     "topics": [
+      "Order and Degree of Differential Equations",
+      "Formation of Differential Equations",
+      "Variable Separable Method",
+      "Homogeneous Differential Equations",
+      "Linear Differential Equations"
+     ]
+    },
+    {
+     "name": "Statistics",
+     "topics": [
+      "Mean, Median and Mode",
+      "Mean Deviation",
+      "Variance and Standard Deviation"
+     ]
+    },
+    {
+     "name": "Probability",
+     "topics": [
+      "Sample Space and Events",
+      "Addition and Multiplication Theorems",
+      "Conditional Probability",
+      "Independent Events",
+      "Total Probability and Bayes' Theorem",
+      "Random Variables and Probability Distributions",
+      "Binomial Distribution",
+      "Poisson and Normal Distributions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Biology",
+   "chapters": [
+    {
+     "name": "The Living World",
+     "topics": [
+      "Characteristics of Living Organisms",
+      "Binomial Nomenclature",
+      "Taxonomic Categories",
+      "Taxonomical Aids"
+     ]
+    },
+    {
+     "name": "Biological Classification",
+     "topics": [
+      "Five Kingdom Classification",
+      "Kingdom Monera",
+      "Kingdom Protista",
+      "Kingdom Fungi",
+      "Viruses, Viroids and Lichens"
+     ]
+    },
+    {
+     "name": "Plant Kingdom",
+     "topics": [
+      "Algae",
+      "Bryophytes",
+      "Pteridophytes",
+      "Gymnosperms",
+      "Angiosperms",
+      "Alternation of Generations"
+     ]
+    },
+    {
+     "name": "Animal Kingdom",
+     "topics": [
+      "Basis of Classification of Animals",
+      "Non-Chordate Phyla",
+      "Chordate Classes"
+     ]
+    },
+    {
+     "name": "Morphology of Flowering Plants",
+     "topics": [
+      "Root, Stem and Leaf",
+      "Inflorescence and Flower",
+      "Fruit and Seed",
+      "Families of Flowering Plants"
+     ]
+    },
+    {
+     "name": "Anatomy of Flowering Plants",
+     "topics": [
+      "Plant Tissues",
+      "Tissue Systems",
+      "Anatomy of Dicot and Monocot Plants",
+      "Secondary Growth"
+     ]
+    },
+    {
+     "name": "Structural Organisation in Animals",
+     "topics": [
+      "Animal Tissues",
+      "Morphology and Anatomy of Earthworm",
+      "Morphology and Anatomy of Cockroach",
+      "Morphology and Anatomy of Frog"
+     ]
+    },
+    {
+     "name": "Cell: The Unit of Life",
+     "topics": [
+      "Cell Theory",
+      "Prokaryotic Cell",
+      "Eukaryotic Cell",
+      "Cell Organelles",
+      "Cell Membrane and Cell Wall"
+     ]
+    },
+    {
+     "name": "Biomolecules",
+     "topics": [
+      "Chemical Composition of Living Tissues",
+      "Carbohydrates",
+      "Proteins",
+      "Lipids",
+      "Nucleic Acids",
+      "Enzymes"
+     ]
+    },
+    {
+     "name": "Cell Cycle and Cell Division",
+     "topics": [
+      "Cell Cycle",
+      "Mitosis",
+      "Meiosis"
+     ]
+    },
+    {
+     "name": "Transport in Plants",
+     "topics": [
+      "Water Potential and Osmosis",
+      "Absorption and Transport of Water",
+      "Transpiration",
+      "Phloem Transport"
+     ]
+    },
+    {
+     "name": "Mineral Nutrition",
+     "topics": [
+      "Essential Mineral Elements",
+      "Deficiency Symptoms",
+      "Nitrogen Metabolism"
+     ]
+    },
+    {
+     "name": "Photosynthesis in Higher Plants",
+     "topics": [
+      "Light Reactions",
+      "Calvin Cycle",
+      "C4 Pathway",
+      "Photorespiration",
+      "Factors Affecting Photosynthesis"
+     ]
+    },
+    {
+     "name": "Respiration in Plants",
+     "topics": [
+      "Glycolysis",
+      "Fermentation",
+      "Krebs Cycle",
+      "Electron Transport System",
+      "Respiratory Quotient"
+     ]
+    },
+    {
+     "name": "Plant Growth and Development",
+     "topics": [
+      "Growth Phases and Rates",
+      "Plant Growth Regulators",
+      "Photoperiodism and Vernalisation"
+     ]
+    },
+    {
+     "name": "Digestion and Absorption",
+     "topics": [
+      "Human Digestive System",
+      "Digestive Enzymes and Hormones",
+      "Absorption of Digested Food",
+      "Disorders of Digestive System"
+     ]
+    },
+    {
+     "name": "Breathing and Exchange of Gases",
+     "topics": [
+      "Human Respiratory System",
+      "Mechanism of Breathing",
+      "Transport of Gases",
+      "Respiratory Disorders"
+     ]
+    },
+    {
+     "name": "Body Fluids and Circulation",
+     "topics": [
+      "Blood and Lymph",
+      "Human Circulatory System",
+      "Cardiac Cycle",
+      "Electrocardiogram",
+      "Disorders of Circulatory System"
+     ]
+    },
+    {
+     "name": "Excretory Products and Their Elimination",
+     "topics": [
+      "Human Excretory System",
+      "Urine Formation",
+      "Regulation of Kidney Function",
+      "Disorders of Excretory System"
+     ]
+    },
+    {
+     "name": "Locomotion and Movement",
+     "topics": [
+      "Types of Movement",
+      "Muscle Contraction",
+      "Skeletal System",
+      "Disorders of Muscular and Skeletal Systems"
+     ]
+    },
+    {
+     "name": "Neural Control and Coordination",
+     "topics": [
+      "Neuron and Nerve Impulse",
+      "Human Neural System",
+      "Reflex Action",
+      "Sense Organs"
+     ]
+    },
+    {
+     "name": "Chemical Coordination and Integration",
+     "topics": [
+      "Endocrine Glands and Hormones",
+      "Hormones of Pituitary and Thyroid",
+      "Hormones of Pancreas and Adrenal",
+      "Mechanism of Hormone Action"
+     ]
+    },
+    {
+     "name": "Reproduction in Organisms",
+     "topics": [
+      "Asexual Reproduction",
+      "Sexual Reproduction",
+      "Life Span and Events of Sexual Reproduction"
+     ]
+    },
+    {
+     "name": "Sexual Reproduction in Flowering Plants",
+     "topics": [
+      "Flower Structure",
+      "Pollination",
+      "Double Fertilisation",
+      "Post-Fertilisation Events",
+      "Apomixis and Polyembryony"
+     ]
+    },
+    {
+     "name": "Human Reproduction",
+     "topics": [
+      "Male Reproductive System",
+      "Female Reproductive System",
+      "Gametogenesis",
+      "Menstrual Cycle",
+      "Fertilisation and Implantation",
+      "Pregnancy and Parturition"
+     ]
+    },
+    {
+     "name": "Reproductive Health",
+     "topics": [
+      "Contraception",
+      "Medical Termination of Pregnancy",
+      "Sexually Transmitted Infections",
+      "Infertility and Assisted Reproduction"
+     ]
+    },
+    {
+     "name": "Principles of Inheritance and Variation",
+     "topics": [
+      "Mendel's Laws of Inheritance",
+      "Incomplete Dominance and Codominance",
+      "Chromosomal Theory of Inheritance",
+      "Linkage and Crossing Over",
+      "Sex Determination",
+      "Mutations",
+      "Genetic Disorders"
+     ]
+    },
+    {
+     "name": "Molecular Basis of Inheritance",
+     "topics": [
+      "DNA Structure and Packaging",
+      "DNA Replication",
+      "Transcription",
+      "Genetic Code",
+      "Translation",
+      "Regulation of Gene Expression",
+      "Human Genome Project",
+      "DNA Fingerprinting"
+     ]
+    },
+    {
+     "name": "Evolution",
+     "topics": [
+      "Origin of Life",
+      "Evidences of Evolution",
+      "Darwin's Theory of Natural Selection",
+      "Hardy-Weinberg Principle",
+      "Human Evolution"
+     ]
+    },
+    {
+     "name": "Human Health and Disease",
+     "topics": [
+      "Common Human Diseases",
+      "Immunity",
+      "Vaccination",
+      "AIDS",
+      "Cancer",
+      "Drugs and Alcohol Abuse"
+     ]
+    },
+    {
+     "name": "Strategies for Enhancement in Food Production",
+     "topics": [
+      "Animal Husbandry",
+      "Plant Breeding",
+      "Single Cell Protein",
+      "Tissue Culture"
+     ]
+    },
+    {
+     "name": "Microbes in Human Welfare",
+     "topics": [
+      "Microbes in Household and Industrial Products",
+      "Microbes in Sewage Treatment",
+      "Microbes in Energy Generation",
+      "Biocontrol Agents and Biofertilisers"
+     ]
+    },
+    {
+     "name": "Biotechnology Principles and Processes",
+     "topics": [
+      "Tools of Recombinant DNA Technology",
+      "Processes of Recombinant DNA Technology",
+      "Polymerase Chain Reaction"
+     ]
+    },
+    {
+     "name": "Biotechnology and Its Applications",
+     "topics": [
+      "Biotechnology in Agriculture",
+      "Biotechnology in Medicine",
+      "Transgenic Animals",
+      "Ethical Issues and Biopiracy"
+     ]
+    },
+    {
+     "name": "Organisms and Populations",
+     "topics": [
+      "Organism and Its Environment",
+      "Population Attributes",
+      "Population Growth",
+      "Population Interactions"
+     ]
+    },
+    {
+     "name": "Ecosystem",
+     "topics": [
+      "Ecosystem Structure and Function",
+      "Productivity",
+      "Decomposition",
+      "Energy Flow",
+      "Ecological Pyramids",
+      "Ecological Succession",
+      "Nutrient Cycling"
+     ]
+    },
+    {
+     "name": "Biodiversity and Conservation",
+     "topics": [
+      "Patterns of Biodiversity",
+      "Loss of Biodiversity",
+      "Conservation Strategies"
+     ]
+    },
+    {
+     "name": "Environmental Issues",
+     "topics": [
+      "Air and Water Pollution",
+      "Solid Waste Management",
+      "Ozone Depletion and Global Warming",
+      "Deforestation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "English",
+   "chapters": [
+    {
+     "name": "Reading Comprehension",
+     "topics": [
+      "Main Idea and Central Theme",
+      "Factual Questions",
+      "Inference and Tone",
+      "Vocabulary in Context"
+     ]
+    },
+    {
+     "name": "Tenses",
+     "topics": [
+      "Simple Tenses",
+      "Continuous Tenses",
+      "Perfect Tenses",
+      "Sequence of Tenses"
+     ]
+    },
+    {
+     "name": "Subject-Verb Agreement",
+     "topics": [
+      "Basic Rules of Concord",
+      "Collective and Compound Subjects",
+      "Correlative Conjunctions and Agreement"
+     ]
+    },
+    {
+     "name": "Articles",
+     "topics": [
+      "Definite Article",
+      "Indefinite Articles",
+      "Omission of Articles"
+     ]
+    },
+    {
+     "name": "Prepositions",
+     "topics": [
+      "Prepositions of Time and Place",
+      "Dependent Prepositions",
+      "Prepositions of Direction and Movement"
+     ]
+    },
+    {
+     "name": "Conjunctions and Connectives",
+     "topics": [
+      "Coordinating Conjunctions",
+      "Subordinating Conjunctions",
+      "Linkers and Connectives"
+     ]
+    },
+    {
+     "name": "Pronouns",
+     "topics": [
+      "Personal Pronouns",
+      "Relative Pronouns",
+      "Reflexive and Emphatic Pronouns",
+      "Pronoun Antecedent Agreement"
+     ]
+    },
+    {
+     "name": "Adjectives and Adverbs",
+     "topics": [
+      "Degrees of Comparison",
+      "Order of Adjectives",
+      "Placement of Adverbs"
+     ]
+    },
+    {
+     "name": "Modals and Auxiliary Verbs",
+     "topics": [
+      "Modal Verbs",
+      "Primary Auxiliary Verbs"
+     ]
+    },
+    {
+     "name": "Active and Passive Voice",
+     "topics": [
+      "Active to Passive Conversion",
+      "Passive of Questions and Commands",
+      "Passive of Special Sentences"
+     ]
+    },
+    {
+     "name": "Direct and Indirect Speech",
+     "topics": [
+      "Reporting Statements",
+      "Reporting Questions and Commands",
+      "Change of Pronouns and Time Expressions"
+     ]
+    },
+    {
+     "name": "Sentence Correction",
+     "topics": [
+      "Error Spotting",
+      "Sentence Improvement",
+      "Common Grammatical Errors"
+     ]
+    },
+    {
+     "name": "Synonyms and Antonyms",
+     "topics": [
+      "Synonyms",
+      "Antonyms"
+     ]
+    },
+    {
+     "name": "One Word Substitution",
+     "topics": [
+      "Words for Persons",
+      "Words for Actions and Conditions"
+     ]
+    },
+    {
+     "name": "Idioms and Phrases",
+     "topics": [
+      "Idioms",
+      "Phrasal Verbs",
+      "Proverbs"
+     ]
+    },
+    {
+     "name": "Words Often Confused",
+     "topics": [
+      "Homophones",
+      "Commonly Confused Words"
+     ]
+    },
+    {
+     "name": "Spelling and Word Formation",
+     "topics": [
+      "Spelling Rules",
+      "Prefixes and Suffixes"
+     ]
+    },
+    {
+     "name": "Fill in the Blanks",
+     "topics": [
+      "Grammar Based Blanks",
+      "Vocabulary Based Blanks"
+     ]
+    },
+    {
+     "name": "Cloze Test",
+     "topics": [
+      "Grammar-Based Cloze",
+      "Vocabulary-Based Cloze"
+     ]
+    },
+    {
+     "name": "Para Jumbles",
+     "topics": [
+      "Sentence Rearrangement",
+      "Paragraph Coherence"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Aptitude",
+   "chapters": [
+    {
+     "name": "Number System",
+     "topics": [
+      "Types of Numbers",
+      "Divisibility Rules",
+      "HCF and LCM",
+      "Remainders and Unit Digits"
+     ]
+    },
+    {
+     "name": "Simplification",
+     "topics": [
+      "BODMAS Rule",
+      "Surds and Indices",
+      "Approximation"
+     ]
+    },
+    {
+     "name": "Percentage",
+     "topics": [
+      "Percentage and Fraction Conversion",
+      "Successive Percentage Change",
+      "Population Growth and Depreciation"
+     ]
+    },
+    {
+     "name": "Profit and Loss",
+     "topics": [
+      "Cost Price and Selling Price",
+      "Marked Price and Discount",
+      "Successive Discounts",
+      "Dishonest Dealings"
+     ]
+    },
+    {
+     "name": "Simple Interest",
+     "topics": [
+      "Simple Interest Formula",
+      "Finding Rate, Time and Principal",
+      "Instalment Problems"
+     ]
+    },
+    {
+     "name": "Compound Interest",
+     "topics": [
+      "Compound Interest Formula",
+      "Difference Between Simple and Compound Interest",
+      "Half-Yearly and Quarterly Compounding"
+     ]
+    },
+    {
+     "name": "Ratio and Proportion",
+     "topics": [
+      "Ratio",
+      "Proportion",
+      "Variation"
+     ]
+    },
+    {
+     "name": "Partnership",
+     "topics": [
+      "Investment-Based Profit Sharing",
+      "Working and Sleeping Partners"
+     ]
+    },
+    {
+     "name": "Average",
+     "topics": [
+      "Simple Average",
+      "Weighted Average",
+      "Change in Average"
+     ]
+    },
+    {
+     "name": "Problems on Ages",
+     "topics": [
+      "Present and Past Ages",
+      "Age Ratio Problems"
+     ]
+    },
+    {
+     "name": "Time and Work",
+     "topics": [
+      "Work and Efficiency",
+      "Combined Work",
+      "Alternate Day Work",
+      "Work and Wages"
+     ]
+    },
+    {
+     "name": "Pipes and Cisterns",
+     "topics": [
+      "Inlet and Outlet Pipes",
+      "Leaks and Combined Filling"
+     ]
+    },
+    {
+     "name": "Time, Speed and Distance",
+     "topics": [
+      "Average Speed",
+      "Relative Speed",
+      "Problems on Trains",
+      "Boats and Streams"
+     ]
+    },
+    {
+     "name": "Mixtures and Alligations",
+     "topics": [
+      "Alligation Rule",
+      "Replacement of Mixtures"
+     ]
+    },
+    {
+     "name": "Mensuration",
+     "topics": [
+      "Area and Perimeter of Plane Figures",
+      "Surface Area and Volume of Solids"
+     ]
+    },
+    {
+     "name": "Data Interpretation",
+     "topics": [
+      "Tables",
+      "Bar Graphs",
+      "Line Graphs",
+      "Pie Charts"
+     ]
+    },
+    {
+     "name": "Analogy",
+     "topics": [
+      "Word Analogy",
+      "Number Analogy",
+      "Letter Analogy"
+     ]
+    },
+    {
+     "name": "Classification",
+     "topics": [
+      "Odd Word Out",
+      "Odd Number Out",
+      "Odd Letters Out"
+     ]
+    },
+    {
+     "name": "Number Series",
+     "topics": [
+      "Arithmetic and Geometric Series",
+      "Square and Cube Series",
+      "Alternating Series",
+      "Prime Number Series"
+     ]
+    },
+    {
+     "name": "Letter Series",
+     "topics": [
+      "Alphabet Position Series",
+      "Alphanumeric Series"
+     ]
+    },
+    {
+     "name": "Coding-Decoding",
+     "topics": [
+      "Letter Coding",
+      "Number Coding",
+      "Symbol Substitution"
+     ]
+    },
+    {
+     "name": "Blood Relations",
+     "topics": [
+      "Direct Relation Problems",
+      "Coded Relations",
+      "Family Tree Problems"
+     ]
+    },
+    {
+     "name": "Direction Sense",
+     "topics": [
+      "Shortest Distance Problems",
+      "Turns and Final Direction",
+      "Shadow-Based Directions"
+     ]
+    },
+    {
+     "name": "Order and Ranking",
+     "topics": [
+      "Rank from Both Ends",
+      "Comparison-Based Ordering",
+      "Position in a Row"
+     ]
+    },
+    {
+     "name": "Syllogism",
+     "topics": [
+      "Categorical Statements",
+      "Venn Diagram Method",
+      "Possibility Cases"
+     ]
+    },
+    {
+     "name": "Statement and Conclusions",
+     "topics": [
+      "Drawing Conclusions from Statements",
+      "Statement and Assumption",
+      "Statement and Argument"
+     ]
+    },
+    {
+     "name": "Seating Arrangement",
+     "topics": [
+      "Linear Seating",
+      "Circular Seating",
+      "Square and Rectangular Seating"
+     ]
+    },
+    {
+     "name": "Puzzles",
+     "topics": [
+      "Floor and Flat Puzzles",
+      "Day and Month Puzzles",
+      "Box and Category Puzzles"
+     ]
+    },
+    {
+     "name": "Venn Diagrams",
+     "topics": [
+      "Relationship Venn Diagrams",
+      "Numerical Venn Diagrams"
+     ]
+    },
+    {
+     "name": "Cubes and Dice",
+     "topics": [
+      "Painted and Cut Cubes",
+      "Dice Opposite Faces"
+     ]
+    },
+    {
+     "name": "Calendar",
+     "topics": [
+      "Odd Days",
+      "Day of a Given Date"
+     ]
+    },
+    {
+     "name": "Clocks",
+     "topics": [
+      "Angle Between Clock Hands",
+      "Faulty Clocks"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+# Deploys the topic-tagger edge function whenever its code changes on main,
+# then PROVES the deploy landed by reading the version header off the live
+# function.
+#
+# Twin of deploy-ai-pdf-import.yml, for the same reason: that function was
+# "deployed" four times and the live build was stale every time — once because
+# a bare `supabase functions deploy` went to the project named in config.toml,
+# which is not the project in .env. Deploying from here pins the project ref
+# and fails loudly when the header does not match the code.
+#
+# One-time setup, in the browser (shared with the importer's workflow):
+#   1. Supabase dashboard → account menu → Access Tokens → generate one.
+#   2. GitHub → this repo → Settings → Secrets and variables → Actions →
+#      New repository secret → SUPABASE_ACCESS_TOKEN = that token.
+# Until that secret exists this job fails at its first step and deploys
+# nothing. The equal alternative, from any machine with Node:
+#   npx supabase@latest functions deploy topic-tagger --remote=dwqlxyvrlrwzjwmjiost --no-verify-jwt --use-api
+# (CLI v3 renamed --project-ref to --remote; the old flag is removed in v4.)
+# That is the command the function was first deployed with, on 2026-11-29; the
+# CLI asks for a confirmation before it changes a live project.
+#
+# No anon key is needed to verify: this function runs with verify_jwt = false
+# (pg_cron cannot present a user JWT) and authenticates every request itself,
+# so a plain GET reaches it and comes back with the version header.
+#
+# What this job does NOT do: paste SQL. The function is useless until
+# 20261129000000_question_topics.sql and 20261129010000_topic_tagger_cron.sql
+# are applied to the same project. Gemini keys are not set here either — they
+# live in Supabase → Edge Functions → Secrets, shared with ai-pdf-import, and
+# are read per invocation.
+
+name: Deploy topic-tagger
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/topic-tagger/**"
+      # Imported by the function, so a change to either changes what runs:
+      # the Gemini transport, and the browser's own question-text decoder.
+      - "supabase/functions/ai-pdf-import/gemini.ts"
+      - "src/lib/questionPreview.js"
+      - ".github/workflows/deploy-topic-tagger.yml"
+      # supabase/config.toml is deliberately NOT listed: the importer's
+      # workflow already fires on it, and this job passes --no-verify-jwt
+      # itself rather than depend on that file.
+  # "Run workflow" button in the Actions tab, for a redeploy with no code change.
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-topic-tagger
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # The project in .env — NOT the project_id in supabase/config.toml.
+      SUPABASE_PROJECT_REF: dwqlxyvrlrwzjwmjiost
+      # Secrets are mapped to env here because a step's `if:` cannot read the
+      # secrets context directly, only env.
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to run without the access token
+        if: ${{ env.SUPABASE_ACCESS_TOKEN == '' }}
+        run: |
+          echo "::error::SUPABASE_ACCESS_TOKEN is not set. Supabase dashboard → Access Tokens, then GitHub → Settings → Secrets and variables → Actions."
+          exit 1
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # --use-api: Supabase bundles the upload itself, no Docker. It is the route
+      #   the first deploy took, and the one known to carry the two files this
+      #   function imports from outside its own folder.
+      # --yes: CLI v3 asks before it changes a hosted project, and a runner has
+      #   nobody to answer — without the flag the command stops with
+      #   "Confirmation required" and changes nothing. The push to main is the
+      #   approval.
+      - name: Deploy
+        run: supabase functions deploy topic-tagger --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+
+      - name: Verify the live build matches the code
+        run: |
+          expected=$(grep -oP 'const FUNCTION_VERSION = "\K[^"]+' supabase/functions/topic-tagger/index.ts)
+          echo "code says:  $expected"
+          # verify_jwt is off, so a GET with no key reaches the function itself;
+          # its answer — { ok, version } — carries the header. A fresh deploy can
+          # take a few seconds to replace the old isolate, hence the retries.
+          live=""
+          for attempt in 1 2 3 4 5 6; do
+            live=$(curl -s -D - -o /dev/null \
+              "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/topic-tagger" \
+              | grep -i '^x-topic-tagger-version:' | tr -d '\r' | awk '{print $2}')
+            echo "live says:  ${live:-<no header>} (attempt $attempt)"
+            if [ "$live" = "$expected" ]; then break; fi
+            sleep 5
+          done
+          if [ "$live" != "$expected" ]; then
+            echo "::error::The live function is '${live:-none}' but the code is '$expected'. The deploy did not land on $SUPABASE_PROJECT_REF."
+            exit 1
+          fi
+          echo "Live build verified: $live"
