@@ -31,11 +31,14 @@ import VerifiedBadge, { VerifiedSeal } from "@/components/VerifiedBadge";
 import { getVerificationTier } from "@/lib/verification";
 import SEO from "@/components/SEO";
 import ExamCategoriesPanel from "@/components/admin/ExamCategoriesPanel";
+import ExamGroupsPanel from "@/components/admin/ExamGroupsPanel";
 // Compares SHA-256 digests, so no operator address ships in the bundle. The
 // check is cosmetic — every RPC re-authorises server-side. See lib/adminRoute.ts.
 import { isAdminEmail } from "@/lib/adminRoute";
 import { currentPaperYear, normalizePaperYearMax, PAPER_YEAR_MIN } from "@/lib/paperType.js";
 import { fetchPaperYearMax, PAPER_YEAR_MAX_MIGRATION, savePaperYearMax } from "@/lib/paperTypeSettings";
+import { loadExamGroupSettings } from "@/lib/adminExamGroups";
+import { type ExamCategoryRow, type ExamGroup, type ExamGroupRule, EXAM_GROUPS_MIGRATION, OTHERS_GROUP_NAME, OTHERS_STAND_IN_ID, buildCategoryGroupIndex, groupOfCategory, orderGroups } from "@/lib/examGroups";
 
 // last_active_at (20261128000000) already folds in the sign-in time; until that
 // migration is pasted the key is absent and only the sign-in is known.
@@ -191,13 +194,17 @@ const matchesExamStatus = (exam: { is_published?: boolean }, status: ExamStatusF
  * option never vanishes while the admin types a search. Counted over
  * `inScope` so each says what choosing it would show. The Settings spelling
  * labels it when there is one; "No category" sorts last.
+ *
+ * `inGroup` keeps only the categories of the exam group chosen above. A
+ * category belongs to exactly one group, so every option that remains keeps
+ * the count it had.
  */
-const buildExamCategoryOptions = (exams: any[], inScope: any[], settings: { name: string }[]): ExamCategoryOption[] => {
+const buildExamCategoryOptions = (exams: any[], inScope: any[], settings: { name: string }[], inGroup: (exam: any) => boolean = () => true): ExamCategoryOption[] => {
     const settingsLabel = new Map(settings.map(c => [examCategoryValue({ exam_category: c.name }), tidyCategory(c.name)]));
     const options = new Map<string, ExamCategoryOption>();
     for (const exam of exams) {
         const value = examCategoryValue(exam);
-        if (options.has(value)) continue;
+        if (options.has(value) || !inGroup(exam)) continue;
         const label = value === NO_CATEGORY ? 'No category' : settingsLabel.get(value) ?? tidyCategory(exam.exam_category);
         options.set(value, { value, label, count: 0 });
     }
@@ -207,6 +214,48 @@ const buildExamCategoryOptions = (exams: any[], inScope: any[], settings: { name
     }
     return [...options.values()].sort((a, b) =>
         a.value === NO_CATEGORY ? 1 : b.value === NO_CATEGORY ? -1 : a.label.localeCompare(b.label));
+};
+
+// Exam groups (20261202000000_exam_groups.sql) sit one level above categories.
+// An exam's group is never stored: it is its category's group, and a category
+// Settings does not list (or no category at all) reads as "Others", the answer
+// the database gives a name no rule matches. Group ids are uuids, so none can
+// pose as a sentinel.
+const ALL_GROUPS = 'all';
+
+type ExamGroupOption = { value: string; label: string; count: number };
+
+// With no "Others" row at all an exam's group is the stand-in's id
+// (OTHERS_STAND_IN_ID, what groupCategories files such a list under). The
+// migration's self-check rules that out, but a half-applied database must not
+// hide exams from every choice except All groups. Named inside the functions,
+// not as a constant beside them: admin-exam-category-filter.test.mjs runs this
+// block without its imports.
+const examGroupValue = (exam: { exam_category?: string | null }, index: Map<string, ExamGroup>, groups: ExamGroup[]) =>
+    groupOfCategory(exam.exam_category, index, groups)?.id ?? OTHERS_STAND_IN_ID;
+
+const matchesExamGroup = (exam: { exam_category?: string | null }, group: string, index: Map<string, ExamGroup>, groups: ExamGroup[]) =>
+    group === ALL_GROUPS || examGroupValue(exam, index, groups) === group;
+
+/**
+ * One option per group that files at least one exam, in admin order with
+ * "Others" last (orderGroups, as the Settings panels and the library order
+ * them). A group with no exams has nothing to show, and as with categories an
+ * option never vanishes while the admin types a search. Counted over
+ * `inScope`, like the category options.
+ */
+const buildExamGroupOptions = (exams: any[], inScope: any[], index: Map<string, ExamGroup>, groups: ExamGroup[]): ExamGroupOption[] => {
+    const filed = new Set(exams.map(exam => examGroupValue(exam, index, groups)));
+    const options: ExamGroupOption[] = orderGroups(groups)
+        .filter(group => filed.has(group.id))
+        .map(group => ({ value: group.id, label: group.name, count: 0 }));
+    if (filed.has(OTHERS_STAND_IN_ID)) options.push({ value: OTHERS_STAND_IN_ID, label: OTHERS_GROUP_NAME, count: 0 });
+    const byValue = new Map(options.map(option => [option.value, option]));
+    for (const exam of inScope) {
+        const option = byValue.get(examGroupValue(exam, index, groups));
+        if (option) option.count++;
+    }
+    return options;
 };
 
 // ─── Presentational pieces ──────────────────────────────────────────────────
@@ -763,6 +812,7 @@ const AdminDashboard = () => {
 
     // Filter State
     const [filter, setFilter] = useState<ExamStatusFilter>('all');
+    const [examGroup, setExamGroup] = useState<string>(ALL_GROUPS);
     const [examCategory, setExamCategory] = useState<string>(ALL_CATEGORIES);
 
     // Exam Search & Sort State
@@ -810,8 +860,16 @@ const AdminDashboard = () => {
     const [customDateType, setCustomDateType] = useState<'signup' | 'active'>('signup');
     const [customFilterOpen, setCustomFilterOpen] = useState(false);
 
-    // Exam Categories State
-    const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+    // Exam Categories & Groups State. Settings edits all four through its two
+    // panels; the Exams tab reads them for its group filter. Until
+    // 20261202000000_exam_groups.sql is pasted groupsKnown stays false, groups
+    // and rules stay empty, and both behave as they did before groups existed.
+    // null until a load has said either way: one that failed (its toast says
+    // so) knows nothing about the migration, and nothing may claim it missing.
+    const [categories, setCategories] = useState<ExamCategoryRow[]>([]);
+    const [groups, setGroups] = useState<ExamGroup[]>([]);
+    const [rules, setRules] = useState<ExamGroupRule[]>([]);
+    const [groupsKnown, setGroupsKnown] = useState<boolean | null>(null);
 
     // The newest year creators may date a previous-year paper. Seeded with the
     // current year — the same default every other reader of this setting uses,
@@ -832,6 +890,12 @@ const AdminDashboard = () => {
     useEffect(() => {
         setExamPage(0);
     }, [examSearch, filter, examCategory, examSortField, examSortOrder]);
+
+    // The exam group too. Its own effect, because admin-exam-category-filter.test.mjs
+    // pins the list above as written.
+    useEffect(() => {
+        setExamPage(0);
+    }, [examGroup]);
 
     const setSection = (next: Section) => {
         setSectionState(next);
@@ -856,7 +920,7 @@ const AdminDashboard = () => {
 
     /** Every fetcher reports its own failure, so one bad RPC never blanks the rest. */
     const loadDashboard = async () => {
-        await Promise.allSettled([fetchStats(), fetchExams(), fetchUsers(), fetchCategories(), loadPaperYearMax()]);
+        await Promise.allSettled([fetchStats(), fetchExams(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
         setDataLoaded(true);
         setLastUpdated(new Date());
     };
@@ -901,14 +965,19 @@ const AdminDashboard = () => {
         }
     };
 
-    const fetchCategories = async () => {
+    /**
+     * Categories, the groups above them and the auto-filing rules, in one
+     * call. On a database without the migration it resolves (not throws) with
+     * the flat category list and groupsKnown = false, so only a real failure
+     * reaches the toast.
+     */
+    const fetchExamGroupSettings = async () => {
         try {
-            const { data, error } = await (supabase as any)
-                .from('exam_categories')
-                .select('id, name')
-                .order('name', { ascending: true });
-            if (error) throw error;
-            setCategories(data || []);
+            const settings = await loadExamGroupSettings();
+            setCategories(settings.categories);
+            setGroups(settings.groups);
+            setRules(settings.rules);
+            setGroupsKnown(settings.groupsKnown);
         } catch (error: any) {
             console.error("Error fetching categories:", error);
             toast.error("Failed to load categories");
@@ -967,6 +1036,7 @@ const AdminDashboard = () => {
 
     const showExams = (status: ExamStatusFilter) => {
         setFilter(status);
+        setExamGroup(ALL_GROUPS);
         setExamCategory(ALL_CATEGORIES);
         setExamSearch("");
         setSection('exams');
@@ -1397,15 +1467,20 @@ const AdminDashboard = () => {
         setExams([]);
         setUsers([]);
         setCategories([]);
+        setGroups([]);
+        setRules([]);
+        setGroupsKnown(null);
         setUsername("");
         setPassword("");
         toast.success("Logged out");
     };
 
-    // Search, category and status narrow the list. Each control's counts are
-    // taken with the other filters applied but not its own, so every option
-    // says what choosing it would show.
-    const examsInScope = useMemo(() => {
+    // Search narrows everything. The exam group then narrows the scope the
+    // status and category controls count over and the list draws from; status
+    // and category narrow the list. Each control's counts are taken with the
+    // other filters applied but not its own, so every option says what
+    // choosing it would show.
+    const examsMatchingSearch = useMemo(() => {
         if (!examSearch.trim()) return exams;
         const q = examSearch.toLowerCase();
         return exams.filter(e =>
@@ -1415,6 +1490,13 @@ const AdminDashboard = () => {
         );
     }, [exams, userById, examSearch]);
 
+    const examGroupIndex = useMemo(() => buildCategoryGroupIndex(categories, groups), [categories, groups]);
+
+    const examsInScope = useMemo(
+        () => examsMatchingSearch.filter(e => matchesExamGroup(e, examGroup, examGroupIndex, groups)),
+        [examsMatchingSearch, examGroup, examGroupIndex, groups]
+    );
+
     const examStatusCounts = useMemo(() => {
         const scoped = examsInScope.filter(e => matchesExamCategory(e, examCategory));
         const published = scoped.filter(e => e.is_published).length;
@@ -1423,12 +1505,33 @@ const AdminDashboard = () => {
 
     const examCategoriesKnown = useMemo(() => exams.some(e => 'exam_category' in e), [exams]);
 
-    const examCategoryOptions = useMemo(() => examCategoriesKnown
-        ? buildExamCategoryOptions(exams, examsInScope.filter(e => matchesExamStatus(e, filter)), categories)
-        : [], [examCategoriesKnown, exams, examsInScope, filter, categories]);
+    // An exam's group comes from its category, so the group filter needs both
+    // migrations: without exam_category on the rows every exam would read as
+    // "Others".
+    const examGroupsUsable = groupsKnown && examCategoriesKnown;
 
-    // A refresh can take away the last exam in the chosen category; without
-    // this the trigger would read "All categories" over an empty list.
+    // Counted over search + status: neither the group filter nor the category
+    // filter below it narrows the group counts.
+    const examGroupOptions = useMemo(() => examGroupsUsable
+        ? buildExamGroupOptions(exams, examsMatchingSearch.filter(e => matchesExamStatus(e, filter)), examGroupIndex, groups)
+        : [], [examGroupsUsable, exams, examsMatchingSearch, filter, examGroupIndex, groups]);
+
+    // A refresh, or a group deleted or emptied in Settings, can take away the
+    // chosen group; without this the trigger would read "All groups" over an
+    // empty list.
+    useEffect(() => {
+        if (examGroup !== ALL_GROUPS && !examGroupOptions.some(o => o.value === examGroup)) {
+            setExamGroup(ALL_GROUPS);
+        }
+    }, [examGroup, examGroupOptions]);
+
+    const examCategoryOptions = useMemo(() => examCategoriesKnown
+        ? buildExamCategoryOptions(exams, examsInScope.filter(e => matchesExamStatus(e, filter)), categories, e => matchesExamGroup(e, examGroup, examGroupIndex, groups))
+        : [], [examCategoriesKnown, exams, examsInScope, filter, categories, examGroup, examGroupIndex, groups]);
+
+    // A refresh can take away the last exam in the chosen category, and a new
+    // group leaves out every category filed elsewhere; without this the
+    // trigger would read "All categories" over an empty list.
     useEffect(() => {
         if (examCategory !== ALL_CATEGORIES && !examCategoryOptions.some(o => o.value === examCategory)) {
             setExamCategory(ALL_CATEGORIES);
@@ -1625,6 +1728,12 @@ const AdminDashboard = () => {
     const examPageCount = Math.max(1, Math.ceil(filteredExams.length / PAGE_SIZE));
     const currentExamPage = Math.min(examPage, examPageCount - 1);
     const pagedExams = filteredExams.slice(currentExamPage * PAGE_SIZE, (currentExamPage + 1) * PAGE_SIZE);
+    // The migrations the disabled group filter waits for, named on hover. As
+    // with categories, exam_category is only known missing once exams arrive.
+    const examGroupFilterNeeds = loadingData ? '' : [
+        groupsKnown === false && EXAM_GROUPS_MIGRATION,
+        exams.length > 0 && !examCategoriesKnown && EXAM_CATEGORY_MIGRATION,
+    ].filter(Boolean).join(' and ');
     const userFiltersActive = !!userSearch.trim() || !!timeFilter || userTypeFilter !== 'all';
     const totalAccounts = stats ? stats.total_creators + stats.total_students : null;
 
@@ -2213,16 +2322,51 @@ const AdminDashboard = () => {
 
                         <Panel className="overflow-hidden">
                             <div ref={examsListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
-                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                {/* The search shares its row only from lg, where Sort moves into the
+                                    table header: beside three selects it would be squeezed to nothing. */}
+                                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
                                     <SearchInput value={examSearch} onChange={setExamSearch} placeholder="Search by title or creator" />
-                                    <div className="flex gap-2">
+                                    {/* Phones: group and category side by side, Sort under them.
+                                        Below 340px the three triggers pad 8px, not 12px: at 320px a
+                                        column is 127px, 12px leaves "All categories" (90px of Inter)
+                                        85px, and it wraps at its space — line-clamp shows "All…". */}
+                                    <div className="grid grid-cols-2 gap-2 sm:flex">
                                         <div
-                                            className="min-w-0 flex-1 sm:w-52 sm:flex-none"
+                                            className="min-w-0 flex-1 lg:w-52 lg:flex-none"
+                                            title={examGroupFilterNeeds ? `Group filter needs ${examGroupFilterNeeds}` : undefined}
+                                        >
+                                            <Select value={examGroup} onValueChange={setExamGroup} disabled={!examGroupsUsable}>
+                                                <SelectTrigger
+                                                    className={cn("h-10 px-2 min-[340px]:px-3", examGroup !== ALL_GROUPS && "border-primary/40 text-primary")}
+                                                    aria-label="Filter by exam group"
+                                                >
+                                                    <SelectValue>
+                                                        {examGroupOptions.find(o => o.value === examGroup)?.label ?? "All groups"}
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value={ALL_GROUPS}>
+                                                        All groups
+                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">
+                                                            {formatCount(examGroupOptions.reduce((n, o) => n + o.count, 0))}
+                                                        </span>
+                                                    </SelectItem>
+                                                    {examGroupOptions.map(option => (
+                                                        <SelectItem key={option.value} value={option.value}>
+                                                            {option.label}
+                                                            <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div
+                                            className="min-w-0 flex-1 lg:w-52 lg:flex-none"
                                             title={!loadingData && exams.length > 0 && !examCategoriesKnown ? `Category filter needs ${EXAM_CATEGORY_MIGRATION}` : undefined}
                                         >
                                             <Select value={examCategory} onValueChange={setExamCategory} disabled={!examCategoriesKnown}>
                                                 <SelectTrigger
-                                                    className={cn("h-10", examCategory !== ALL_CATEGORIES && "border-primary/40 text-primary")}
+                                                    className={cn("h-10 px-2 min-[340px]:px-3", examCategory !== ALL_CATEGORIES && "border-primary/40 text-primary")}
                                                     aria-label="Filter by category"
                                                 >
                                                     {/* Children, so the trigger shows the name without the count. */}
@@ -2247,7 +2391,7 @@ const AdminDashboard = () => {
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="flex-1 sm:w-48 sm:flex-none lg:hidden">
+                                        <div className="col-span-2 min-w-0 flex-1 lg:hidden">
                                             <Select
                                                 value={`${examSortField}:${examSortOrder}`}
                                                 onValueChange={(value) => {
@@ -2256,7 +2400,7 @@ const AdminDashboard = () => {
                                                     setExamSortOrder(order);
                                                 }}
                                             >
-                                                <SelectTrigger className="h-10" aria-label="Sort exams">
+                                                <SelectTrigger className="h-10 px-2 min-[340px]:px-3" aria-label="Sort exams">
                                                     <SelectValue placeholder="Sort" />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -2286,12 +2430,13 @@ const AdminDashboard = () => {
                             {loadingData ? (
                                 <ListSkeleton />
                             ) : filteredExams.length === 0 ? (
-                                examSearch.trim() || filter !== 'all' || examCategory !== ALL_CATEGORIES ? (
+                                examSearch.trim() || filter !== 'all' || examGroup !== ALL_GROUPS || examCategory !== ALL_CATEGORIES ? (
                                     <EmptyState
                                         icon={SearchX}
                                         title="No exams match these filters"
-                                        description="Try a different search, category or status."
-                                        action={<Button variant="outline" size="sm" onClick={() => { setExamSearch(""); setFilter('all'); setExamCategory(ALL_CATEGORIES); }}>Clear filters</Button>}
+                                        // Not "group" before the groups migration: that dropdown is disabled.
+                                        description={`Try a different search, ${examGroupsUsable ? 'group, ' : ''}category or status.`}
+                                        action={<Button variant="outline" size="sm" onClick={() => { setExamSearch(""); setFilter('all'); setExamCategory(ALL_CATEGORIES); setExamGroup(ALL_GROUPS); }}>Clear filters</Button>}
                                     />
                                 ) : (
                                     <EmptyState icon={Inbox} title="No exams found." />
@@ -2389,20 +2534,31 @@ const AdminDashboard = () => {
 
                     {/* ── Settings ─────────────────────────────────────── */}
                     <TabsContent value="settings" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
-                        <SectionHeader title="Settings" description="Lists creators choose from when they set up an exam." />
+                        <SectionHeader title="Settings" description="Lists creators choose from when they set up an exam, and the exam groups students browse them by." />
 
                         <div className="grid items-start gap-4 lg:grid-cols-2">
+                            {/* Categories and groups share one state: a category moved or a group
+                                renamed in either panel shows in the other, and in the Exams tab's
+                                group filter, without a refetch. The left column stacks Categories
+                                over Paper years so the taller Groups panel on the right leaves no
+                                empty cell beside it. */}
+                            <div className="space-y-4">
                             <ExamCategoriesPanel
                                 categories={categories}
                                 onCategoriesChange={setCategories}
+                                groups={groups}
+                                onGroupsChange={setGroups}
+                                rules={rules}
+                                onRulesChange={setRules}
                                 loading={loadingData}
                                 exams={exams}
                                 examCategoriesKnown={examCategoriesKnown}
+                                groupsKnown={groupsKnown}
                             />
 
                             {/* Paper Years — how far ahead a paper may be dated.
-                                Sits next to Exam Categories because it is the same kind of
-                                thing: a list creators choose from, curated here. */}
+                                Sits with Exam Categories and Exam Groups because it is the same
+                                kind of thing: a list creators choose from, curated here. */}
                             <Panel>
                                 <header className="flex items-start gap-3 border-b border-border/60 p-4 sm:p-5">
                                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -2478,6 +2634,20 @@ const AdminDashboard = () => {
                                     </div>
                                 </div>
                             </Panel>
+                            </div>
+
+                            <ExamGroupsPanel
+                                categories={categories}
+                                onCategoriesChange={setCategories}
+                                groups={groups}
+                                onGroupsChange={setGroups}
+                                rules={rules}
+                                onRulesChange={setRules}
+                                loading={loadingData}
+                                exams={exams}
+                                examCategoriesKnown={examCategoriesKnown}
+                                groupsKnown={groupsKnown}
+                            />
                         </div>
                     </TabsContent>
 
