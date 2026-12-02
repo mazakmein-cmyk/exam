@@ -397,7 +397,7 @@ test("the year filter is ANDed with the rest, and is in the memo's deps", () => 
   assertContains(LIBRARY, "return textMatch && filterMatch && paperTypeMatch && paperYearMatch;");
   assertContains(
     LIBRARY,
-    "}, [exams, searchQuery, selectedCategories, selectedPaperTypes, selectedYears]);",
+    "}, [exams, searchQuery, selectedCategories, selectedPaperTypes, selectedYears, activeGroups, groupIndex, libraryGroups]);",
     "a filter missing from the deps is a filter that only applies after the next keystroke"
   );
 });

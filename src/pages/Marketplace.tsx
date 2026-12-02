@@ -1,4 +1,4 @@
-import { lazy, memo, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,22 @@ import Navbar from "@/components/Navbar";
 import SEO from "@/components/SEO";
 import { STATIC_PAGE_SEO } from "@/data/staticPageSeo";
 import { MultiSelectDropdown } from "@/components/MultiSelectDropdown";
-import { orderExamCategories } from "@/hooks/use-exam-categories";
+import { ExamGroupPicker } from "@/components/ExamGroupPicker";
+import { orderExamCategories, useExamCategories } from "@/hooks/use-exam-categories";
+import {
+    GROUP_PARAM,
+    canonicalizeGroupSlugs,
+    categoryKey,
+    parseGroupParam,
+} from "@/lib/examGroups";
+import {
+    type GroupPickerSelection,
+    buildPickerGroups,
+    cachedGroupOf,
+    matchesLibraryGroupFilter,
+    selectedGroupNames,
+    withOthersGroup,
+} from "@/lib/libraryGroupFilter";
 import {
     PUBLISHED_EXAMS_QUERY_KEY,
     fetchPublishedExams,
@@ -116,24 +131,30 @@ const parseCategoryParam = (params: URLSearchParams): string[] => {
     return Array.from(new Set(values));
 };
 
-/** "ssc-mts" and "ssc mts" both have to reach the "SSC MTS" a creator typed. */
-const normalizeCategoryKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
-
 /**
  * Snap URL-supplied categories onto the exact casing/spacing used by the exams
  * themselves. Without this the filter compares a hand-written query string
  * against a creator-entered category and silently matches nothing. Returns the
  * original array when nothing moved, so this can't trigger a pointless render.
+ *
+ * "ssc-mts" and "ssc mts" both have to reach the "SSC MTS" a creator typed:
+ * categoryKey, the one identity rule the group filter files categories by
+ * too. It keeps every script's letters, where an a-z/0-9 key read every
+ * Hindi name as "" and snapped a link onto whichever Hindi category came
+ * last; a text with no letters or digits at all keys to nothing and stays
+ * as written.
  */
 const canonicalizeCategories = (selected: string[], exams: Exam[]): string[] => {
     if (selected.length === 0) return selected;
     const known = new Map<string, string>();
     exams.forEach((e) => {
-        if (e.exam_category) known.set(normalizeCategoryKey(e.exam_category), e.exam_category);
+        const key = e.exam_category ? categoryKey(e.exam_category) : "";
+        if (key) known.set(key, e.exam_category);
     });
     let changed = false;
     const next = selected.map((s) => {
-        const hit = known.get(normalizeCategoryKey(s));
+        const key = categoryKey(s);
+        const hit = key ? known.get(key) : undefined;
         if (hit && hit !== s) {
             changed = true;
             return hit;
@@ -142,6 +163,16 @@ const canonicalizeCategories = (selected: string[], exams: Exam[]): string[] => 
     });
     return changed ? next : selected;
 };
+
+/**
+ * The exam-group half of the same filter rides alongside it as ?group=<slug>
+ * (parsed and canonicalised by examGroups.ts), so /marketplace?group=engineering
+ * is every engineering paper, while an old ?category= link still means exactly
+ * what it always did. Until the groups are known (still loading, or a database
+ * without 20261202000000_exam_groups.sql) the group half filters nothing: the
+ * library is then the one that existed before groups did.
+ */
+const NO_GROUPS: string[] = [];
 
 /**
  * Creator bylines, fetched as a SECOND query rather than folded into the one
@@ -290,6 +321,11 @@ const Marketplace = () => {
     const [selectedCategories, setSelectedCategories] = useState<string[]>(() =>
         parseCategoryParam(searchParams)
     );
+    // The group half of that filter, seeded the same way. The slugs stay as
+    // written until the group list arrives to canonicalise them (see below).
+    const [selectedGroups, setSelectedGroups] = useState<string[]>(() =>
+        parseGroupParam(searchParams)
+    );
     // Mock vs previous-year paper. Same URL treatment as the category filter, so
     // "every SSC MTS previous year paper" is one link. Unlike categories these
     // keys are fixed, so no canonicalization pass is needed — an unrecognized
@@ -359,6 +395,38 @@ const Marketplace = () => {
         setSelectedCategories((prev) => canonicalizeCategories(prev, exams));
     }, [exams]);
 
+    // The admin's exam groups, through the one memoised read the home page and
+    // the creator's category picker share. groupsKnown stays false on a
+    // database without the migration, and everything below then behaves as
+    // the library always has.
+    const {
+        loading: groupsLoading,
+        groups: categoryGroups,
+        groupsKnown,
+        groupIndex,
+    } = useExamCategories();
+    const libraryGroups = useMemo(() => withOthersGroup(categoryGroups), [categoryGroups]);
+    const groupsReady = groupsKnown && libraryGroups.length > 0;
+
+    // The categories' canonicalisation, for groups: ?group=Engineering snaps
+    // onto "engineering", and a slug no group carries is dropped rather than
+    // hiding the whole library behind a filter nobody can see or untick. The
+    // filter and the picker read this canonical list straight away. The effect
+    // below only brings the state into line, and it runs after a paint:
+    // filtering on the raw state would let an unknown slug empty the grid for
+    // a frame.
+    const activeGroups = useMemo(
+        () => (groupsReady ? canonicalizeGroupSlugs(selectedGroups, libraryGroups) : NO_GROUPS),
+        [groupsReady, selectedGroups, libraryGroups]
+    );
+    useEffect(() => {
+        if (!groupsReady) return;
+        setSelectedGroups((prev) => {
+            const next = canonicalizeGroupSlugs(prev, libraryGroups);
+            return next.length === prev.length && next.every((slug, i) => slug === prev[i]) ? prev : next;
+        });
+    }, [groupsReady, libraryGroups]);
+
     // The live tab's data is fetched when the tab is first opened, not on mount.
     // Every visitor pays for a mount-time fetch; almost none of them open this
     // tab, and for a signed-out visitor the request cannot succeed at all. Same
@@ -411,6 +479,24 @@ const Marketplace = () => {
         return orderExamCategories(examCategories).map(c => ({ label: c, value: c }));
     }, [exams, selectedCategories]);
 
+    // The same rule one level up, for the group picker: only groups and
+    // categories with a published paper behind them, plus whatever is already
+    // selected. The counts are papers a student can actually open.
+    const pickerGroups = useMemo(
+        () =>
+            groupsReady
+                ? buildPickerGroups({
+                      examCategories: exams.map((e) => e.exam_category),
+                      groups: libraryGroups,
+                      index: groupIndex,
+                      selectedGroups: activeGroups,
+                      selectedCategories,
+                      orderCategories: orderExamCategories,
+                  })
+                : [],
+        [groupsReady, exams, libraryGroups, groupIndex, activeGroups, selectedCategories]
+    );
+
     const paperTypeOptions = useMemo(() => paperTypeFilterOptions(), []);
 
     // Unlike the two type options, years are NOT a fixed list: offering 1990
@@ -439,18 +525,52 @@ const Marketplace = () => {
     // Keep the URL honest as the user edits filters, so the page they are looking
     // at is always the page they can copy out of the address bar. `replace` keeps
     // Back pointing at wherever they came from rather than at every filter tweak.
+    //
+    // Every filter writes through writeParams, and each write starts from the
+    // one before it. setSearchParams resolves a function update against the
+    // params of the render it was made in. The router itself moves at once
+    // (no loaders, so the navigation completes inside the call), but this page
+    // does not re-render until the click handler has returned, so the writes
+    // "Show all exams" makes in one click all started from the same stale URL
+    // and the last one won: the address bar kept a ?category= the screen had
+    // already dropped. The ref is re-synced only when the URL itself changes
+    // (a layout effect, never an assignment during render). A render of this
+    // page that lands before the router's own cannot wind it back (that is
+    // the order React Router's v7_startTransition would give), and a Link or
+    // Back that moves the URL from elsewhere is picked up before the next write.
+    const latestParams = useRef(searchParams);
+    useLayoutEffect(() => {
+        latestParams.current = searchParams;
+    }, [searchParams]);
+    const writeParams = useCallback((edit: (params: URLSearchParams) => void) => {
+        const params = new URLSearchParams(latestParams.current);
+        edit(params);
+        latestParams.current = params;
+        setSearchParams(params, { replace: true });
+    }, [setSearchParams]);
+
     const handleCategoryChange = useCallback((next: string[]) => {
         setSelectedCategories(next);
-        setSearchParams(
-            (prev) => {
-                const params = new URLSearchParams(prev);
-                params.delete("category");
-                next.forEach((c) => params.append("category", c));
-                return params;
-            },
-            { replace: true }
-        );
-    }, [setSearchParams]);
+        writeParams((params) => {
+            params.delete("category");
+            next.forEach((c) => params.append("category", c));
+        });
+    }, [writeParams]);
+
+    // The group picker edits both halves of the filter at once (ticking a group
+    // drops its categories; unticking one category of a ticked group spells out
+    // the rest), so it writes both params together. They may share one link:
+    // ?group=ssc&category=JEE%20Main is every SSC paper plus JEE Main.
+    const handleGroupPickerChange = useCallback((next: GroupPickerSelection) => {
+        setSelectedGroups(next.groups);
+        setSelectedCategories(next.categories);
+        writeParams((params) => {
+            params.delete(GROUP_PARAM);
+            next.groups.forEach((g) => params.append(GROUP_PARAM, g));
+            params.delete("category");
+            next.categories.forEach((c) => params.append("category", c));
+        });
+    }, [writeParams]);
 
     // Same contract as handleCategoryChange: the address bar always describes
     // the list on screen, and Back leaves the library rather than replaying
@@ -462,31 +582,21 @@ const Marketplace = () => {
         // — and the URL has to forget it too, or a copied link resurrects it.
         const keepYears = next.includes(PAPER_TYPE_PYQ);
         if (!keepYears) setSelectedYears([]);
-        setSearchParams(
-            (prev) => {
-                const params = new URLSearchParams(prev);
-                params.delete("type");
-                next.forEach((t) => params.append("type", t));
-                if (!keepYears) params.delete("year");
-                return params;
-            },
-            { replace: true }
-        );
-    }, [setSearchParams]);
+        writeParams((params) => {
+            params.delete("type");
+            next.forEach((t) => params.append("type", t));
+            if (!keepYears) params.delete("year");
+        });
+    }, [writeParams]);
 
     // Same contract again: the address bar always describes the list on screen.
     const handleYearChange = useCallback((next: string[]) => {
         setSelectedYears(next);
-        setSearchParams(
-            (prev) => {
-                const params = new URLSearchParams(prev);
-                params.delete("year");
-                next.forEach((y) => params.append("year", y));
-                return params;
-            },
-            { replace: true }
-        );
-    }, [setSearchParams]);
+        writeParams((params) => {
+            params.delete("year");
+            next.forEach((y) => params.append("year", y));
+        });
+    }, [writeParams]);
 
     // Stable identity so the memoized cards actually stay memoized. (Opening an
     // exam needs no callback at all any more — the card carries its own href.)
@@ -502,6 +612,10 @@ const Marketplace = () => {
 
     const visibleExams = useMemo(() => {
         const query = searchQuery.toLowerCase();
+        // Both the search and the group filter below ask for each paper's
+        // group, and this runs on every keystroke: one lookup per category
+        // text for the pass, not one per paper (see cachedGroupOf).
+        const groupOf = cachedGroupOf(groupIndex, libraryGroups);
         return exams.filter(exam => {
             const nameMatch = exam.name.toLowerCase().includes(query);
             const categoryMatch = exam.exam_category?.toLowerCase().includes(query);
@@ -512,8 +626,25 @@ const Marketplace = () => {
             const typeMatch =
                 readPaperType(exam) === PAPER_TYPE_PYQ &&
                 paperTypeLabel(exam.paper_type).toLowerCase().includes(query);
-            const textMatch = nameMatch || categoryMatch || typeMatch;
-            const filterMatch = selectedCategories.length === 0 || (exam.exam_category && selectedCategories.includes(exam.exam_category));
+            // "banking" finds every paper filed under Banking & Insurance: the
+            // group name is what the picker calls them, so it is what a reader
+            // types. Last in the chain, so the lookup only runs for papers the
+            // cheaper checks missed; before the groups are known it finds none.
+            const textMatch =
+                nameMatch ||
+                categoryMatch ||
+                typeMatch ||
+                (groupOf(exam.exam_category)?.name.toLowerCase().includes(query) ?? false);
+            // A ticked group passes every paper filed under it; a ticked
+            // category passes that exact category text, as it always has.
+            const filterMatch = matchesLibraryGroupFilter(
+                exam.exam_category,
+                selectedCategories,
+                activeGroups,
+                groupIndex,
+                libraryGroups,
+                groupOf
+            );
             // An empty selection is "no filter", and an exam with no paper_type
             // (pre-migration row) counts as a mock — never as invisible.
             const paperTypeMatch = matchesPaperTypeFilter(exam, selectedPaperTypes);
@@ -523,7 +654,7 @@ const Marketplace = () => {
             const paperYearMatch = matchesPaperYearFilter(exam, selectedYears);
             return textMatch && filterMatch && paperTypeMatch && paperYearMatch;
         });
-    }, [exams, searchQuery, selectedCategories, selectedPaperTypes, selectedYears]);
+    }, [exams, searchQuery, selectedCategories, selectedPaperTypes, selectedYears, activeGroups, groupIndex, libraryGroups]);
 
     // Infinite scroll: cards materialise in batches as the reader comes down the
     // page. Filtering and search still run over the whole library above.
@@ -547,7 +678,15 @@ const Marketplace = () => {
     }, []);
 
     const hasActiveFilters =
-        selectedCategories.length > 0 || selectedPaperTypes.length > 0 || selectedYears.length > 0;
+        selectedCategories.length > 0 ||
+        activeGroups.length > 0 ||
+        selectedPaperTypes.length > 0 ||
+        selectedYears.length > 0;
+
+    // A link that arrives with ?group= cannot be resolved until the groups have
+    // loaded. Painting the whole library first and snapping to the filter a
+    // moment later would flash every paper at a reader who asked for one group.
+    const awaitingGroups = groupsLoading && selectedGroups.length > 0;
 
     return (
         <div className="min-h-screen bg-background">
@@ -646,13 +785,26 @@ const Marketplace = () => {
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
+                    {/* Exam group first, a category one drill-down away. Before
+                        the groups exist (still loading, or the migration not
+                        pasted) it is the flat category list, unchanged. */}
                     <div className="w-full md:w-56">
-                        <MultiSelectDropdown
-                            options={categoryOptions}
-                            selected={selectedCategories}
-                            onChange={handleCategoryChange}
-                            placeholder="Filter by category"
-                        />
+                        {groupsReady ? (
+                            <ExamGroupPicker
+                                groups={pickerGroups}
+                                selectedGroups={activeGroups}
+                                selectedCategories={selectedCategories}
+                                onChange={handleGroupPickerChange}
+                                placeholder="Filter by exam group"
+                            />
+                        ) : (
+                            <MultiSelectDropdown
+                                options={categoryOptions}
+                                selected={selectedCategories}
+                                onChange={handleCategoryChange}
+                                placeholder="Filter by category"
+                            />
+                        )}
                     </div>
                     {/* Mock vs previous-year paper. Both options are always
                         offered — unlike categories, these are not derived from
@@ -681,7 +833,7 @@ const Marketplace = () => {
                     )}
                 </div>
 
-                {loading ? (
+                {loading || awaitingGroups ? (
                     <div className="text-center py-12">
                         <p className="text-muted-foreground">Loading exams...</p>
                     </div>
@@ -704,17 +856,22 @@ const Marketplace = () => {
                             <p className="text-muted-foreground mb-5 max-w-sm text-sm">
                                 {hasActiveFilters
                                     ? `Nothing published under ${[
+                                          ...selectedGroupNames(activeGroups, libraryGroups),
                                           ...selectedCategories,
                                           ...selectedPaperTypes.map((t) => paperTypeLabel(t)),
                                           ...selectedYears,
                                       ].join(", ")} yet. New papers get added regularly — try the full library in the meantime.`
-                                    : "No exams match your search. Try a different title or category."}
+                                    : groupsReady
+                                        ? "No exams match your search. Try a different title, category or exam group."
+                                        : "No exams match your search. Try a different title or category."}
                             </p>
                             <Button
                                 variant="outline"
                                 onClick={() => {
                                     setSearchQuery("");
-                                    handleCategoryChange([]);
+                                    // Groups and categories in one write; each
+                                    // write below starts from the one before.
+                                    handleGroupPickerChange({ groups: [], categories: [] });
                                     handleYearChange([]);
                                     handlePaperTypeChange([]);
                                 }}
