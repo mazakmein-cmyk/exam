@@ -19,3 +19,10 @@ verify_jwt = true
 # admin_topic_tagger_gate), and everything else gets a 401 that says nothing.
 [functions.topic-tagger]
 verify_jwt = false
+
+# Exam-group suggestions for the admin console's Settings tab: Gemini names the
+# group for a new category that no rule matched. Gateway JWT check first, then
+# the function checks the caller with admin_topic_tagger_gate itself. The anon
+# key is a valid JWT too, and on its own it must never buy a Gemini call.
+[functions.exam-group-suggest]
+verify_jwt = true

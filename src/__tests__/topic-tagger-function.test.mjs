@@ -681,7 +681,9 @@ await test("config.toml turns the gateway check off for this function only", () 
     const i = toml.indexOf(block);
     ok(i >= 0 && toml.slice(i, i + 80).includes("verify_jwt = true"), `${block} must keep its gateway check`);
   }
-  eq((toml.match(/^\[functions\./gm) ?? []).length, 3, "one block was appended; nothing else changed");
+  // Four blocks: parse-pdf, ai-pdf-import, topic-tagger, and (since the exam
+  // groups feature) exam-group-suggest, which has its own suite.
+  eq((toml.match(/^\[functions\./gm) ?? []).length, 4, "one block was appended by the tagger and one by exam-group-suggest; nothing else changed");
   ok(/#[^\n]*x-tagger-secret/.test(toml.slice(0, at)), "the block's comment says how a request is authenticated instead");
 });
 
