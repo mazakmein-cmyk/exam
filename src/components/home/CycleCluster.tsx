@@ -5,6 +5,7 @@ import SectionHeader from "@/components/home/SectionHeader";
 import Reveal from "@/components/home/Reveal";
 import { readLastExam, type LastExamMemo } from "@/lib/lastExamMemo";
 import { slugifyCategory } from "@/lib/homeExamContext";
+import { type ExamGroup, GROUP_PARAM, isOthersGroup } from "@/lib/examGroups";
 import { type CycleCopy } from "@/i18n/homeCopy";
 import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
 
@@ -128,8 +129,26 @@ const MtsCycleCard = ({ copy }: { copy: CycleCopy }) => {
     );
 };
 
-/** For non-MTS contexts: the same slot holds that exam's shelf instead. */
-const ShelfCard = ({ category, copy }: { category: string; copy: CycleCopy }) => {
+/**
+ * For non-MTS contexts: the same slot holds that exam's shelf instead — or,
+ * with only a group tab chosen, the group's shelf (`href` is then the
+ * library's ?group= address). The title and the button read the same for
+ * either scope ("Every Engineering paper, one shelf."), but the note does not:
+ * the exam's note promises a shelf narrowed to exactly one exam, which a group
+ * spanning many is not, so the caller hands in the note for its scope.
+ */
+const ShelfCard = ({
+    category,
+    href,
+    note,
+    copy,
+}: {
+    category: string;
+    href: string;
+    /** copy.shelfNote for an exam, copy.shelfNoteGroup(name) for a group. */
+    note: string;
+    copy: CycleCopy;
+}) => {
     return (
         <div className="relative overflow-hidden rounded-2xl bg-[#0A0D1E] border border-white/[0.08] p-6 flex flex-col justify-between min-h-[240px]">
             <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -140,10 +159,10 @@ const ShelfCard = ({ category, copy }: { category: string; copy: CycleCopy }) =>
                 <h3 className="mt-3 text-[20px] font-extrabold text-white tracking-tight leading-snug">
                     {copy.shelfTitle(category)}
                 </h3>
-                <p className="mt-1.5 text-[13px] text-white/45">{copy.shelfNote}</p>
+                <p className="mt-1.5 text-[13px] text-white/45">{note}</p>
             </div>
             <Link
-                to={`/marketplace?category=${encodeURIComponent(category)}`}
+                to={href}
                 className="relative mt-6 inline-flex items-center gap-2 self-start px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1] text-[13px] font-bold text-white transition-all duration-200"
             >
                 {copy.shelfButton(category)} <ArrowRight className="h-3.5 w-3.5" />
@@ -201,24 +220,36 @@ const FirstVisitCard = ({ copy }: { copy: CycleCopy }) => (
 
 const CycleCluster = ({
     selectedCategory,
+    selectedGroup = null,
     copy = HOME_COPY_EN.cycle,
 }: {
     selectedCategory: string | null;
+    /** The group tab chosen with no exam chip (HomeLanding). */
+    selectedGroup?: ExamGroup | null;
     copy?: CycleCopy;
 }) => {
     // Read once per mount — the memo only changes by navigating away and back.
     const [memo] = useState(() => readLastExam());
 
-    // Three moods for the left tile: no context → the season card under a
+    // Four moods for the left tile: no context → the season card under a
     // GENERIC heading (the MTS window is genuinely what's live right now, but
     // the page must not read as MTS-only); MTS chosen → the full MTS framing;
-    // any other exam → that exam's shelf.
+    // any other exam → that exam's shelf; a group tab with no exam → that
+    // group's shelf, except the SSC group and the catch-all "Others", which
+    // keep the season card (SSC MTS is the live season of the one, and the
+    // other has no name worth a shelf of its own).
     const isMts = selectedCategory !== null && slugifyCategory(selectedCategory) === "ssc-mts";
+    const groupShelf =
+        !selectedCategory && selectedGroup && selectedGroup.slug !== "ssc" && !isOthersGroup(selectedGroup)
+            ? selectedGroup
+            : null;
     const title = isMts
         ? copy.titleMts
         : selectedCategory
           ? copy.titleCategory(selectedCategory)
-          : copy.titleGeneric;
+          : groupShelf
+            ? copy.titleCategory(groupShelf.name)
+            : copy.titleGeneric;
 
     return (
         <section aria-label={copy.eyebrow} className="container mx-auto max-w-6xl px-5 py-14 sm:py-16">
@@ -228,7 +259,19 @@ const CycleCluster = ({
             <div className="grid md:grid-cols-2 gap-5">
                 <Reveal delay={80}>
                     {selectedCategory && !isMts ? (
-                        <ShelfCard category={selectedCategory} copy={copy} />
+                        <ShelfCard
+                            category={selectedCategory}
+                            href={`/marketplace?category=${encodeURIComponent(selectedCategory)}`}
+                            note={copy.shelfNote}
+                            copy={copy}
+                        />
+                    ) : groupShelf ? (
+                        <ShelfCard
+                            category={groupShelf.name}
+                            href={`/marketplace?${GROUP_PARAM}=${encodeURIComponent(groupShelf.slug)}`}
+                            note={copy.shelfNoteGroup(groupShelf.name)}
+                            copy={copy}
+                        />
                     ) : (
                         <MtsCycleCard copy={copy} />
                     )}

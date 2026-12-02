@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import Navbar from "@/components/Navbar";
@@ -16,13 +16,25 @@ import {
   type PublishedExam,
 } from "@/lib/publishedExams";
 import {
-  EXAM_PARAM,
-  matchCategoryBySlug,
+  MIN_GROUP_TABS,
+  homeBrowseHref,
+  homeBrowseLabel,
+  homeChipHref,
+  homeGroupOf,
+  homeGroupTabHref,
+  homeGroupTabs,
+  isHomeContextNavigation,
+  nextGroupContext,
   rankHomeCategories,
+  rankHomeCategoriesInGroup,
   readPreferredExam,
+  readPreferredGroup,
   rememberPreferredExam,
-  slugifyCategory,
+  rememberPreferredGroup,
+  resolveHomeContext,
 } from "@/lib/homeExamContext";
+import { useExamCategories } from "@/hooks/use-exam-categories";
+import { type ExamGroup } from "@/lib/examGroups";
 import { rememberLastExam } from "@/lib/lastExamMemo";
 import { PAPER_TYPE_MOCK, readPaperType } from "@/lib/paperType.js";
 import { type HomeCopy } from "@/i18n/homeCopy";
@@ -44,6 +56,12 @@ import { type HomeCopy } from "@/i18n/homeCopy";
  * ?exam= (shareable) and localStorage (sticky), and the data is the same
  * cached list the marketplace uses, so a chip tap costs zero network. With
  * no context chosen the page stays generic: every exam's papers and guides.
+ *
+ * Once the exam-groups migration is pasted, a row of group tabs sits over the
+ * chips (Engineering, SSC, Banking & Insurance …) — the same contract one
+ * level up: ?group=<slug> plus a sticky preference, and a chosen group narrows
+ * the chips, the big button and the papers shelf. Before the migration the
+ * row simply never appears.
  *
  * ENGLISH (/) and HINDI (/hindi) are two indexable URLs over ONE component:
  * only the copy table and the SEO block differ, so the pages can never drift
@@ -84,6 +102,9 @@ const buildJsonLd = (lang: HomeLang) => {
   ];
 };
 
+/** One empty list for "not loaded yet", so the memos below hold still until the library arrives. */
+const NO_EXAMS: PublishedExam[] = [];
+
 /**
  * `copy` is INJECTED by the two page wrappers rather than looked up here, so
  * each language's table is only imported by the page that renders it. That
@@ -93,31 +114,70 @@ const buildJsonLd = (lang: HomeLang) => {
  */
 const HomeLanding = ({ lang, copy }: { lang: HomeLang; copy: HomeCopy }) => {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const seo = HOME_SEO_BY_LANG[lang];
 
   // Same cache entry the marketplace reads — see publishedExams.ts.
-  const { data: exams = [], isPending: loading } = useQuery({
+  const { data: exams = NO_EXAMS, isPending: loading } = useQuery({
     queryKey: PUBLISHED_EXAMS_QUERY_KEY,
     queryFn: fetchPublishedExams,
   });
 
+  // The exam groups above the categories: the same memoised request the
+  // library makes (examCategoryData.ts), so whichever page a visit opens
+  // second pays nothing for it. groupsKnown stays false until the exam-groups
+  // migration is pasted — no tabs then, and nothing below changes.
+  const { groups, groupsKnown, groupOf: libraryGroupOf, groupIndex } = useExamCategories();
+
+  // The library's filing, except that a flagship with no paper and no row in
+  // the admin list joins no group rather than padding out "Others" — see
+  // homeGroupOf. Everything on this page files through this one.
+  const groupOf = useMemo(
+    () => homeGroupOf(exams, libraryGroupOf, groupIndex),
+    [exams, groupIndex, libraryGroupOf]
+  );
+
   const categories = useMemo(() => rankHomeCategories(exams), [exams]);
 
-  // The context slug the visitor asked for: URL first (shareable links win),
-  // then the sticky preference from a previous visit. Read once — after that,
-  // chip taps drive the URL and the URL drives the page.
-  const [storedPreference] = useState(() => readPreferredExam());
-  const requestedSlug =
-    searchParams.get(EXAM_PARAM) ?? (storedPreference ? slugifyCategory(storedPreference) : null);
+  // The group tabs. Held back until the library has loaded, because which
+  // groups earn a tab depends on it: a row that filled in tab by tab — or a
+  // shared ?group= link snapping onto its tab a beat late — would jitter the
+  // hero twice instead of settling once.
+  const groupTabs = useMemo(
+    () => (groupsKnown && !loading ? homeGroupTabs(exams, groups, groupOf) : []),
+    [exams, groupOf, groups, groupsKnown, loading]
+  );
+  const groupTabsShown = groupTabs.length >= MIN_GROUP_TABS;
 
-  // Snap the slug onto a real category. No slug (or an unknown one) means NO
-  // context: the page opens generic — every exam's papers, every guide —
-  // until the visitor states a preference. MockSetu serves many exams; the
-  // home page must never look like it serves one.
-  const selectedCategory = useMemo(() => {
-    if (!requestedSlug || categories.length === 0) return null;
-    return matchCategoryBySlug(requestedSlug, categories);
-  }, [categories, requestedSlug]);
+  // The sticky preferences fill in whatever the URL leaves out — except after
+  // a chip or tab tap (HOME_CONTEXT_STATE), whose link wrote the whole context
+  // into the URL. Read on every arrival, not once per mount: a once-per-mount
+  // snapshot kept putting back a chip that came from storage after a second
+  // tap had dropped it from the URL, and the logo (or a sign-out) landing here
+  // should pick up what the last tap remembered. A Cmd+click writes storage
+  // but does not navigate, so it leaves this tab's page alone.
+  const stored = useMemo(
+    () =>
+      isHomeContextNavigation(location.state)
+        ? { exam: null, group: null }
+        : { exam: readPreferredExam(), group: readPreferredGroup() },
+    [location]
+  );
+
+  // URL first, then storage; each snapped onto something real. No slug (or an
+  // unknown one) means NO context: the page opens generic — every exam's
+  // papers, every guide — until the visitor states a preference. MockSetu
+  // serves many exams; the home page must never look like it serves one.
+  const { selectedCategory, selectedGroup } = useMemo(
+    () => resolveHomeContext({ params: searchParams, stored, categories, groupTabs, groupOf }),
+    [categories, groupOf, groupTabs, searchParams, stored]
+  );
+
+  // The chips under the chosen tab: the same ranking, kept to the group.
+  const chipCategories = useMemo(
+    () => (selectedGroup ? rankHomeCategoriesInGroup(exams, selectedGroup, groupOf) : categories),
+    [categories, exams, groupOf, selectedGroup]
+  );
 
   // Tapping the active chip deselects it — back to the generic view.
   //
@@ -126,41 +186,64 @@ const HomeLanding = ({ lang, copy }: { lang: HomeLang; copy: HomeCopy }) => {
   // to that exam, and the status bar previews where a chip goes. That makes the
   // URL write the <Link>'s job — `replace` keeps Back leaving the page instead
   // of replaying chip taps, and every OTHER param (utm_*, anything a campaign
-  // appended) is carried through exactly as the old setSearchParams did.
+  // appended) is carried through exactly as the old setSearchParams did. The
+  // group tab the chip sits under rides along too — see homeChipHref.
   const categoryHref = useCallback(
-    (category: string) => {
-      const next = category === selectedCategory ? null : category;
-      const params = new URLSearchParams(searchParams);
-      if (next) params.set(EXAM_PARAM, slugifyCategory(next));
-      else params.delete(EXAM_PARAM);
-      const query = params.toString();
-      return query ? `${HOME_PATHS[lang]}?${query}` : HOME_PATHS[lang];
-    },
-    [lang, searchParams, selectedCategory]
+    (category: string) =>
+      homeChipHref(
+        { path: HOME_PATHS[lang], params: searchParams, selectedCategory, selectedGroup, groupTabsShown },
+        category
+      ),
+    [groupTabsShown, lang, searchParams, selectedCategory, selectedGroup]
   );
 
   // What is left of the old handler: the sticky half. The <Link> runs this
   // before it navigates, so it fires on a Cmd+click too — which is right,
   // "the exam I care about" is true whether the filtered page opened here or
-  // in a new tab.
+  // in a new tab. The tab the chip sits under is remembered with it, so the
+  // next visit opens on the page this tap leads to.
   const handleSelectCategory = useCallback(
     (category: string) => {
       rememberPreferredExam(category === selectedCategory ? null : category);
+      if (groupTabsShown) rememberPreferredGroup(selectedGroup?.slug ?? null);
     },
-    [selectedCategory]
+    [groupTabsShown, selectedCategory, selectedGroup]
+  );
+
+  // The group tabs follow the chips' rules one level up: real addresses
+  // (?group=<slug>), `replace`, every other param carried. "All" is null.
+  const groupHref = useCallback(
+    (group: ExamGroup | null) =>
+      homeGroupTabHref(
+        { path: HOME_PATHS[lang], params: searchParams, selectedCategory, selectedGroup, groupOf },
+        group
+      ),
+    [groupOf, lang, searchParams, selectedCategory, selectedGroup]
+  );
+
+  // The sticky half for a tab: the next visit opens on what this tap leads
+  // to — the group, and the exam only if it survived the switch.
+  const handleSelectGroup = useCallback(
+    (group: ExamGroup | null) => {
+      const next = nextGroupContext({ selectedCategory, selectedGroup, groupOf }, group);
+      rememberPreferredGroup(next.group?.slug ?? null);
+      rememberPreferredExam(next.category);
+    },
+    [groupOf, selectedCategory, selectedGroup]
   );
 
   // The hero button's pre-resolved target: the newest MOCK in the chosen
-  // category (a first tap should land in a practice paper, not burn a
-  // previous-year attempt), falling back to the newest paper of any type.
+  // category — or, with only a group chosen, across that group's exams (a
+  // first tap should land in a practice paper, not burn a previous-year
+  // attempt), falling back to the newest paper of any type.
   const primaryExam = useMemo<PublishedExam | null>(() => {
-    const inCategory = selectedCategory
+    const inScope = selectedCategory
       ? exams.filter((e) => e.exam_category === selectedCategory)
-      : exams;
-    return (
-      inCategory.find((e) => readPaperType(e) === PAPER_TYPE_MOCK) ?? inCategory[0] ?? null
-    );
-  }, [exams, selectedCategory]);
+      : selectedGroup
+        ? exams.filter((e) => groupOf(e.exam_category)?.id === selectedGroup.id)
+        : exams;
+    return inScope.find((e) => readPaperType(e) === PAPER_TYPE_MOCK) ?? inScope[0] ?? null;
+  }, [exams, groupOf, selectedCategory, selectedGroup]);
 
   // The fixed thumb-zone CTA is a RELAY, not a twin: it slides in only once
   // the hero (which carries the same button) has scrolled away, so the screen
@@ -182,8 +265,12 @@ const HomeLanding = ({ lang, copy }: { lang: HomeLang; copy: HomeCopy }) => {
   // real link: Cmd+click, middle-click and "copy link address" all work, and
   // the status bar previews the paper before the thumb commits. The breadcrumb
   // write stays in onClick because <Link> runs it before it navigates — so it
-  // happens on a modified click too, which is what we want.
-  const primaryHref = primaryExam ? `/exam/${primaryExam.id}/intro?from=home` : "/marketplace";
+  // happens on a modified click too, which is what we want. With no paper to
+  // start it goes where the hero's button goes: the library, filtered to the
+  // chosen exam or group, as its label promises.
+  const primaryHref = primaryExam
+    ? `/exam/${primaryExam.id}/intro?from=home`
+    : homeBrowseHref(selectedCategory, selectedGroup);
 
   const rememberPrimary = () => {
     if (primaryExam) {
@@ -214,19 +301,30 @@ const HomeLanding = ({ lang, copy }: { lang: HomeLang; copy: HomeCopy }) => {
         <StudentHero
           exams={exams}
           loading={loading}
-          categories={categories}
+          categories={chipCategories}
           selectedCategory={selectedCategory}
           categoryHref={categoryHref}
           onSelectCategory={handleSelectCategory}
+          groupTabs={groupTabs}
+          groupsKnown={groupsKnown}
+          selectedGroup={selectedGroup}
+          groupHref={groupHref}
+          onSelectGroup={handleSelectGroup}
           primaryExam={primaryExam}
           copy={copy.hero}
         />
       </div>
 
       <main>
-        <CycleCluster selectedCategory={selectedCategory} copy={copy.cycle} />
-        <PapersCluster exams={exams} selectedCategory={selectedCategory} copy={copy.papers} />
-        <CbtPreview primaryExam={primaryExam} copy={copy.cbt} />
+        <CycleCluster selectedCategory={selectedCategory} selectedGroup={selectedGroup} copy={copy.cycle} />
+        <PapersCluster
+          exams={exams}
+          selectedCategory={selectedCategory}
+          selectedGroup={selectedGroup}
+          groupOf={groupOf}
+          copy={copy.papers}
+        />
+        <CbtPreview primaryExam={primaryExam} browseHref={homeBrowseHref(selectedCategory, selectedGroup)} copy={copy.cbt} />
         <UpdatesCluster selectedCategory={selectedCategory} copy={copy.updates} />
       </main>
 
@@ -252,11 +350,7 @@ const HomeLanding = ({ lang, copy }: { lang: HomeLang; copy: HomeCopy }) => {
             <Play className="h-4 w-4 fill-current" /> {copy.hero.ctaTitle}
           </span>
           <span className="text-[11px] font-medium text-white/70 truncate max-w-[85vw]">
-            {primaryExam
-              ? primaryExam.name
-              : selectedCategory
-                ? copy.hero.browseCategory(selectedCategory)
-                : copy.hero.browseLibrary}
+            {primaryExam ? primaryExam.name : homeBrowseLabel(copy.hero, selectedCategory, selectedGroup)}
           </span>
         </Link>
       </div>

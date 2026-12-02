@@ -9,6 +9,25 @@ export type ExamSection = {
 /** A blog article this landing page hubs into. See `guides` below. */
 export type ExamGuide = { slug: string; label: string; blurb: string };
 
+/**
+ * The exam group a landing page sits under: one layer above its category, and
+ * the same groups the library filters by (/marketplace?group=<slug>).
+ *
+ * Both halves are load-bearing. `label` must be a group the admin console
+ * actually has (the starting set is seeded by
+ * supabase/migrations/20261202000000_exam_groups.sql), and `slug` must be
+ * exactly the slug the database derives from that name (exam_group_slug,
+ * mirrored by slugifyGroup in src/lib/examGroups.ts), because the library
+ * finds a group BY SLUG. Rename a group in the admin dashboard and rename it
+ * here too, or these links quietly open an unfiltered library.
+ * src/__tests__/exam-groups-landing.test.mjs pins both halves to the seed.
+ *
+ * Plain strings rather than slugifyGroup(label) on purpose: scripts/prerender.mjs
+ * bundles this module at build time, and keeping it free of imports keeps
+ * anything it might pull in from breaking that step.
+ */
+export type ExamLandingGroup = { slug: string; label: string };
+
 export type ExamLanding = {
   slug: string;
   examName: string;
@@ -20,6 +39,15 @@ export type ExamLanding = {
    * a candidate does.
    */
   cycle?: string;
+  /**
+   * See ExamLandingGroup. Drives the breadcrumb's group level, the hero's
+   * "Browse <group> Mocks" CTA, the cross-link grid's lead cards (the group's
+   * other landing pages, before `related`; see landingCrossLinks) and its last
+   * card, "All <group> exams". Not the grid's heading: that is always the
+   * generic "More Free Mock Tests", because the grid also holds hand-picked
+   * pages from other groups.
+   */
+  group: ExamLandingGroup;
   tagline: string;
   metaTitle: string;
   metaDescription: string;
@@ -44,6 +72,12 @@ export type ExamLanding = {
    * a hub with no outbound links to its spokes is a hub in name only.
    */
   guides?: ExamGuide[];
+  /**
+   * Hand-picked cross-links, always shown, after the other landing pages in
+   * this page's group (see landingCrossLinks); one the group already lists is
+   * not shown twice. The group's pages lead because they are the better next
+   * page, but these never drop out: they are the other pages' inbound links.
+   */
   related: { slug: string; label: string }[];
 };
 
@@ -53,6 +87,7 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
     examName: "JEE Main",
     examShort: "JEE Main",
     cycle: "2027",
+    group: { slug: "engineering", label: "Engineering" },
     tagline: "Free JEE Main Mock Test 2027 — Practice in Real NTA Conditions",
     metaTitle: "Free JEE Main Mock Test 2027 — Online Exam Simulator | MockSetu",
     metaDescription:
@@ -296,6 +331,7 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
     slug: "neet-ug",
     examName: "NEET UG",
     examShort: "NEET",
+    group: { slug: "medical", label: "Medical" },
     tagline: "Free NEET Mock Test 2026 — 180 Questions in 180 Minutes, Real NTA Conditions",
     metaTitle: "Free NEET UG Mock Test 2026 — Online Exam Simulator | MockSetu",
     metaDescription:
@@ -451,6 +487,7 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
     slug: "cat",
     examName: "CAT",
     examShort: "CAT",
+    group: { slug: "management", label: "Management" },
     tagline: "Free CAT Mock Test 2026 — Sectional Timers, Real IIM Pattern, Deep Analytics",
     metaTitle: "Free CAT Mock Test 2026 — IIM-Pattern Online Simulator | MockSetu",
     metaDescription:
@@ -594,6 +631,7 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
     slug: "gate",
     examName: "GATE",
     examShort: "GATE",
+    group: { slug: "engineering", label: "Engineering" },
     tagline: "Free GATE Mock Test 2026 — All 30 Papers, IIT-Pattern Simulator",
     metaTitle: "Free GATE Mock Test 2026 — Online Exam Simulator (CS, ME, EE, ECE) | MockSetu",
     metaDescription:
@@ -726,6 +764,7 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
     slug: "upsc-prelims",
     examName: "UPSC Prelims",
     examShort: "UPSC",
+    group: { slug: "civil-services", label: "Civil Services" },
     tagline: "Free UPSC Prelims Mock Test 2026 — GS Paper I + CSAT Simulator",
     metaTitle: "Free UPSC Prelims Mock Test 2026 — GS + CSAT Simulator | MockSetu",
     metaDescription:
@@ -861,3 +900,39 @@ export const EXAM_LANDING_PAGES: Record<string, ExamLanding> = {
 };
 
 export const EXAM_SLUGS = Object.keys(EXAM_LANDING_PAGES);
+
+/**
+ * The other landing pages in an exam group, in EXAM_LANDING_PAGES order: GATE
+ * for JEE Main, and the other way round. `exceptSlug` leaves out the page
+ * asking. Empty when the group has no other page, and landingCrossLinks does
+ * not branch on that: it puts these first and the page's hand-picked
+ * `related` list after them either way, so with no siblings `related` leads.
+ */
+export const landingPagesInGroup = (groupSlug: string, exceptSlug?: string): ExamLanding[] =>
+  Object.values(EXAM_LANDING_PAGES).filter(
+    (exam) => exam.group.slug === groupSlug && exam.slug !== exceptSlug
+  );
+
+/** One card in a landing page's cross-link grid. */
+export type ExamCrossLink = { slug: string; label: string };
+
+/**
+ * What a landing page cross-links to, in order: the other pages of its group
+ * first (a JEE Main aspirant's next page is GATE, not CAT), then its
+ * hand-picked `related` pages that are not already listed. The hand-picked
+ * links stay because they are inbound links for the other pages: with
+ * siblings replacing them outright, NEET UG, CAT and UPSC Prelims each lost
+ * static inbound links from the pages that used to name them. The page (and
+ * its prerendered twin) adds the one card out to the whole group in the
+ * library after these.
+ */
+export const landingCrossLinks = (exam: ExamLanding): ExamCrossLink[] => {
+  const cards: ExamCrossLink[] = landingPagesInGroup(exam.group.slug, exam.slug).map((sibling) => ({
+    slug: sibling.slug,
+    label: `${sibling.examName} Mock Test`,
+  }));
+  for (const r of exam.related) {
+    if (r.slug !== exam.slug && !cards.some((c) => c.slug === r.slug)) cards.push({ slug: r.slug, label: r.label });
+  }
+  return cards;
+};

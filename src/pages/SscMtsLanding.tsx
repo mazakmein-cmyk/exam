@@ -41,6 +41,13 @@ import { hasPaperTypeColumn } from "@/lib/paperTypeSettings";
  * EXAM_CATEGORY is load-bearing: it must match `exams.exam_category` in the DB
  * exactly, because the whole page funnels into /marketplace?category=<this>.
  * Rename the category in the admin dashboard and you must rename it here too.
+ *
+ * EXAM_GROUP is load-bearing one level up: it names the exam group SSC MTS is
+ * filed under in the admin console's Exam groups (the starting set is seeded
+ * by 20261202000000_exam_groups.sql). `slug` must be exactly the slug the
+ * database derives from the group's name — slugifyGroup in lib/examGroups.ts
+ * mirrors it — because /marketplace?group=<slug> finds the group by slug.
+ * Rename the group, or re-file SSC MTS under another one, and change it here.
  * ──────────────────────────────────────────────────────────────────────────── */
 const EXAM_CATEGORY = "SSC MTS";
 const MARKETPLACE_LINK = `/marketplace?category=${encodeURIComponent(EXAM_CATEGORY)}`;
@@ -51,6 +58,11 @@ const MARKETPLACE_LINK = `/marketplace?category=${encodeURIComponent(EXAM_CATEGO
  * keeps meaning every SSC MTS paper.
  */
 const PYQ_MARKETPLACE_LINK = `${MARKETPLACE_LINK}&type=${PAPER_TYPE_PYQ}`;
+const EXAM_GROUP = { slug: "ssc", label: "SSC" } as const;
+/** Every SSC exam, not just this one: the breadcrumb's group level and the
+    final CTA's "More SSC exams" link. The page's own CTAs stay on
+    MARKETPLACE_LINK, because "take a mock" here means an SSC MTS mock. */
+const GROUP_LINK = `/marketplace?group=${encodeURIComponent(EXAM_GROUP.slug)}`;
 const OFFICIAL_SITE = "https://ssc.gov.in";
 
 /**
@@ -1002,9 +1014,13 @@ const SscMtsLanding = () => {
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: "https://mocksetu.in/" },
           { "@type": "ListItem", position: 2, name: "Mock Tests", item: "https://mocksetu.in/marketplace" },
+          // The group level the visible breadcrumb shows. Safe to add here
+          // alone: prerender ships /ssc-mts with no JSON-LD, so this node has
+          // no static twin to drift from.
+          { "@type": "ListItem", position: 3, name: EXAM_GROUP.label, item: `https://mocksetu.in${GROUP_LINK}` },
           {
             "@type": "ListItem",
-            position: 3,
+            position: 4,
             name: "SSC MTS Previous Year Question Papers",
             item: "https://mocksetu.in/ssc-mts",
           },
@@ -1065,10 +1081,15 @@ const SscMtsLanding = () => {
         />
 
         <div className="relative z-10 container mx-auto max-w-6xl">
-          <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-[12px] text-white/40">
+          {/* Allowed to wrap: the group level made this row about 237px, and a
+              320px phone leaves the container 216. Without flex-wrap the row
+              fits by folding "Mock Tests" and "SSC MTS" onto two lines each. */}
+          <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-white/40">
             <Link to="/" className="hover:text-white/80 transition-colors">Home</Link>
             <span aria-hidden="true">/</span>
             <Link to="/marketplace" className="hover:text-white/80 transition-colors">Mock Tests</Link>
+            <span aria-hidden="true">/</span>
+            <Link to={GROUP_LINK} className="hover:text-white/80 transition-colors">{EXAM_GROUP.label}</Link>
             <span aria-hidden="true">/</span>
             <span className="text-white/60">SSC MTS</span>
           </nav>
@@ -2117,6 +2138,17 @@ const SscMtsLanding = () => {
               अभी शुरू करें — कोई शुल्क नहीं, कोई कार्ड नहीं।
             </p>
             <TakeExamButton label="Take a Free Mock Test" className="px-8 py-4" />
+            {/* One step up from this exam, for the aspirant still weighing MTS
+                against CGL, CHSL or GD. A text link on purpose: the button
+                above stays the one action this section asks for. */}
+            <div className="mt-4">
+              <Link
+                to={GROUP_LINK}
+                className="text-[13px] font-semibold text-white/55 hover:text-white transition-colors"
+              >
+                More {EXAM_GROUP.label} exams →
+              </Link>
+            </div>
             <ul className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               {["No card needed", "Unlimited attempts", "English + हिंदी"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5 text-[12px] text-white/45">

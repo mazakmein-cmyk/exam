@@ -359,15 +359,25 @@ const renderBlogPostBody = (p) =>
     .join("")}</div>` +
   `</article></section></div>`;
 
-const renderExamLandingBody = (exam) => {
+/**
+ * `crossLinks` is landingCrossLinks(exam) from the data module: the other
+ * landing pages in this exam's group first, then its hand-picked `related`
+ * pages. The React page (ExamLandingPage.tsx) draws the same list and adds
+ * the one card out to the whole group; this body mirrors both so a crawler
+ * that runs no JavaScript sees the same links a visitor does.
+ */
+const renderExamLandingBody = (exam, crossLinks = []) => {
   const cycle = exam.cycle ?? "";
+  const groupLink = `/marketplace?group=${encodeURIComponent(exam.group.slug)}`;
+  const crossLinkCols = (crossLinks.length + 1) % 3 === 0 ? "sm:grid-cols-3" : "sm:grid-cols-2";
   return (
     `<div class="min-h-screen bg-background">` +
     NAV_SPACER +
     `<section class="relative overflow-hidden bg-[#07091A] pt-28 pb-20 px-5">` +
     `<div class="relative z-10 container mx-auto max-w-4xl text-center">` +
-    `<nav aria-label="Breadcrumb" class="mb-6 flex items-center justify-center gap-2 text-[12px] text-white/40">` +
-    `<a href="/">Home</a><span>/</span><a href="/marketplace">Mock Tests</a><span>/</span>` +
+    `<nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[12px] text-white/40">` +
+    `<a href="/">Home</a><span aria-hidden="true">/</span><a href="/marketplace">Mock Tests</a><span aria-hidden="true">/</span>` +
+    `<a href="${escapeAttr(groupLink)}">${escapeHtml(exam.group.label)}</a><span aria-hidden="true">/</span>` +
     `<span class="text-white/60">${escapeHtml(exam.examName)}</span></nav>` +
     `<div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 mb-8">` +
     `<span class="text-[12px] font-semibold text-white/70 tracking-wide">${escapeHtml(
@@ -383,7 +393,9 @@ const renderExamLandingBody = (exam) => {
     `<a href="/student-auth" class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white bg-[#6C3EF4]">Start Free ${escapeHtml(
       exam.examShort
     )} Mock</a>` +
-    `<a href="/marketplace" class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white/70 border border-white/10 bg-white/[0.04]">Browse All Mocks</a>` +
+    `<a href="${escapeAttr(groupLink)}" class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white/70 border border-white/10 bg-white/[0.04]">Browse ${escapeHtml(
+      exam.group.label
+    )} Mocks</a>` +
     `</div></div></section>` +
     `<section class="py-16 sm:py-24 px-5 bg-background"><div class="container mx-auto max-w-3xl">` +
     `<h2 class="${H2_CLS}">${escapeHtml(exam.pattern.heading)}</h2>` +
@@ -434,6 +446,25 @@ const renderExamLandingBody = (exam) => {
             .join("")}</ul></div>`
       )
       .join("")}</div></div></section>` +
+    `<section class="py-16 sm:py-24 px-5"><div class="container mx-auto max-w-3xl">` +
+    `<h2 class="${H2_CLS}">${escapeHtml(exam.examShort)} Mock Test — FAQs</h2>` +
+    `<div class="rounded-2xl border border-border/60 bg-card px-6 sm:px-8">${exam.faqs
+      .map(
+        (f) =>
+          `<div class="border-b border-border/50 last:border-0"><div class="py-5">` +
+          `<h3 class="text-[15px] sm:text-[16px] font-semibold text-foreground tracking-tight">${escapeHtml(
+            f.question
+          )}</h3>` +
+          `<div class="pt-3 text-[14px] sm:text-[15px] text-muted-foreground leading-[1.7]">${escapeHtml(
+            f.answer
+          )}</div></div></div>`
+      )
+      .join("")}</div></div></section>` +
+    // The cluster hub comes after the FAQs, where ExamLandingPage.tsx puts it.
+    // Ahead of them it gave the static page a different heading order from the
+    // one that replaces it on mount, and its pb-4 — meant to run straight into
+    // the cross-link section's matching background — met the unshaded FAQ
+    // block instead.
     (exam.guides?.length
       ? `<section class="pt-16 sm:pt-20 pb-4 px-5 bg-secondary/20"><div class="container mx-auto max-w-5xl">` +
         `<h2 class="${H2_CLS}">${escapeHtml(exam.examShort)} ${escapeHtml(
@@ -454,22 +485,8 @@ const renderExamLandingBody = (exam) => {
           )
           .join("")}</div></div></section>`
       : "") +
-    `<section class="py-16 sm:py-24 px-5"><div class="container mx-auto max-w-3xl">` +
-    `<h2 class="${H2_CLS}">${escapeHtml(exam.examShort)} Mock Test — FAQs</h2>` +
-    `<div class="rounded-2xl border border-border/60 bg-card px-6 sm:px-8">${exam.faqs
-      .map(
-        (f) =>
-          `<div class="border-b border-border/50 last:border-0"><div class="py-5">` +
-          `<h3 class="text-[15px] sm:text-[16px] font-semibold text-foreground tracking-tight">${escapeHtml(
-            f.question
-          )}</h3>` +
-          `<div class="pt-3 text-[14px] sm:text-[15px] text-muted-foreground leading-[1.7]">${escapeHtml(
-            f.answer
-          )}</div></div></div>`
-      )
-      .join("")}</div></div></section>` +
     `<section class="py-16 px-5 bg-secondary/20"><div class="container mx-auto max-w-4xl">` +
-    `<h2 class="${H2_CLS}">More Free Mock Tests</h2><div class="grid sm:grid-cols-3 gap-3">${exam.related
+    `<h2 class="${H2_CLS}">More Free Mock Tests</h2><div class="grid ${crossLinkCols} gap-3">${crossLinks
       .map(
         (r) =>
           `<a href="/mock-test/${escapeAttr(
@@ -479,7 +496,19 @@ const renderExamLandingBody = (exam) => {
             r.label
           )}</span></a>`
       )
-      .join("")}</div></div></section>` +
+      .join("")}` +
+    // The one card out to the whole group in the library — dashed, like the
+    // React page, because it opens the library rather than another landing page.
+    `<a href="${escapeAttr(
+      groupLink
+    )}" class="rounded-xl border border-dashed border-border bg-card/60 p-5 block">` +
+    `<span class="text-[14px] font-semibold text-foreground tracking-tight">All ${escapeHtml(
+      exam.group.label
+    )} exams</span>` +
+    `<span class="block mt-1 text-[12px] text-muted-foreground">The whole library, filtered to ${escapeHtml(
+      exam.group.label
+    )}</span></a>` +
+    `</div></div></section>` +
     // Mirrors <EducatorStrip> in ExamLandingPage.tsx. These five pages carry
     // the site's strongest authority, so the creator pillar wants the link in
     // the first byte rather than only after React mounts.
@@ -906,7 +935,7 @@ async function main() {
     path.join(ROOT, "src", "lib", "seo", "structuredData.ts"),
     "structuredData.mjs"
   );
-  const { EXAM_LANDING_PAGES } = await importTsModule(
+  const { EXAM_LANDING_PAGES, landingCrossLinks } = await importTsModule(
     path.join(ROOT, "src", "data", "examLandingPages.ts"),
     "examLandingPages.mjs"
   );
@@ -1048,7 +1077,7 @@ async function main() {
       lang: "en-IN",
       ogType: "website",
       jsonLd: seo.buildExamLandingJsonLd(exam),
-      body: renderExamLandingBody(exam),
+      body: renderExamLandingBody(exam, landingCrossLinks(exam)),
     });
   }
 

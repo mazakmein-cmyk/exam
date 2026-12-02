@@ -6,29 +6,42 @@ import { readExamYear } from "@/lib/publishedExams";
 import { searchExams } from "@/lib/homeSearch";
 import { rememberLastExam } from "@/lib/lastExamMemo";
 import { PAPER_TYPE_PYQ, readPaperType } from "@/lib/paperType.js";
+import { type ExamGroup, isOthersGroup } from "@/lib/examGroups";
+import { HOME_CONTEXT_STATE, MIN_GROUP_TABS, homeBrowseHref, homeBrowseLabel } from "@/lib/homeExamContext";
+import { cn } from "@/lib/utils";
 import { type HeroCopy } from "@/i18n/homeCopy";
 import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
 
 /**
  * The student hero. Its whole job is the 15-second contract:
  *   1. "What is this?"        — the H1 (free mock tests + previous year papers)
- *   2. "Is my exam here?"     — the chips (Hick's law: 3 + More, never a wall)
+ *   2. "Is my exam here?"     — the chips (Hick's law: 3 + More, never a wall),
+ *                               under a row of exam-group tabs once groups exist
  *   3. "What do I press?"     — ONE saturated CTA, pre-resolved to a real paper
  *
  * Everything here filters the same cached library list the marketplace uses,
- * so chip taps and search keystrokes never touch the network.
+ * so chip and tab taps and search keystrokes never touch the network.
  */
 
 type StudentHeroProps = {
     exams: PublishedExam[];
     loading: boolean;
-    /** Ranked category chips (rankHomeCategories). */
+    /** Ranked category chips (rankHomeCategories), kept to the chosen group (rankHomeCategoriesInGroup). */
     categories: string[];
     selectedCategory: string | null;
     /** Where a chip tap leads — the same ?exam= URL the page reads on load. */
     categoryHref: (category: string) => string;
     /** The sticky-preference write; the <Link> owns the URL itself. */
     onSelectCategory: (category: string) => void;
+    /** The exam-group tabs over the chips (homeGroupTabs), admin order. Fewer than two: no row. */
+    groupTabs?: ExamGroup[];
+    /** false until the exam-groups migration is pasted — no row then, whatever groupTabs holds. */
+    groupsKnown?: boolean;
+    selectedGroup?: ExamGroup | null;
+    /** Where a tab tap leads (null = "All") — the same ?group= URL the page reads on load. */
+    groupHref?: (group: ExamGroup | null) => string;
+    /** The sticky-preference write for a tab; the <Link> owns the URL itself. */
+    onSelectGroup?: (group: ExamGroup | null) => void;
     /** The exam the big button starts. Null while loading / empty library. */
     primaryExam: PublishedExam | null;
     /** Language table — English by default, Hindi on /hindi. */
@@ -94,7 +107,9 @@ const HeroSearch = ({
     return (
         <div ref={boxRef} className="relative w-full max-w-xl mx-auto">
             <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-white/40" />
+                {/* z-10: the input's backdrop-blur paints over anything positioned
+                    before it in the markup, which turned this icon into a grey smear. */}
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 z-10 h-[18px] w-[18px] text-white/40" />
                 <input
                     type="search"
                     inputMode="search"
@@ -207,6 +222,11 @@ const StudentHero = ({
     selectedCategory,
     categoryHref,
     onSelectCategory,
+    groupTabs = [],
+    groupsKnown = false,
+    selectedGroup = null,
+    groupHref,
+    onSelectGroup,
     primaryExam,
     copy = HOME_COPY_EN.hero,
 }: StudentHeroProps) => {
@@ -254,11 +274,7 @@ const StudentHero = ({
     // a <button>: an <a> ignores `disabled` and would stay clickable while the
     // library is still resolving and the target is still unknown.
     const ctaDisabled = loading && !primaryExam;
-    const ctaHref = primaryExam
-        ? startExamPath(primaryExam)
-        : selectedCategory
-          ? `/marketplace?category=${encodeURIComponent(selectedCategory)}`
-          : "/marketplace";
+    const ctaHref = primaryExam ? startExamPath(primaryExam) : homeBrowseHref(selectedCategory, selectedGroup);
     const ctaClassName =
         "group relative w-full sm:w-auto sm:min-w-[340px] inline-flex flex-col items-center justify-center px-8 py-4 rounded-2xl bg-[#6C3EF4] hover:bg-[#5B2FE3] disabled:opacity-60 text-white overflow-hidden shadow-[0_0_0_1px_rgba(108,62,244,0.5),0_12px_44px_rgba(108,62,244,0.45)] hover:shadow-[0_0_0_1px_rgba(108,62,244,0.6),0_16px_56px_rgba(108,62,244,0.55)] transition-all duration-200 hover:-translate-y-0.5";
     const ctaInner = (
@@ -269,17 +285,34 @@ const StudentHero = ({
                 {copy.ctaTitle}
             </span>
             <span className="relative mt-0.5 text-[12px] font-medium text-white/70 truncate max-w-[300px]">
-                {primaryExam
-                    ? primaryExam.name
-                    : selectedCategory
-                      ? copy.browseCategory(selectedCategory)
-                      : copy.browseLibrary}
+                {primaryExam ? primaryExam.name : homeBrowseLabel(copy, selectedCategory, selectedGroup)}
             </span>
         </>
     );
 
     const visibleChips = chipsExpanded ? categories : categories.slice(0, VISIBLE_CHIPS);
     const hiddenCount = categories.length - VISIBLE_CHIPS;
+
+    // The tab row's link builder, present only when there is a row to show:
+    // the groups are known (the migration is pasted) and at least two of them
+    // have something to offer. One tab would be no choice at all.
+    const tabHref = groupsKnown && groupTabs.length >= MIN_GROUP_TABS ? groupHref : undefined;
+    const activeGroupId = selectedGroup?.id ?? null;
+
+    // A returning visitor's group can sit past the edge of the phone-width
+    // row, where "which tab am I on?" has no visible answer. Bring the active
+    // tab into view — sideways only: scrollIntoView could move the page too.
+    const tabRowRef = useRef<HTMLDivElement>(null);
+    const showsTabs = tabHref !== undefined;
+    useEffect(() => {
+        const row = tabRowRef.current;
+        const tab = row?.querySelector<HTMLElement>('[aria-current="true"]');
+        if (!row || !tab) return;
+        const rowBox = row.getBoundingClientRect();
+        const tabBox = tab.getBoundingClientRect();
+        if (tabBox.left >= rowBox.left && tabBox.right <= rowBox.right) return;
+        row.scrollLeft += tabBox.left - rowBox.left - (rowBox.width - tabBox.width) / 2;
+    }, [activeGroupId, showsTabs]);
 
     // Per-element stagger comes from an inline transitionDelay next to each use.
     const reveal = `transition-all duration-700 ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-5"}`;
@@ -379,6 +412,55 @@ const StudentHero = ({
                     which only belongs on something with a button role. */}
                 <div className={`mt-8 ${reveal}`} style={{ transitionDelay: "400ms" }}>
                     <p className="text-[13px] font-semibold text-white/45 mb-3">{copy.chipsQuestion}</p>
+                    {/* Exam-group tabs — a coarser first cut over the chips.
+                        Links for the same reason the chips are: each tab is
+                        this page at ?group=<slug>. On a phone they keep to ONE
+                        row that scrolls sideways (a second wall of wrapped
+                        pills would bury the chips), and -mx-5 px-5 runs that
+                        row to the screen edge so a tab cut in half says
+                        "swipe". `w-max mx-auto` centres the row while it fits
+                        and starts it flush left once it overflows, where
+                        justify-center would push the first tabs off the left
+                        edge, out of reach. From md up a mouse cannot swipe a
+                        row with no scrollbar, so there it wraps instead.
+                        A sideways scroller clips vertically too, at its
+                        padding edge: py-3 leaves room for the current tab's
+                        glow and a keyboard focus ring, which would otherwise
+                        be cut flat along the pills' top and bottom, and -mt-3
+                        hands that room back (it collapses into the question's
+                        mb-3), so the row sits exactly where mb-3 put it. */}
+                    {tabHref && (
+                        <div
+                            ref={tabRowRef}
+                            role="group"
+                            aria-label={copy.groupsAria}
+                            className="no-scrollbar -mx-5 px-5 -mt-3 py-3 overflow-x-auto md:mx-0 md:px-0 md:overflow-visible"
+                        >
+                            <div className="flex w-max mx-auto gap-1.5 md:w-auto md:flex-wrap md:justify-center">
+                                {[null, ...groupTabs].map((group) => {
+                                    const active = (group?.id ?? null) === activeGroupId;
+                                    return (
+                                        <Link
+                                            key={group?.id ?? "all"}
+                                            to={tabHref(group)}
+                                            replace
+                                            state={HOME_CONTEXT_STATE}
+                                            onClick={() => onSelectGroup?.(group)}
+                                            aria-current={active ? "true" : undefined}
+                                            className={cn(
+                                                "h-8 px-3 shrink-0 inline-flex items-center rounded-lg border text-[12.5px] font-semibold tracking-tight whitespace-nowrap transition-all duration-200",
+                                                active
+                                                    ? "bg-[#6C3EF4] border-[#6C3EF4] text-white shadow-[0_2px_14px_rgba(108,62,244,0.35)]"
+                                                    : "bg-white/[0.03] border-white/[0.08] text-white/50 hover:bg-white/[0.08] hover:text-white/80"
+                                            )}
+                                        >
+                                            {group ? (isOthersGroup(group) ? copy.groupsOthers : group.name) : copy.groupsAll}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
                     <div className="flex flex-wrap items-center justify-center gap-2 max-w-xl mx-auto">
                         {loading && categories.length === 0 ? (
                             [0, 1, 2].map((i) => (
@@ -393,6 +475,7 @@ const StudentHero = ({
                                             key={category}
                                             to={categoryHref(category)}
                                             replace
+                                            state={HOME_CONTEXT_STATE}
                                             onClick={() => onSelectCategory(category)}
                                             aria-current={active ? "true" : undefined}
                                             className={`h-10 px-4 inline-flex items-center rounded-xl text-[13.5px] font-bold tracking-tight transition-all duration-200 border ${

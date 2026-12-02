@@ -5,10 +5,20 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import EducatorStrip from "@/components/creators/EducatorStrip";
 import SEO from "@/components/SEO";
-import { EXAM_LANDING_PAGES } from "@/data/examLandingPages";
+import { EXAM_LANDING_PAGES, landingCrossLinks } from "@/data/examLandingPages";
 // Shared with scripts/prerender.mjs, which writes this same JSON-LD into the
 // static HTML at build time.
 import { buildExamLandingJsonLd } from "@/lib/seo/structuredData";
+import { cn } from "@/lib/utils";
+
+/**
+ * The library narrowed to one exam group: the same ?group=<slug> address the
+ * library's own group filter writes (GROUP_PARAM in src/lib/examGroups.ts), so
+ * a landing page and the library agree on one URL per group. The slug comes
+ * from the page's data — see ExamLandingGroup for why it must match the
+ * database exactly.
+ */
+const groupLibraryLink = (slug: string) => `/marketplace?group=${encodeURIComponent(slug)}`;
 
 const FaqItem = ({ q, a, idx }: { q: string; a: string; idx: number }) => {
   const [open, setOpen] = useState(idx === 0);
@@ -40,11 +50,25 @@ const FaqItem = ({ q, a, idx }: { q: string; a: string; idx: number }) => {
 
 const ExamLandingPage = () => {
   const { examSlug } = useParams<{ examSlug: string }>();
-  const exam = examSlug ? EXAM_LANDING_PAGES[examSlug] : undefined;
+  // Own keys only. A bare index also finds Object.prototype's members, so
+  // /mock-test/toString handed the page a function for an exam, and it threw
+  // on exam.group instead of redirecting like every other unknown slug.
+  const exam =
+    examSlug && Object.prototype.hasOwnProperty.call(EXAM_LANDING_PAGES, examSlug)
+      ? EXAM_LANDING_PAGES[examSlug]
+      : undefined;
 
   if (!exam) {
     return <Navigate to="/marketplace" replace />;
   }
+
+  const groupLink = groupLibraryLink(exam.group.slug);
+  // The rest of this exam's group first, then the hand-picked `related` pages
+  // — see landingCrossLinks for why both stay.
+  const crossLinks = landingCrossLinks(exam);
+  // +1 for the "All <group> exams" card. Two columns unless the cards fill
+  // rows of three exactly: four cards in threes would strand one on a row.
+  const crossLinkCols = (crossLinks.length + 1) % 3 === 0 ? "sm:grid-cols-3" : "sm:grid-cols-2";
 
   return (
     <div className="min-h-screen bg-background">
@@ -53,6 +77,10 @@ const ExamLandingPage = () => {
         description={exam.metaDescription}
         path={`/mock-test/${exam.slug}`}
         keywords={exam.keywords}
+        /* Passed through untouched. buildExamLandingJsonLd already carries the
+           group as the BreadcrumbList's third level; any further change belongs
+           there too, because patching the array here would make the mounted
+           JSON-LD disagree with the prerendered copy crawlers read. */
         jsonLd={buildExamLandingJsonLd(exam)}
       />
       <Navbar />
@@ -74,12 +102,19 @@ const ExamLandingPage = () => {
         />
 
         <div className="relative z-10 container mx-auto max-w-4xl text-center">
-          {/* Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="mb-6 flex items-center justify-center gap-2 text-[12px] text-white/40">
+          {/* Breadcrumb. Four levels now that the group sits between the
+              library and the exam, so it may wrap on the narrowest phones
+              rather than run off both edges of a centred row. */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[12px] text-white/40"
+          >
             <Link to="/" className="hover:text-white/80 transition-colors">Home</Link>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <Link to="/marketplace" className="hover:text-white/80 transition-colors">Mock Tests</Link>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
+            <Link to={groupLink} className="hover:text-white/80 transition-colors">{exam.group.label}</Link>
+            <span aria-hidden="true">/</span>
             <span className="text-white/60">{exam.examName}</span>
           </nav>
 
@@ -105,12 +140,15 @@ const ExamLandingPage = () => {
               Start Free {exam.examShort} Mock
               <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </Link>
+            {/* The library already narrowed to this exam's group: someone on
+                the JEE Main page is browsing for Engineering papers, and an
+                unfiltered library makes them find that filter themselves. */}
             <Link
-              to="/marketplace"
+              to={groupLink}
               className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white/70 hover:text-white border border-white/10 hover:border-white/20 bg-white/[0.04] hover:bg-white/[0.08] backdrop-blur-sm transition-all duration-200"
             >
               <BookOpen className="h-4 w-4" />
-              Browse All Mocks
+              Browse {exam.group.label} Mocks
             </Link>
           </div>
 
@@ -281,14 +319,16 @@ const ExamLandingPage = () => {
         </section>
       )}
 
-      {/* ── Related exams cross-link ── */}
+      {/* ── Related exams cross-link: the rest of this exam's group first,
+              then the hand-picked pages, and always one card out to the whole
+              group in the library. ── */}
       <section className="py-16 px-5 bg-secondary/20">
         <div className="container mx-auto max-w-4xl">
           <h2 className="text-[22px] sm:text-[28px] font-black text-foreground tracking-[-0.025em] mb-8 text-center">
             More Free Mock Tests
           </h2>
-          <div className="grid sm:grid-cols-3 gap-3">
-            {exam.related.map((r) => (
+          <div className={cn("grid gap-3", crossLinkCols)}>
+            {crossLinks.map((r) => (
               <Link
                 key={r.slug}
                 to={`/mock-test/${r.slug}`}
@@ -301,6 +341,23 @@ const ExamLandingPage = () => {
                 <span className="block mt-1 text-[12px] text-muted-foreground">Free · Unlimited attempts</span>
               </Link>
             ))}
+            {/* Dashed on purpose, like the "View all" tile on /ssc-mts: this
+                card opens the library, not another landing page, and the
+                border says so before the label is read. */}
+            <Link
+              to={groupLink}
+              className="group rounded-xl border border-dashed border-border bg-card/60 p-5 hover:border-primary/40 hover:bg-card hover:shadow-sm transition-all"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[14px] font-semibold text-foreground tracking-tight">
+                  All {exam.group.label} exams
+                </span>
+                <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+              </div>
+              <span className="block mt-1 text-[12px] text-muted-foreground">
+                The whole library, filtered to {exam.group.label}
+              </span>
+            </Link>
           </div>
         </div>
       </section>

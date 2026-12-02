@@ -226,10 +226,19 @@ export const buildExamLandingJsonLd = (exam: ExamLanding): Record<string, unknow
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
+      // The exam group sits between the library and the exam, the same four
+      // levels the page's visible breadcrumb shows; ?group= is the library's
+      // own filter address (GROUP_PARAM in src/lib/examGroups.ts).
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
         { "@type": "ListItem", position: 2, name: "Mock Tests", item: `${SITE_URL}/marketplace` },
-        { "@type": "ListItem", position: 3, name: `${exam.examName} Mock Test`, item: url },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: exam.group.label,
+          item: `${SITE_URL}/marketplace?group=${encodeURIComponent(exam.group.slug)}`,
+        },
+        { "@type": "ListItem", position: 4, name: `${exam.examName} Mock Test`, item: url },
       ],
     },
   ];

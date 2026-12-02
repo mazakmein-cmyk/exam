@@ -38,9 +38,17 @@ const paletteColor = (status: string, isCurrent: boolean) => {
 
 const CbtPreview = ({
     primaryExam,
+    browseHref = "/marketplace",
     copy = HOME_COPY_EN.cbt,
 }: {
     primaryExam: PublishedExam | null;
+    /**
+     * Where "take the full mock" goes when there is no paper to start: the
+     * same library address the hero's button opens (homeBrowseHref), so a
+     * visitor under a group or an exam with no paper yet lands on that shelf
+     * rather than the whole library.
+     */
+    browseHref?: string;
     copy?: CbtCopy;
 }) => {
     const DEMO_QUESTIONS = copy.questions;
@@ -89,7 +97,7 @@ const CbtPreview = ({
     // The breadcrumb write stays in onClick: <Link> runs it before navigating,
     // so it happens on a modified click too, which is correct — "the last paper
     // I opened" is true whether it opened here or in a new tab.
-    const fullMockHref = primaryExam ? `/exam/${primaryExam.id}/intro?from=home` : "/marketplace";
+    const fullMockHref = primaryExam ? `/exam/${primaryExam.id}/intro?from=home` : browseHref;
 
     const rememberPrimary = () => {
         if (primaryExam) {

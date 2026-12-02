@@ -6,6 +6,7 @@ import Reveal from "@/components/home/Reveal";
 import { readExamYear, type PublishedExam } from "@/lib/publishedExams";
 import { rememberLastExam } from "@/lib/lastExamMemo";
 import { PAPER_TYPE_PYQ, readPaperType } from "@/lib/paperType.js";
+import { type ExamGroup, GROUP_PARAM, isOthersGroup } from "@/lib/examGroups";
 import { type PapersCopy } from "@/i18n/homeCopy";
 import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
 
@@ -17,6 +18,9 @@ import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
  * never more (Miller's law) — the full shelf is one honest link away, carrying
  * the same ?category&type params the library already understands.
  *
+ * With only a group tab chosen (no exam inside it) the rail covers that
+ * group's exams instead, and its link carries the library's ?group= filter.
+ *
  * A category with no tagged previous-year papers falls back to its newest
  * mocks, and SAYS so — an empty rail teaches the visitor to stop scrolling.
  */
@@ -24,27 +28,40 @@ import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
 const PapersCluster = ({
     exams,
     selectedCategory,
+    selectedGroup = null,
+    groupOf,
     copy = HOME_COPY_EN.papers,
 }: {
     exams: PublishedExam[];
     selectedCategory: string | null;
+    /** The group tab, consulted only when no exam is chosen. Needs groupOf. */
+    selectedGroup?: ExamGroup | null;
+    /** useExamCategories().groupOf — which group an exam's category is filed under. */
+    groupOf?: (category: string | null | undefined) => ExamGroup | null;
     copy?: PapersCopy;
 }) => {
+    // The scope, narrowest first: the chosen exam, else the chosen group, else everything.
+    const scopeGroup = !selectedCategory && selectedGroup && groupOf ? selectedGroup : null;
+
     const { papers, showingPyq } = useMemo(() => {
-        const inCategory = selectedCategory
+        const inScope = selectedCategory
             ? exams.filter((e) => e.exam_category === selectedCategory)
-            : exams;
-        const pyq = inCategory
+            : scopeGroup
+              ? exams.filter((e) => groupOf(e.exam_category)?.id === scopeGroup.id)
+              : exams;
+        const pyq = inScope
             .filter((e) => readPaperType(e) === PAPER_TYPE_PYQ)
             .sort((a, b) => (readExamYear(b) ?? 0) - (readExamYear(a) ?? 0));
         if (pyq.length > 0) return { papers: pyq.slice(0, 4), showingPyq: true };
         // Newest-first is the fetch order, so a plain slice is already "latest".
-        return { papers: inCategory.slice(0, 4), showingPyq: false };
-    }, [exams, selectedCategory]);
+        return { papers: inScope.slice(0, 4), showingPyq: false };
+    }, [exams, groupOf, scopeGroup, selectedCategory]);
 
     const libraryHref = selectedCategory
         ? `/marketplace?category=${encodeURIComponent(selectedCategory)}${showingPyq ? "&type=pyq" : ""}`
-        : `/marketplace${showingPyq ? "?type=pyq" : ""}`;
+        : scopeGroup
+          ? `/marketplace?${GROUP_PARAM}=${encodeURIComponent(scopeGroup.slug)}${showingPyq ? "&type=pyq" : ""}`
+          : `/marketplace${showingPyq ? "?type=pyq" : ""}`;
 
     // The card IS the link now, so this is only the bookkeeping half of the old
     // start(): react-router runs a <Link>'s onClick before it navigates, so the
@@ -56,7 +73,13 @@ const PapersCluster = ({
 
     if (papers.length === 0) return null;
 
-    const scopeLabel = selectedCategory ?? copy.scopeAll;
+    // What the shelf is narrowed to, by name — the exam or the group; null for
+    // everything. The system group "Others" is a catch-all rather than a name
+    // ("View all Others papers"), so it is called "other exams" instead and
+    // its two sentences have wording of their own.
+    const othersScope = scopeGroup !== null && isOthersGroup(scopeGroup);
+    const scopeName = selectedCategory ?? (othersScope ? copy.scopeOthers : scopeGroup?.name) ?? null;
+    const scopeLabel = scopeName ?? copy.scopeAll;
 
     return (
         <section aria-label="Previous year papers" className="bg-secondary/40 border-y border-border/40">
@@ -69,9 +92,11 @@ const PapersCluster = ({
                     subtitle={
                         showingPyq
                             ? copy.subtitlePyq
-                            : selectedCategory
-                              ? copy.subtitleFallback(selectedCategory)
-                              : copy.subtitleAll
+                            : othersScope
+                              ? copy.subtitleFallbackOthers
+                              : scopeName
+                                ? copy.subtitleFallback(scopeName)
+                                : copy.subtitleAll
                     }
                     accent="#F59E0B"
                 />
@@ -117,7 +142,7 @@ const PapersCluster = ({
                         to={libraryHref}
                         className="inline-flex items-center gap-2 text-[13.5px] font-bold text-[#6C3EF4] hover:text-[#5B2FE3] transition-colors"
                     >
-                        {copy.viewAll(selectedCategory)} <ArrowRight className="h-4 w-4" />
+                        {othersScope ? copy.viewAllOthers : copy.viewAll(scopeName)} <ArrowRight className="h-4 w-4" />
                     </Link>
                 </div>
             </div>
