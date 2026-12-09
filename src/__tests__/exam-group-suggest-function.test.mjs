@@ -1057,10 +1057,9 @@ await test("config.toml keeps the gateway check on for this function, and says t
   eq((toml.match(/^\[functions\.[^\]]+\]/gm) ?? []).sort(), [
     "[functions.ai-pdf-import]",
     "[functions.exam-group-suggest]",
-    "[functions.parse-pdf]",
     "[functions.topic-tagger]",
-  ], "one block appended, none removed");
-  for (const [block, value] of [["[functions.parse-pdf]", "true"], ["[functions.ai-pdf-import]", "true"], ["[functions.topic-tagger]", "false"]]) {
+  ], "one block appended; parse-pdf's was removed with the function on 2026-12-09");
+  for (const [block, value] of [["[functions.ai-pdf-import]", "true"], ["[functions.topic-tagger]", "false"]]) {
     const i = toml.indexOf(block);
     ok(toml.slice(i + block.length, i + block.length + 40).trimStart().startsWith(`verify_jwt = ${value}`), `${block} must keep verify_jwt = ${value}`);
   }

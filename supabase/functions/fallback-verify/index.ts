@@ -10,14 +10,95 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// Simple in-memory rate limiter
+// SECURITY (2026-12-06). Anyone holding the public anon key can call this, so:
+//   - the redirect after verifying is only ever this site's own /verified page
+//     (it used to be whatever the caller sent, and the login lands there);
+//   - fallback_verify_gate (20261206000000) holds limits that survive restarts
+//     and span every server (site-wide, per address, per IP), and limits the
+//     e-mail to accounts actually waiting for verification;
+//   - the reply's status and text are the same whether or not an address has
+//     an account waiting. Only its timing differs (a real send makes two
+//     round trips), which tells no more than check_account_exists already
+//     answers by design, and the gate's limits bound how often it can be asked;
+//   - the address is cleaned up ONCE (trimmed, lower-cased) and that one string
+//     goes to the limiter, the gate, generateLink and Resend. If the gate saw a
+//     cleaned address but generateLink the raw one, " victim@x.in" would pass
+//     the gate and then fail at generateLink only when an account is waiting.
+// What a person who has just signed up sees is unchanged.
+
+// Simple in-memory rate limiter (kept: it answers before the database is asked).
+// It starts on EVERY accepted request, sent or not: if only a real send started
+// it, a second request within 30 seconds would show which addresses have an
+// account waiting. Entries are kept in the order they were set, so expired ones
+// are dropped from the front, and the map never holds more than
+// RATE_LIMIT_MAX_ENTRIES (the oldest go first; the gate's own per-address limit
+// still applies to anything that slips through that way).
 const rateLimitMap = new Map<string, number>();
 const RATE_LIMIT_MS = 30_000; // 30 seconds
+const RATE_LIMIT_MAX_ENTRIES = 10_000;
+const MAX_EMAIL_LENGTH = 255; // the same bound the gate and Supabase Auth use
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
+
+// The one reply for "sent", whether or not anything was: an address with no
+// account waiting gets exactly what a real one gets.
+const SENT = () =>
+  new Response(
+    JSON.stringify({ success: true, message: "Verification email sent via alternate delivery." }),
+    { status: 200, headers: jsonHeaders }
+  );
+
+// Where a verification link may land: this site's /verified page.
+// ALLOWED_REDIRECT_ORIGINS (comma-separated, optional) adds more origins.
+const REDIRECT_ORIGINS = new Set(
+  [
+    Deno.env.get("SITE_URL"),
+    "https://mocksetu.in",
+    "https://www.mocksetu.in",
+    "https://examt.vercel.app",
+    "http://localhost:8080",
+    ...(Deno.env.get("ALLOWED_REDIRECT_ORIGINS") ?? "").split(","),
+  ]
+    .map((value) => {
+      try {
+        return value && value.trim() ? new URL(value.trim()).origin : null;
+      } catch {
+        return null;
+      }
+    })
+    .filter((origin): origin is string => origin !== null)
+);
+
+/** The caller's redirectTo if it is one of ours, else undefined (Supabase then uses the project's Site URL). */
+function safeRedirect(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  try {
+    const url = new URL(raw);
+    if (REDIRECT_ORIGINS.has(url.origin) && url.pathname === "/verified" && !url.username && !url.password) {
+      return `${url.origin}/verified`;
+    }
+  } catch {
+    /* not a URL */
+  }
+  return undefined;
+}
+
+/**
+ * The client's IP, only where Cloudflare vouches for it: it sets and overwrites
+ * cf-connecting-ip, while x-forwarded-for and x-real-ip can be written by the
+ * caller (dodging the per-IP limit) or collapse to a shared proxy (turning it
+ * into a site-wide one). Same rule as check_account_exists. No IP means no
+ * per-IP limit; the gate's site-wide cap still applies.
+ */
+function clientIp(req: Request): string | null {
+  const ip = req.headers.get("cf-connecting-ip")?.trim();
+  return ip ? ip.slice(0, 45) : null;
+}
 
 Deno.serve(async (req: Request) => {
   // Handle CORS preflight
@@ -35,15 +116,31 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // The one form of the address used from here on.
+    const address = email.trim().toLowerCase();
+    if (address.length < 3 || address.length > MAX_EMAIL_LENGTH || !address.includes("@")) {
+      return new Response(
+        JSON.stringify({ error: "A valid email address is required" }),
+        { status: 400, headers: jsonHeaders }
+      );
+    }
+
     // Rate limit check
-    const lastSent = rateLimitMap.get(email);
-    if (lastSent && Date.now() - lastSent < RATE_LIMIT_MS) {
-      const waitSeconds = Math.ceil((RATE_LIMIT_MS - (Date.now() - lastSent)) / 1000);
+    const now = Date.now();
+    for (const [key, at] of rateLimitMap) {
+      if (now - at < RATE_LIMIT_MS && rateLimitMap.size < RATE_LIMIT_MAX_ENTRIES) break;
+      rateLimitMap.delete(key);
+    }
+    const lastSent = rateLimitMap.get(address);
+    if (lastSent && now - lastSent < RATE_LIMIT_MS) {
+      const waitSeconds = Math.ceil((RATE_LIMIT_MS - (now - lastSent)) / 1000);
       return new Response(
         JSON.stringify({ error: `Please wait ${waitSeconds} seconds before trying again.` }),
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    rateLimitMap.delete(address); // re-inserted at the end, keeping the map in time order
+    rateLimitMap.set(address, now);
 
     // --- Step 1: Generate verification link via Admin API ---
     const supabaseAdmin = createClient(
@@ -52,19 +149,54 @@ Deno.serve(async (req: Request) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
+    // The gate: limits every server shares, and only an account still waiting
+    // for verification gets an e-mail. Until 20261206000000 is pasted the RPC
+    // does not exist (PostgREST: PGRST202), and the old behaviour carries on
+    // rather than breaking. Any OTHER failure stops here: falling back on every
+    // error would hand the old send-to-anyone path to whoever can make the
+    // gate fail.
+    const { data: gate, error: gateError } = await supabaseAdmin.rpc("fallback_verify_gate", {
+      p_email: address,
+      p_ip: clientIp(req),
+    });
+    const gateMissing = gateError?.code === "PGRST202" || gateError?.code === "42883";
+    if (gateError && !gateMissing) {
+      console.error("fallback_verify_gate failed:", gateError.message);
+      return new Response(
+        JSON.stringify({ error: "Could not send the email right now. Please try again later." }),
+        { status: 500, headers: jsonHeaders }
+      );
+    }
+    if (gateMissing) {
+      console.warn("fallback_verify_gate is not installed yet (paste 20261206000000); in-memory limit only");
+    } else if (gate === "throttled") {
+      return new Response(
+        JSON.stringify({ error: "Please wait a few minutes before trying again." }),
+        { status: 429, headers: jsonHeaders }
+      );
+    } else if (gate !== "ok") {
+      return SENT();
+    }
+
     const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
       type: "signup",
-      email,
+      email: address,
       options: {
-        redirectTo: redirectTo || undefined,
+        redirectTo: safeRedirect(redirectTo),
       },
     });
 
     if (linkError) {
       console.error("generateLink error:", linkError);
+      // A 4xx ("no such user", "already registered", "invalid address")
+      // describes the account or the address, so it gets the same reply as a
+      // send. With the gate installed it should not happen at all: the gate
+      // only lets through the address of an account waiting for verification.
+      const status = (linkError as { status?: number }).status ?? 500;
+      if (status >= 400 && status < 500) return SENT();
       return new Response(
-        JSON.stringify({ error: linkError.message }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "Failed to generate verification link" }),
+        { status: 500, headers: jsonHeaders }
       );
     }
 
@@ -164,7 +296,7 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         from: "MockSetu <hey@mocksetu.in>",
-        to: [email],
+        to: [address],
         subject: "Welcome to MockSetu — verify your email ✨",
         html: emailHtml,
       }),
@@ -180,13 +312,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Update rate limit
-    rateLimitMap.set(email, Date.now());
-
-    return new Response(
-      JSON.stringify({ success: true, message: "Verification email sent via alternate delivery." }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return SENT();
 
   } catch (err) {
     console.error("Unexpected error:", err);

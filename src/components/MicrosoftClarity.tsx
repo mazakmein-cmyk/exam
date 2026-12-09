@@ -33,7 +33,8 @@ import { isAdminPath } from "@/lib/adminRoute";
  *
  * SPA note: unlike GA4, Clarity needs no per-route page_view. The tag patches
  * history itself and starts a new page within the recording on navigation. The
- * route effect below exists only to police the admin boundary.
+ * route effect below exists only to police the admin boundary, and to hold the
+ * tag back while a sign-in token is still in the URL (see AUTH_TOKEN_IN_URL).
  */
 declare global {
   interface Window {
@@ -42,6 +43,17 @@ declare global {
 }
 
 const PROJECT_ID = import.meta.env.VITE_CLARITY_PROJECT_ID as string | undefined;
+
+/**
+ * An email-link or Google sign-in lands with the session itself in the URL
+ * (#access_token=…&refresh_token=…) until Supabase's client tidies it away,
+ * a network round trip later. A recording started in that window would keep a
+ * working login in Clarity's dashboard, so the tag waits for a clean URL.
+ */
+const AUTH_TOKEN_IN_URL = /[?#&](?:access_token|refresh_token|provider_token|provider_refresh_token)=/;
+const authTokensInUrl = () => AUTH_TOKEN_IN_URL.test(`${window.location.search}${window.location.hash}`);
+const CLEAN_URL_POLL_MS = 500;
+const CLEAN_URL_MAX_POLLS = 60; // 30 s; after that this page view goes unrecorded
 
 const MicrosoftClarity = () => {
   const { pathname } = useLocation();
@@ -52,8 +64,9 @@ const MicrosoftClarity = () => {
     if (!PROJECT_ID) return;
 
     let active = true;
+    let stopWaiting = () => {};
 
-    isAdminPath(pathname).then((isAdmin) => {
+    const start = () => isAdminPath(pathname).then((isAdmin) => {
       if (!active) return;
 
       if (isAdmin) {
@@ -94,8 +107,34 @@ const MicrosoftClarity = () => {
       document.head.appendChild(script);
     });
 
+    if (injected.current || !authTokensInUrl()) {
+      start();
+    } else {
+      // Supabase may tidy the URL with replaceState (no event) or by assigning
+      // location.hash (hashchange + popstate), so listen AND poll.
+      let polls = 0;
+      const check = () => {
+        if (!active) return;
+        if (!authTokensInUrl()) {
+          stopWaiting();
+          start();
+        } else if (++polls >= CLEAN_URL_MAX_POLLS) {
+          stopWaiting();
+        }
+      };
+      const timer = window.setInterval(check, CLEAN_URL_POLL_MS);
+      window.addEventListener("hashchange", check);
+      window.addEventListener("popstate", check);
+      stopWaiting = () => {
+        window.clearInterval(timer);
+        window.removeEventListener("hashchange", check);
+        window.removeEventListener("popstate", check);
+      };
+    }
+
     return () => {
       active = false;
+      stopWaiting();
     };
   }, [pathname]);
 

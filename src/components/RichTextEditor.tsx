@@ -29,6 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formulaLibrary, quickInsertTemplates } from "@/lib/formulaLibrary";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
 import { isRichTextEmpty } from "@/lib/richText";
+import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { cn } from "@/lib/utils";
 
 interface RichTextEditorProps {
@@ -154,7 +155,11 @@ export function RichTextEditor({
                 // Avoid updating if active element is this editor and value is lagging
                 // But for first load or external updates, we need this.
                 if (document.activeElement !== textareaRef.current) {
-                    textareaRef.current.innerHTML = value;
+                    // Stored HTML is not only what this editor typed (AI
+                    // import, pasted JSON, the REST API), and a
+                    // contentEditable runs what it is handed: cleaned first,
+                    // with the same rules as every student-facing render.
+                    textareaRef.current.innerHTML = sanitizeEditorHtml(value);
                 }
             }
         }

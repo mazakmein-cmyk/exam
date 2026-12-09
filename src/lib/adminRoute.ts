@@ -49,9 +49,12 @@ const ADMIN_PATH_DIGEST = "9533d4ce14ba4bf27ba35c03b7329e8a54e33659230e4aecc2e93
  * This gate is cosmetic — it decides whether to render the dashboard shell or
  * the sign-in form. Every piece of data behind it is authorised again on the
  * server, so a client that defeats this check still sees nothing.
+ *
+ * The retired operator address was taken out on 2026-12-06, here and in every
+ * server-side allow-list (20261206000000_security_hardening.sql, part 9).
+ * Do not add it back.
  */
 const ADMIN_EMAIL_DIGESTS = [
-  "443d63ac8b016afa7fe785e68181fb87d05bda7b6632705dd123dbefc77d57d3",
   "55fb5e4bb747834c69beb6e06fe022187101b3a8e573346db34a627a9bad42b0",
 ];
 

@@ -455,6 +455,18 @@ export type GeminiResult = {
  * retryable, so a key that has gone quiet is walked past like any other refusal
  * instead of holding the worker open until the platform kills it.
  */
+/**
+ * An error message with the API key taken out. Deno's fetch errors quote the
+ * whole request URL ("error sending request for url (…?key=…)"), and the GET
+ * variants above carry the key in it; these messages reach function logs and
+ * the importer's error toast.
+ */
+export function withoutKey(text: string, key: string): string {
+  let out = text;
+  if (key) out = out.split(key).join("[key]").split(encodeURIComponent(key)).join("[key]");
+  return out.replace(/([?&]key=)[^&\s)"']+/gi, "$1[key]");
+}
+
 async function callOnce(
   path: string,
   init: { method?: string; body?: Json },
@@ -485,7 +497,8 @@ async function callOnce(
       signal: control.signal,
     });
     if (res.ok) return { res };
-    return { res, error: await readGeminiError(res) };
+    const error = await readGeminiError(res);
+    return { res, error: { ...error, message: withoutKey(error.message, key) } };
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
     return {
@@ -493,9 +506,7 @@ async function callOnce(
         status: aborted ? 408 : 503,
         message: aborted
           ? `Gemini did not answer within ${Math.round(timeoutMs / 1000)}s.`
-          : e instanceof Error
-            ? e.message
-            : String(e),
+          : withoutKey(e instanceof Error ? e.message : String(e), key),
         reason: aborted ? "DEADLINE_EXCEEDED" : "NETWORK",
       },
     };

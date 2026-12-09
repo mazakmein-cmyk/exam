@@ -198,7 +198,7 @@ const ExamSimulator = () => {
   const timeWarningShownRef = useRef(false);
   // Web Worker for background-accurate countdown (not throttled by browser)
   const timerWorkerRef = useRef<Worker | null>(null);
-  // Same-device heartbeat for the 5-minute return window (resume spec).
+  // Same-device heartbeat for the 15-minute return window (resume spec).
   // Non-null only while a signed-in, non-preview sitting is running; the
   // worker's tick writes localStorage under this key every ~30s.
   const examAliveKeyRef = useRef<string | null>(null);
@@ -351,7 +351,7 @@ const ExamSimulator = () => {
       if (e.data.type === "TICK") {
         const remaining: number = e.data.remaining;
         setTimeRemaining(remaining);
-        // Same-device heartbeat for the 5-minute return window: a cheap
+        // Same-device heartbeat for the 15-minute return window: a cheap
         // localStorage write every ~30s of running clock. Zero network. When
         // the tab dies, the last beat is "when they left"; handleStartSection
         // compares against it before resuming.
@@ -818,16 +818,17 @@ const ExamSimulator = () => {
             ? scopeSections.filter((s) => (questionsBySection[s.id] || []).length > 0)
             : [{ id: sectionId! } as Section];
 
-        // The 5-minute return window (owner's spec): away longer than 5
-        // minutes → the old sitting is SEALED — filed with its saved answers
-        // as a normal, ranked attempt — and this start becomes a fresh one.
+        // The 15-minute return window (owner's spec; 5 minutes until
+        // 2026-12-06): away longer than 15 minutes → the old sitting is
+        // SEALED — filed with its saved answers as a normal, ranked attempt —
+        // and this start becomes a fresh one.
         // The heartbeat is same-device (the worker's ~30s localStorage beat);
         // with no beat on record (another device, cleared storage) the safe
         // fallback is resuming, which grants nothing — the clock ran anyway.
         const aliveKey = `examClockAlive:${examId}`;
         try {
           const lastBeat = Number(localStorage.getItem(aliveKey) || 0);
-          if (lastBeat > 0 && Date.now() - lastBeat > 5 * 60 * 1000) {
+          if (lastBeat > 0 && Date.now() - lastBeat > 15 * 60 * 1000) {
             await sealAndFileSections(user.id, sectionsToOpen.map((s) => s.id));
           }
         } catch {
@@ -956,7 +957,7 @@ const ExamSimulator = () => {
         }
       }
 
-      // Arm the same-device heartbeat for the 5-minute return window, and
+      // Arm the same-device heartbeat for the 15-minute return window, and
       // beat once immediately so even a crash seconds from now has a record.
       if (user && !isPreview) {
         examAliveKeyRef.current = `examClockAlive:${examId}`;

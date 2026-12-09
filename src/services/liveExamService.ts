@@ -283,15 +283,41 @@ export async function fetchLiveExam(examId: string): Promise<LiveExam> {
 
 // ─── Fetch Live Exam by Share Code ───────────────────────────
 
-export async function fetchLiveExamByShareCode(shareCode: string): Promise<LiveExam> {
-  const { data, error } = await supabase
-    .from("live_exams")
-    .select("*")
-    .eq("share_code", shareCode.toUpperCase())
-    .single();
+/**
+ * One live exam by its exact share code, through get_live_exam_by_share_code
+ * (20261209020000). Since that file, a student who is not in a session yet can
+ * no longer read live_exams directly, so the code is a real secret: nobody can
+ * list sessions, only open the one whose code they hold.
+ *
+ * Until that file is pasted the function does not exist; the old direct read
+ * still works then, so this falls back to it. Either way: zero or one row.
+ */
+async function findLiveExamByCode(code: string): Promise<{ data: LiveExam | null; error: any }> {
+  // Cast: types.ts is generated and does not list this function yet.
+  const { data, error } = await (supabase as any)
+    .rpc("get_live_exam_by_share_code", { p_code: code })
+    .maybeSingle();
+  if (!error) return { data: (data as LiveExam) ?? null, error: null };
 
+  const errCode = (error as any).code;
+  const msg = error.message || "";
+  const missing =
+    errCode === "42883" ||
+    errCode === "PGRST202" ||
+    /does not exist/i.test(msg) ||
+    /could not find the function/i.test(msg) ||
+    /schema cache/i.test(msg);
+  if (!missing) return { data: null, error };
+
+  const old = await supabase.from("live_exams").select("*").eq("share_code", code).maybeSingle();
+  return { data: (old.data as unknown as LiveExam) ?? null, error: old.error };
+}
+
+export async function fetchLiveExamByShareCode(shareCode: string): Promise<LiveExam> {
+  const { data, error } = await findLiveExamByCode(shareCode.toUpperCase());
   if (error) throw error;
-  return data as unknown as LiveExam;
+  if (!data) throw new Error("This live exam link is not valid. Check the code with your teacher.");
+  return data;
 }
 
 /**
@@ -316,14 +342,9 @@ export async function lookupLiveExamByShareCode(shareCode: string): Promise<Live
   // Never spend a round trip on something that cannot be a code.
   if (code.length !== SHARE_CODE_LENGTH) return null;
 
-  const { data, error } = await supabase
-    .from("live_exams")
-    .select("*")
-    .eq("share_code", code)
-    .maybeSingle();
-
+  const { data, error } = await findLiveExamByCode(code);
   if (error) throw error;
-  return (data as unknown as LiveExam) ?? null;
+  return data;
 }
 
 // ─── Update Live Exam ────────────────────────────────────────

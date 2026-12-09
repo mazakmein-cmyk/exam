@@ -274,15 +274,15 @@ test("a dropped write keeps its old baseline so the field stays dirty", () => {
   assertContains(EDITOR, "Paper type not saved", "the creator is told, not silently ignored");
 });
 
-test("both create paths send a paper type through the gated patch", () => {
+test("the create path sends a paper type through the gated patch (the PDF path went with parse-pdf, 2026-12-09)", () => {
   assertEqual(
     (CREATE_DIALOG.match(/await paperTypeInsertPatch\(/g) || []).length,
-    2,
-    "the PDF path and the plain path both create exams"
+    1,
+    "one create path: the form"
   );
   assertEqual(
     (CREATE_DIALOG.match(/\.\.\.paperTypePatch,/g) || []).length,
-    2,
+    1,
     "each insert must spread its patch"
   );
   assertContains(

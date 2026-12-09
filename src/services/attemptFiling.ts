@@ -4,7 +4,7 @@
  * There is no scheduler on this stack (no pg_cron, no edge cron), so nothing
  * can auto-submit an abandoned attempt at the moment its window closes. The
  * agreed design: the attempt is SEALED the moment its rules say so — the
- * clock's deadline passing, or the 5-minute return window (enforced at resume
+ * clock's deadline passing, or the 15-minute return window (enforced at resume
  * time by ExamSimulator) — and the PAPERWORK happens at the first opportunity
  * anyone's device gives us:
  *
@@ -146,7 +146,7 @@ export async function fileExpiredAttempts(): Promise<number> {
 }
 
 /**
- * The 5-minute seal (resume piece 1): file THIS scope's open sitting —
+ * The 15-minute seal (resume piece 1): file THIS scope's open sitting —
  * expired or not — so the caller's next start is a fresh attempt. Only the
  * simulator calls this, and only after its same-device heartbeat proved the
  * student was away past the window.

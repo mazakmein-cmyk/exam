@@ -91,7 +91,7 @@ test("a mirror can never reach another exam's rows", () => {
 
 test("all three add paths create twins through the shared helper", () => {
   assert(DETAIL.includes('import { createTwinPlaceholders } from "@/lib/questionTwins";'), "ExamDetail must import the helper");
-  assert(count(DETAIL, "await createTwinPlaceholders(data as any, siblingIds);") === 2, "handleAddQuestion AND handleAddAiQuestion must both create twins");
+  assert(count(DETAIL, "await createTwinPlaceholders(data as any, siblingIds);") === 1, "handleAddQuestion must create twins (the AI add went with parse-pdf, 2026-12-09)");
   assert(!DETAIL.includes("// Empty placeholder — translator fills content"), "the hand-rolled placeholder block must be gone");
   assert(MANUAL.includes("await createTwinPlaceholders(data as any, siblingSectionIds);"), "ManualFixEditor's add must create twins too");
 });
@@ -144,7 +144,7 @@ test("ExamDetail refuses structure changes from a secondary tab in the handlers,
   assert(DETAIL.includes("const refuseStructureOnSecondary = (what: string): boolean =>"), "one guard for every structural handler");
   assert(count(DETAIL, 'if (refuseStructureOnSecondary("Sections")) return;') >= 2, "add section and section drag must be guarded");
   assert(DETAIL.includes('if (refuseStructureOnSecondary("Sections")) {\n      setDeleteSectionId(null);'), "delete section must be guarded and close its dialog");
-  assert(count(DETAIL, 'if (refuseStructureOnSecondary("Questions")) return;') >= 2, "question drag and the AI add must be guarded");
+  assert(count(DETAIL, 'if (refuseStructureOnSecondary("Questions")) return;') >= 1, "question drag must be guarded (the AI add went with parse-pdf, 2026-12-09)");
   assert(DETAIL.includes('if (refuseStructureOnSecondary("Questions")) return false;'), "add question must be guarded");
   assert(DETAIL.includes('if (refuseStructureOnSecondary("Questions")) {\n      setDeleteQuestionId(null);'), "delete question must be guarded and close its dialog");
 });

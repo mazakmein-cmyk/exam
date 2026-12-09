@@ -75,7 +75,10 @@ const GoogleAnalytics = () => {
       const contentGroup = readContentGroup();
       window.gtag?.("event", "page_view", {
         page_path: `${location.pathname}${location.search}`,
-        page_location: window.location.href,
+        // Never the #fragment: an email-link or Google sign-in lands with
+        // #access_token=…&refresh_token=… in it until Supabase tidies the URL,
+        // and this event fires before that. Whatever is sent here, Google keeps.
+        page_location: `${window.location.origin}${window.location.pathname}${window.location.search}`,
         page_title: document.title,
         ...(contentGroup ? { content_group: contentGroup } : {}),
       });

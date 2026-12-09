@@ -5,7 +5,8 @@
  *
  * On top of the F5 fix (20260836000000):
  *
- *  1. THE 5-MINUTE WINDOW. Away longer than 5 minutes → the sitting is sealed:
+ *  1. THE 15-MINUTE WINDOW (5 minutes until the owner widened it on
+ *     2026-12-06). Away longer than 15 minutes → the sitting is sealed:
  *     filed with its saved answers as a normal ranked attempt, and the next
  *     start is fresh. "Away" is measured by a same-device localStorage
  *     heartbeat (~30s, zero network); with no beat on record the safe fallback
@@ -57,7 +58,7 @@ const MIGRATION = readFileSync(
 
 console.log("\nTHE RESUME FEATURE'S REMAINING PIECES\n");
 
-// ─── [1] The 5-minute window ─────────────────────────────────────────────────
+// ─── [1] The 15-minute window ────────────────────────────────────────────────
 
 test("the heartbeat is local, throttled, and armed only for real sittings", () => {
   assert(
@@ -74,13 +75,13 @@ test("the heartbeat is local, throttled, and armed only for real sittings", () =
   );
 });
 
-test("away past 5 minutes seals the sitting before the start call", () => {
+test("away past 15 minutes seals the sitting before the start call", () => {
   const gate = SIM.indexOf("Date.now() - Number(localStorage.getItem(aliveKey) || 0)");
   const seal = SIM.indexOf("await sealAndFileSections(user.id");
   const rpc = SIM.indexOf('supabase.rpc(\n          "start_exam_clock"');
   assert(
-    SIM.includes("5 * 60 * 1000") && seal !== -1,
-    "the 5-minute comparison and the seal call are gone"
+    SIM.includes("Date.now() - lastBeat > 15 * 60 * 1000") && seal !== -1,
+    "the 15-minute comparison (the owner's window since 2026-12-06) and the seal call are gone"
   );
   assert(
     seal < (rpc === -1 ? SIM.indexOf('"start_exam_clock"') : rpc),

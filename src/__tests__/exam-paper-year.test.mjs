@@ -246,21 +246,21 @@ test("visibility is the grant AND the column AND the paper being a PYQ", () => {
   }
 });
 
-test("both create paths validate, not just the one with the form", () => {
+test("the create path validates and sends the year (the PDF path went with parse-pdf, 2026-12-09)", () => {
   assertEqual(
     (CREATE_DIALOG.match(/if \(needsPaperYear && normalizePaperYear\(paperYear\) === null\) \{/g) || [])
       .length,
-    2,
-    "the PDF upload path creates an exam too"
+    1,
+    "one create path: the form"
   );
   assertEqual(
     (CREATE_DIALOG.match(/await paperYearInsertPatch\(/g) || []).length,
-    2,
-    "and both must send the year through the gated patch"
+    1,
+    "and it must send the year through the gated patch"
   );
   assertEqual(
     (CREATE_DIALOG.match(/\.\.\.paperYearPatch,/g) || []).length,
-    2,
+    1,
     "each insert must spread its patch"
   );
 });

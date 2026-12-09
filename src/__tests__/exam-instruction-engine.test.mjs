@@ -560,8 +560,8 @@ test("the dialog's tooltip promises only what create-time facts can deliver", ()
 test("the dialog persists translations under the language they were written in", () => {
   const keyed = DIALOG.match(/instruction_translations: generalInstruction \? \{ \[instructionLang\]: generalInstruction \} : \{\}/g) || [];
   assert(
-    keyed.length === 2,
-    "both insert paths (plain and PDF) must key by instructionLang — hardcoded 'en' buried a Hindi-only exam's text under a key its editor never reads"
+    keyed.length === 1,
+    "the insert path must key by instructionLang (the PDF path went with parse-pdf, 2026-12-09) — hardcoded 'en' buried a Hindi-only exam's text under a key its editor never reads"
   );
   assert(
     !/\{ en: generalInstruction \}|\{ en: examSpecificInstruction \}|\{ en: examDescription \}/.test(DIALOG),

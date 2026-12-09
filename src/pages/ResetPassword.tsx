@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Eye, EyeOff, KeyRound } from "lucide-react";
 import SEO from "@/components/SEO";
+import { PasswordChecklist, PasswordMatchHint } from "@/components/PasswordChecklist";
+import { describeMissingRules, friendlyWeakPasswordMessage, isPasswordStrongEnough } from "@/lib/passwordRules";
 
 // Recovery links land here (see ForgotPasswordModal and AuthStateListener).
 // The page has three states: waiting for supabase-js to consume the token from
@@ -20,6 +22,8 @@ const ResetPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Set by the first "Update Password" click: unmet rules then turn red.
+  const [attempted, setAttempted] = useState(false);
   const [resendEmail, setResendEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -77,14 +81,24 @@ const ResetPassword = () => {
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAttempted(true);
+    if (!isPasswordStrongEnough(password)) {
+      toast({ title: "Your password needs a little more", description: describeMissingRules(password), variant: "destructive" });
+      document.getElementById("new-password")?.focus();
+      return;
+    }
     if (password !== confirmPassword) {
-      toast({ title: "Passwords do not match", description: "Please make sure your passwords match.", variant: "destructive" });
+      toast({ title: "Passwords do not match", description: "Type the same password in both boxes.", variant: "destructive" });
+      document.getElementById("confirm-new-password")?.focus();
       return;
     }
     setLoading(true);
     const { data, error } = await supabase.auth.updateUser({ password });
     if (error) {
-      toast({ title: "Could not update password", description: error.message, variant: "destructive" });
+      const weakMessage = friendlyWeakPasswordMessage(error, password);
+      toast(weakMessage
+        ? { title: "Please choose a stronger password", description: weakMessage, variant: "destructive" }
+        : { title: "Could not update password", description: error.message, variant: "destructive" });
       setLoading(false);
       return;
     }
@@ -151,22 +165,26 @@ const ResetPassword = () => {
                 <div className="space-y-1.5">
                   <Label htmlFor="new-password" className="text-white/60 text-xs font-semibold tracking-wide uppercase">New Password</Label>
                   <div className="relative">
-                    <Input id="new-password" type={showPassword ? "text" : "password"} placeholder="Min. 6 characters" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} className={`${inputClass} pr-11`} />
+                    <Input id="new-password" type={showPassword ? "text" : "password"} placeholder="Create a new password" value={password} onChange={e => setPassword(e.target.value)} required
+                      autoComplete="new-password" aria-describedby="new-password-rules" className={`${inputClass} pr-11`} />
                     <button type="button" tabIndex={-1} onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors">
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  <PasswordChecklist id="new-password-rules" password={password} showErrors={attempted} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="confirm-new-password" className="text-white/60 text-xs font-semibold tracking-wide uppercase">Confirm New Password</Label>
                   <div className="relative">
-                    <Input id="confirm-new-password" type={showConfirmPassword ? "text" : "password"} placeholder="Re-enter password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={6} className={`${inputClass} pr-11`} />
+                    <Input id="confirm-new-password" type={showConfirmPassword ? "text" : "password"} placeholder="Type it again" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required
+                      autoComplete="new-password" className={`${inputClass} pr-11`} />
                     <button type="button" tabIndex={-1} onClick={() => setShowConfirmPassword(v => !v)} aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors">
                       {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  <PasswordMatchHint password={password} confirmPassword={confirmPassword} showErrors={attempted} />
                 </div>
                 <button type="submit" disabled={loading} className={buttonClass}>
                   {loading

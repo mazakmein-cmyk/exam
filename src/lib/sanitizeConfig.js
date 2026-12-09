@@ -63,3 +63,20 @@ export const SANITIZE_CONFIG = {
   //              outside this HTML.
   FORBID_TAGS: ["style", "form", "input", "textarea", "select", "button"],
 };
+
+/**
+ * The same boundary for the two WYSIWYG editors (QuestionForm, RichTextEditor),
+ * which load stored HTML straight into a contentEditable to edit it. Stored
+ * HTML is not only typed there: AI PDF import, "Paste from ChatGPT" and the
+ * REST API all write it, so a question can arrive carrying script that would
+ * run in the creator's signed-in session the moment the editor opens it.
+ *
+ * One attribute more than the render config: contenteditable, which the
+ * editors write as "false" on a formula span so the cursor treats the formula
+ * as one block. data-latex (the formula's source) is a data-* attribute, kept
+ * by DOMPurify's defaults. Everything else is identical.
+ */
+export const EDITOR_SANITIZE_CONFIG = {
+  ...SANITIZE_CONFIG,
+  ADD_ATTR: [...SANITIZE_CONFIG.ADD_ATTR, "contenteditable"],
+};

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TransliterateInput } from "@/components/TransliterateInput";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { htmlToPlainText, isRichTextEmpty, isOptionFilled, countFilledOptions } from "@/lib/richText";
+import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1335,7 +1336,11 @@ export function QuestionForm({
     // Sync text prop with innerHTML preventing cursor jumps
     useEffect(() => {
         if (textareaRef.current && textareaRef.current.innerHTML !== text) {
-            textareaRef.current.innerHTML = text;
+            // Stored question text is not only what this editor typed (AI
+            // import, pasted JSON, the REST API), and a contentEditable runs
+            // what it is handed: cleaned first, with the same rules as every
+            // student-facing render.
+            textareaRef.current.innerHTML = sanitizeEditorHtml(text);
         }
     }, [text]);
 

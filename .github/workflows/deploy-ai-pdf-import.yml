@@ -35,6 +35,12 @@ on:
   # "Run workflow" button in the Actions tab, for a redeploy with no code change.
   workflow_dispatch:
 
+# The job only checks the code out; the deploy itself authenticates with
+# SUPABASE_ACCESS_TOKEN. Read-only GITHUB_TOKEN, so a compromised step or
+# action cannot push to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-ai-pdf-import
   cancel-in-progress: false

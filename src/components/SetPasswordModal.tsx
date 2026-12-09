@@ -39,6 +39,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { skipPasswordPrompt } from "@/lib/passwordSetup";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { PasswordChecklist, PasswordMatchHint } from "@/components/PasswordChecklist";
+import { describeMissingRules, friendlyWeakPasswordMessage, isPasswordStrongEnough } from "@/lib/passwordRules";
 
 interface SetPasswordModalProps {
     isOpen: boolean;
@@ -51,8 +53,6 @@ interface SetPasswordModalProps {
     required?: boolean;
 }
 
-const MIN_LENGTH = 6;
-
 const SetPasswordModal = ({
     isOpen,
     onOpenChange,
@@ -64,6 +64,8 @@ const SetPasswordModal = ({
     const [confirmPassword, setConfirmPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+    // Set by the first "Set Password" click: unmet rules then turn red.
+    const [attempted, setAttempted] = useState(false);
     // Only ever set when the project enforces "Secure password change".
     const [needsCode, setNeedsCode] = useState(false);
     const [code, setCode] = useState("");
@@ -102,6 +104,7 @@ const SetPasswordModal = ({
             setConfirmPassword("");
             setCode("");
             setNeedsCode(false);
+            setAttempted(false);
             onOpenChange(false);
             onComplete?.();
             return;
@@ -121,17 +124,33 @@ const SetPasswordModal = ({
             return;
         }
 
+        const weakMessage = friendlyWeakPasswordMessage(error, password);
+        if (weakMessage) {
+            toast({ title: "Please choose a stronger password", description: weakMessage, variant: "destructive" });
+            return;
+        }
         toast({ title: "Couldn't set password", description: error.message, variant: "destructive" });
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setAttempted(true);
+        if (!isPasswordStrongEnough(password)) {
+            toast({
+                title: "Your password needs a little more",
+                description: describeMissingRules(password),
+                variant: "destructive",
+            });
+            document.getElementById("set-password")?.focus();
+            return;
+        }
         if (password !== confirmPassword) {
             toast({
                 title: "Passwords do not match",
-                description: "Please make sure your passwords match.",
+                description: "Type the same password in both boxes.",
                 variant: "destructive",
             });
+            document.getElementById("set-password-confirm")?.focus();
             return;
         }
         setLoading(true);
@@ -167,11 +186,12 @@ const SetPasswordModal = ({
                             <Input
                                 id="set-password"
                                 type={showPassword ? "text" : "password"}
-                                placeholder={`Min. ${MIN_LENGTH} characters`}
+                                placeholder="Create a password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
-                                minLength={MIN_LENGTH}
+                                autoComplete="new-password"
+                                aria-describedby="set-password-rules"
                                 autoFocus
                                 className="pr-11"
                             />
@@ -185,6 +205,7 @@ const SetPasswordModal = ({
                                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                             </button>
                         </div>
+                        <PasswordChecklist id="set-password-rules" tone="light" password={password} showErrors={attempted} />
                     </div>
 
                     <div className="space-y-2">
@@ -192,12 +213,13 @@ const SetPasswordModal = ({
                         <Input
                             id="set-password-confirm"
                             type={showPassword ? "text" : "password"}
-                            placeholder="Re-enter password"
+                            placeholder="Type it again"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             required
-                            minLength={MIN_LENGTH}
+                            autoComplete="new-password"
                         />
+                        <PasswordMatchHint tone="light" password={password} confirmPassword={confirmPassword} showErrors={attempted} />
                     </div>
 
                     {needsCode && (

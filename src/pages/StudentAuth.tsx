@@ -17,9 +17,12 @@ import EmailVerificationModal from "@/components/EmailVerificationModal";
 import ForgotPasswordModal from "@/components/ForgotPasswordModal";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
 import OnboardingModal from "@/components/OnboardingModal";
+import { PasswordChecklist, PasswordMatchHint } from "@/components/PasswordChecklist";
+import { describeMissingRules, friendlyWeakPasswordMessage, isPasswordStrongEnough } from "@/lib/passwordRules";
 import SEO from "@/components/SEO";
 import { completeGoogleAuth } from "@/lib/googleAuth";
 import { isOAuthLanding } from "@/lib/oauthLanding";
+import { safeReturnTo } from "@/lib/authReturnIntent";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +40,8 @@ const StudentAuth = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Set by the first "Create account" click: unmet rules then turn red.
+  const [signupAttempted, setSignupAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
@@ -48,9 +53,13 @@ const StudentAuth = () => {
   const [authTab, setAuthTab] = useState(defaultTab);
   const signupEmailRef = useRef<HTMLInputElement>(null);
   const isExamSubmit = searchParams.get("trigger") === "exam_submit";
-  // Same-origin relative paths only ("/x" but not "//host") — guards against open redirects.
+  // Same-origin relative paths only, via the one shared rule (the Google
+  // button and the custom-tests pages check with it too). "/x" passes, query
+  // and all; "//host", "/\host" and "/<tab>/host" do not: browsers read the
+  // last two as "//host", and React Router hands such paths to
+  // window.location, which made the old startsWith checks an open redirect.
   const rawReturnTo = searchParams.get("returnTo");
-  const returnTo = rawReturnTo && rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : null;
+  const returnTo = safeReturnTo(rawReturnTo) ?? null;
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Full-screen overlay while pending exam attempts are being written (4-5s).
   const [savingResults, setSavingResults] = useState(false);
@@ -195,19 +204,29 @@ const StudentAuth = () => {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    if (password !== confirmPassword) {
-      toast({ title: "Passwords do not match", description: "Please make sure your passwords match.", variant: "destructive" });
-      setLoading(false);
+    setSignupAttempted(true);
+    // Checked here, before Supabase, so the answer names exactly what to add.
+    if (!isPasswordStrongEnough(password)) {
+      toast({ title: "Your password needs a little more", description: describeMissingRules(password), variant: "destructive" });
+      document.getElementById("signup-password")?.focus();
       return;
     }
+    if (password !== confirmPassword) {
+      toast({ title: "Passwords do not match", description: "Type the same password in both boxes.", variant: "destructive" });
+      document.getElementById("signup-confirm-password")?.focus();
+      return;
+    }
+    setLoading(true);
     const { data, error } = await supabase.auth.signUp({
       email, password,
       options: { emailRedirectTo: `${window.location.origin}/verified`, data: { user_type: "student" } },
     });
     if (error) {
+      const weakMessage = friendlyWeakPasswordMessage(error, password);
       if (error.message.includes("already registered") || error.message.includes("User already exists")) {
         toast({ title: "Account already exists", description: "Please log in instead." });
+      } else if (weakMessage) {
+        toast({ title: "Please choose a stronger password", description: weakMessage, variant: "destructive" });
       } else {
         toast({ title: "Sign up failed", description: error.message, variant: "destructive" });
       }
@@ -240,6 +259,7 @@ const StudentAuth = () => {
     setEmail("");
     setPassword("");
     setConfirmPassword("");
+    setSignupAttempted(false);
     setAuthTab("signup");
     // The signup panel is unmounted while the sign-in tab is showing, so the
     // input does not exist until the tab switch has rendered.
@@ -508,24 +528,28 @@ const StudentAuth = () => {
                   <div className="space-y-1.5">
                     <Label htmlFor="signup-password" className="text-white/60 text-xs font-semibold tracking-wide uppercase">Password</Label>
                     <div className="relative">
-                      <Input id="signup-password" type={showPassword ? "text" : "password"} placeholder="Min. 6 characters" value={password} onChange={e => setPassword(e.target.value)} required minLength={6}
+                      <Input id="signup-password" type={showPassword ? "text" : "password"} placeholder="Create a password" value={password} onChange={e => setPassword(e.target.value)} required
+                        autoComplete="new-password" aria-describedby="signup-password-rules"
                         className="bg-white/[0.05] border-white/[0.09] text-white placeholder:text-white/20 focus-visible:border-[#0EA5E9]/60 focus-visible:ring-[#0EA5E9]/10 rounded-xl h-11 pr-11" />
                       <button type="button" tabIndex={-1} onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors">
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+                    <PasswordChecklist id="signup-password-rules" password={password} showErrors={signupAttempted} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="signup-confirm-password" className="text-white/60 text-xs font-semibold tracking-wide uppercase">Confirm Password</Label>
                     <div className="relative">
-                      <Input id="signup-confirm-password" type={showConfirmPassword ? "text" : "password"} placeholder="Re-enter password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={6}
+                      <Input id="signup-confirm-password" type={showConfirmPassword ? "text" : "password"} placeholder="Type it again" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required
+                        autoComplete="new-password"
                         className="bg-white/[0.05] border-white/[0.09] text-white placeholder:text-white/20 focus-visible:border-[#0EA5E9]/60 focus-visible:ring-[#0EA5E9]/10 rounded-xl h-11 pr-11" />
                       <button type="button" tabIndex={-1} onClick={() => setShowConfirmPassword(v => !v)} aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/70 transition-colors">
                         {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+                    <PasswordMatchHint password={password} confirmPassword={confirmPassword} showErrors={signupAttempted} />
                   </div>
                   <button type="submit" disabled={loading || googleLoading}
                     className="w-full h-11 mt-2 rounded-xl bg-[#0EA5E9] hover:bg-[#0284C7] text-white font-semibold text-sm shadow-lg shadow-[#0EA5E9]/25 hover:-translate-y-[1px] transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2">

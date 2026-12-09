@@ -677,13 +677,14 @@ await test("config.toml turns the gateway check off for this function only", () 
   const at = toml.indexOf("[functions.topic-tagger]");
   ok(at >= 0, "config.toml has no [functions.topic-tagger] block");
   ok(/^\s*verify_jwt = false\b/.test(toml.slice(at + "[functions.topic-tagger]".length, at + 80)), "pg_cron cannot present a JWT: verify_jwt must be false here");
-  for (const block of ["[functions.ai-pdf-import]", "[functions.parse-pdf]"]) {
+  for (const block of ["[functions.ai-pdf-import]"]) {
     const i = toml.indexOf(block);
     ok(i >= 0 && toml.slice(i, i + 80).includes("verify_jwt = true"), `${block} must keep its gateway check`);
   }
-  // Four blocks: parse-pdf, ai-pdf-import, topic-tagger, and (since the exam
-  // groups feature) exam-group-suggest, which has its own suite.
-  eq((toml.match(/^\[functions\./gm) ?? []).length, 4, "one block was appended by the tagger and one by exam-group-suggest; nothing else changed");
+  // Three blocks: ai-pdf-import, topic-tagger, and (since the exam groups
+  // feature) exam-group-suggest, which has its own suite. parse-pdf's block
+  // went with the function on 2026-12-09.
+  eq((toml.match(/^\[functions\./gm) ?? []).length, 3, "one block was appended by the tagger and one by exam-group-suggest; nothing else changed");
   ok(/#[^\n]*x-tagger-secret/.test(toml.slice(0, at)), "the block's comment says how a request is authenticated instead");
 });
 

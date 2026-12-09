@@ -165,11 +165,15 @@ test("SHARE_CODE_LENGTH still matches the column default", () => {
 console.log("\n[2] a wrong code is an answer, not an exception");
 
 test("the typed-code lookup uses maybeSingle", () => {
+  // Since 20261209020000 both lookups go through findLiveExamByCode (the
+  // get_live_exam_by_share_code function, falling back to the old read).
   const fn = SERVICE.split("export async function lookupLiveExamByShareCode")[1] || "";
-  assert(fn, "lookupLiveExamByShareCode must exist");
+  const finder = SERVICE.split("async function findLiveExamByCode")[1]?.split("export async function")[0] || "";
+  assert(fn && finder, "lookupLiveExamByShareCode and findLiveExamByCode must exist");
+  assert(/findLiveExamByCode\(code\)/.test(fn.slice(0, 900)), "the box asks the shared finder");
   assert(
-    /\.maybeSingle\(\)/.test(fn.slice(0, 900)),
-    "`.single()` raises PGRST116 on zero rows — the box would report a database string for a typo"
+    (finder.match(/\.maybeSingle\(\)/g) || []).length === 2 && !/\.single\(\)/.test(finder),
+    "a .single() raises PGRST116 on zero rows: the box would report a database string for a typo"
   );
 });
 
@@ -179,7 +183,7 @@ test("it normalises before it queries, and never queries rubbish", () => {
     /normalizeShareCode\(shareCode\)/.test(fn) && /code\.length !== SHARE_CODE_LENGTH\) return null/.test(fn),
     "a partial code must cost nothing; a link must be accepted"
   );
-  assert(/\.eq\("share_code", code\)/.test(fn), "the normalised code is what gets matched");
+  assert(/findLiveExamByCode\(code\)/.test(fn), "the normalised code is what gets matched");
 });
 
 test("a genuine failure still throws — 'offline' must not read as 'wrong code'", () => {
@@ -192,7 +196,10 @@ test("the join path's throwing lookup is left exactly as it was", () => {
   // toast. Softening that function to return null would turn a bad share link
   // into a blank screen with no message at all.
   const fn = SERVICE.split("export async function fetchLiveExamByShareCode")[1] || "";
-  assert(/\.single\(\)/.test(fn.slice(0, 400)), "the URL path keeps .single()");
+  assert(
+    /if \(error\) throw error;/.test(fn.slice(0, 400)) && /if \(!data\) throw new Error\(/.test(fn.slice(0, 400)),
+    "the URL path still throws, on a failure and on an unknown code"
+  );
   assert(
     /fetchLiveExamByShareCode/.test(STUDENT),
     "the student page still uses it — this is the function the dialog deliberately does not reuse"

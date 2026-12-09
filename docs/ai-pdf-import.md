@@ -578,9 +578,9 @@ just `index.ts`, so an invariant stays covered when code moves between modules.
 * **The dialog's copy is now pessimistic.** It still says 3.5 Flash takes
   "usually 2–3 min" and that 2.5 Flash is for short papers. Both were true of
   the single pass. The frontend was deliberately left untouched.
-* **The old `parse-pdf` function** still exists behind the CreateExamDialog
-  "upload PDF" path and the "Parse with AI" tab. It now requires a JWT but
-  still trusts its caller for `sectionId`. Remove or rewrite it.
+* **The old `parse-pdf` function** was removed on 2026-12-09, together with
+  the hidden "Parse with AI" block and the unused CreateExamDialog PDF path.
+  This importer is the only PDF path.
 * **Per-question numeric cross-check** against the PDF text layer (the check
   used in the September evaluation) is not run in-app yet. It would flag the
   2.5 Flash digit errors automatically.

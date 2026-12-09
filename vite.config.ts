@@ -52,7 +52,10 @@ const VENDOR_GROUPS: Array<{ name: string; test: RegExp }> = [
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
-    host: "::",
+    // This laptop only. "::" let anyone on the same Wi-Fi open the dev server
+    // (security runbook item 5, 2026-12-09). To try it on a phone on purpose:
+    // npm run dev -- --host
+    host: "localhost",
     port: 8080,
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
