@@ -15,13 +15,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip as HintTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 // The admin console (this page and the lazily loaded panels under
 // components/admin) is the ONLY caller of sonner toasts, so the sonner
 // <Toaster> mounts here (both render roots below) rather than in App — keeping
 // the library out of the entry chunk every visitor downloads.
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
-import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox, ListTree, Tags } from "lucide-react";
+import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox, ListTree, Tags, Info } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -32,6 +33,7 @@ import { getVerificationTier } from "@/lib/verification";
 import SEO from "@/components/SEO";
 import ExamCategoriesPanel from "@/components/admin/ExamCategoriesPanel";
 import ExamGroupsPanel from "@/components/admin/ExamGroupsPanel";
+import CustomTestsSettings from "@/components/admin/CustomTestsSettings";
 // Compares SHA-256 digests, so no operator address ships in the bundle. The
 // check is cosmetic — every RPC re-authorises server-side. See lib/adminRoute.ts.
 import { isAdminEmail } from "@/lib/adminRoute";
@@ -61,7 +63,7 @@ type ExamStatusFilter = 'all' | 'published' | 'unpublished';
 type TrendRange = 'month' | 'year';
 type TimeFilter = { type: 'active' | 'signup'; start: Date; end: Date; label: string };
 type UserSortField = 'created_at' | 'email' | 'user_type' | 'activity' | 'last_login';
-type ExamSortField = 'name' | 'username' | 'created_at' | 'status';
+type ExamSortField = 'name' | 'username' | 'created_at' | 'status' | 'attempted' | 'completed' | 'avg_time';
 type SeriesKey = 'all' | 'student' | 'creator';
 type TrendPoint = { label: string; day?: string; month?: string } & Record<SeriesKey, number>;
 
@@ -786,6 +788,141 @@ const PublishedState = ({ published }: { published: boolean }) => (
     </span>
 );
 
+// ─── Exam completion ────────────────────────────────────────────────────────
+
+// admin_get_exam_completion_stats, keyed by exam id. An exam nobody has sat
+// has no entry. Before the migration is pasted the call fails and the three
+// columns show "—".
+const COMPLETION_STATS_MIGRATION = "20261205000000_admin_exam_completion_stats.sql";
+
+// attempted: students who answered a question or submitted. students: those
+// who finished. The same SQL helper decides both, so students <= attempted.
+// started_seconds: time across every sitting that was sat, finished or not.
+type ExamCompletion = { attempted: number; students: number; completions: number; total_seconds: number; started_seconds: number };
+
+// admin_get_exam_attempters: the students behind "Attempted".
+type ExamAttempter = {
+    user_id: string;
+    email: string | null;
+    username: string | null;
+    full_name: string | null;
+    sittings: number;
+    completions: number;
+    last_attempted_at: string;
+};
+
+// "1h 05m", "22m 30s", "45s".
+const formatSpan = (seconds: number) => {
+    const s = Math.max(0, Math.round(seconds));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+    if (m > 0) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+    return `${s}s`;
+};
+
+// The admin's formula, as asked: total time ÷ students who completed. A retake
+// adds its time to the total but not a second student.
+const avgExamSeconds = (c?: ExamCompletion) =>
+    c && c.students > 0 ? c.total_seconds / c.students : null;
+
+const CompletionFormula = ({ stats }: { stats?: ExamCompletion }) => {
+    const avg = avgExamSeconds(stats);
+    if (!stats || avg === null) {
+        return <p>No student has finished this exam yet.</p>;
+    }
+    const retakes = stats.completions - stats.students;
+    return (
+        <div className="space-y-1.5">
+            <p className="font-semibold">Avg. time = total time ÷ students who completed</p>
+            <p className="tabular-nums">
+                {formatSpan(stats.total_seconds)} ÷ {formatCount(stats.students)} = {formatSpan(avg)}
+            </p>
+            <p className="text-muted-foreground">
+                Completed means the student submitted the last section.
+                {retakes > 0 && ` Includes ${formatCount(retakes)} ${retakes === 1 ? 'retake' : 'retakes'} in the total time.`}
+                {' '}The creator's own attempts are not counted.
+            </p>
+        </div>
+    );
+};
+
+// Hover or keyboard focus. Phones get the same text in a popover, because a
+// tooltip never opens on a tap. Its own provider, so the page does not lean on
+// the one App mounts.
+const CompletionTip = ({ stats, children }: { stats?: ExamCompletion; children: ReactNode }) => (
+    <TooltipProvider delayDuration={150}>
+        <HintTooltip>
+            <TooltipTrigger asChild>
+                <button
+                    type="button"
+                    className="cursor-help rounded tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    {children}
+                </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-[280px] text-xs">
+                <CompletionFormula stats={stats} />
+            </TooltipContent>
+        </HintTooltip>
+    </TooltipProvider>
+);
+
+// The Exam library card's time rows, across all exams. A student counts once
+// per exam they started, so starters is the sum of each exam's "Attempted".
+type LibraryTime = { seconds: number; starters: number };
+
+const LibraryTimeFormula = ({ time, total }: { time: LibraryTime; total?: boolean }) => {
+    const note = (
+        <p className="text-muted-foreground">
+            Started means the student answered at least one question or submitted.
+            Unfinished attempts count the time spent so far. The creator's own attempts are not counted.
+        </p>
+    );
+    if (total) {
+        return (
+            <div className="space-y-1.5">
+                <p className="font-semibold">Total time spent = time of every started attempt, all exams added up</p>
+                <p className="tabular-nums">{formatSpan(time.seconds)}</p>
+                {note}
+            </div>
+        );
+    }
+    if (time.starters === 0) {
+        return <p>No student has started an exam yet.</p>;
+    }
+    return (
+        <div className="space-y-1.5">
+            <p className="font-semibold">Avg. time per student = total time spent ÷ students who started</p>
+            <p className="tabular-nums">
+                {formatSpan(time.seconds)} ÷ {formatCount(time.starters)} = {formatSpan(time.seconds / time.starters)}
+            </p>
+            <p className="text-muted-foreground">
+                A student counts once for each exam they started. A retake adds its time but not another student.
+            </p>
+            {note}
+        </div>
+    );
+};
+
+// A tap opens it on phones and desktops alike, so it is a popover, not a tooltip.
+const LibraryTimeValue = ({ time, total, children }: { time: LibraryTime; total?: boolean; children: ReactNode }) => (
+    <Popover>
+        <PopoverTrigger asChild>
+            <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded font-medium tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                {children}
+                <Info className="h-3.5 w-3.5 text-muted-foreground" aria-label="How this is worked out" />
+            </button>
+        </PopoverTrigger>
+        <PopoverContent side="top" align="end" className="w-72 p-3 text-xs">
+            <LibraryTimeFormula time={time} total={total} />
+        </PopoverContent>
+    </Popover>
+);
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 const AdminDashboard = () => {
@@ -800,6 +937,16 @@ const AdminDashboard = () => {
     const [loginError, setLoginError] = useState("");
     const [stats, setStats] = useState<{ total_students: number; total_creators: number } | null>(null);
     const [exams, setExams] = useState<any[]>([]);
+    // null until loaded; also null when the migration is missing (then
+    // completionStatsMissing says so) or the load failed (its toast says so).
+    const [completionStats, setCompletionStats] = useState<Record<string, ExamCompletion> | null>(null);
+    const [completionStatsMissing, setCompletionStatsMissing] = useState(false);
+
+    // "Attempted" popup: the students who sat one exam.
+    const [attemptersOpen, setAttemptersOpen] = useState(false);
+    const [attemptersLoading, setAttemptersLoading] = useState(false);
+    const [attemptersExam, setAttemptersExam] = useState<any>(null);
+    const [attemptersData, setAttemptersData] = useState<ExamAttempter[]>([]);
 
     // Shell State
     const [section, setSectionState] = useState<Section>(sectionFromHash);
@@ -920,7 +1067,7 @@ const AdminDashboard = () => {
 
     /** Every fetcher reports its own failure, so one bad RPC never blanks the rest. */
     const loadDashboard = async () => {
-        await Promise.allSettled([fetchStats(), fetchExams(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
+        await Promise.allSettled([fetchStats(), fetchExams(), fetchCompletionStats(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
         setDataLoaded(true);
         setLastUpdated(new Date());
     };
@@ -953,6 +1100,24 @@ const AdminDashboard = () => {
         } catch (error: any) {
             console.error("Error fetching exams:", error);
             toast.error("Failed to load exams list");
+        }
+    };
+
+    const fetchCompletionStats = async () => {
+        try {
+            const { data, error } = await (supabase.rpc as any)('admin_get_exam_completion_stats');
+            if (error) throw error;
+            setCompletionStats((data || {}) as Record<string, ExamCompletion>);
+            setCompletionStatsMissing(false);
+        } catch (error: any) {
+            setCompletionStats(null);
+            // Not pasted yet is expected, not an error: the columns say what they need.
+            if (/does not exist|schema cache|could not find the function/i.test(error?.message || "")) {
+                setCompletionStatsMissing(true);
+                return;
+            }
+            console.error("Error fetching completion stats:", error);
+            toast.error("Failed to load exam completion stats");
         }
     };
 
@@ -1230,6 +1395,16 @@ const AdminDashboard = () => {
         };
     }, [exams, users]);
 
+    // null until the completion stats load (or while their migration is unpasted).
+    const libraryTime = useMemo<LibraryTime | null>(() => {
+        if (!completionStats) return null;
+        const all = Object.values(completionStats);
+        return {
+            seconds: all.reduce((sum, c) => sum + (Number(c.started_seconds) || 0), 0),
+            starters: all.reduce((sum, c) => sum + (Number(c.attempted) || 0), 0),
+        };
+    }, [completionStats]);
+
     const handleToggleVerified = async (user: any) => {
         try {
             const { data, error } = await (supabase.rpc as any)('admin_toggle_verified', {
@@ -1358,6 +1533,29 @@ const AdminDashboard = () => {
         }
     };
 
+    const handleViewAttempters = async (exam: any) => {
+        setAttemptersExam(exam);
+        setAttemptersOpen(true);
+        setAttemptersLoading(true);
+        setAttemptersData([]);
+        try {
+            const { data, error } = await (supabase.rpc as any)('admin_get_exam_attempters', {
+                target_exam_id: exam.id,
+            });
+            if (error) throw error;
+            setAttemptersData(data || []);
+        } catch (error: any) {
+            console.error("Error fetching exam attempters:", error);
+            const message = /does not exist|schema cache|could not find the function/i.test(error?.message || "")
+                ? `Apply ${COMPLETION_STATS_MIGRATION} first`
+                : error?.message || "Failed to load who attempted this exam";
+            toast.error(message);
+            setAttemptersOpen(false);
+        } finally {
+            setAttemptersLoading(false);
+        }
+    };
+
     const handleViewCreated = (user: any) => {
         setActivityUser(user);
         setActivityMode('created');
@@ -1465,6 +1663,8 @@ const AdminDashboard = () => {
         setLastUpdated(null);
         setStats(null);
         setExams([]);
+        setCompletionStats(null);
+        setCompletionStatsMissing(false);
         setUsers([]);
         setCategories([]);
         setGroups([]);
@@ -1549,18 +1749,28 @@ const AdminDashboard = () => {
                 if (examSortField === 'created_at') {
                     return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * order;
                 }
+                if (examSortField === 'attempted') {
+                    return ((completionStats?.[a.id]?.attempted ?? 0) - (completionStats?.[b.id]?.attempted ?? 0)) * order;
+                }
+                if (examSortField === 'completed') {
+                    return ((completionStats?.[a.id]?.students ?? 0) - (completionStats?.[b.id]?.students ?? 0)) * order;
+                }
+                if (examSortField === 'avg_time') {
+                    // Unfinished exams have no average; they sort below any real one.
+                    return ((avgExamSeconds(completionStats?.[a.id]) ?? -1) - (avgExamSeconds(completionStats?.[b.id]) ?? -1)) * order;
+                }
                 const aVal = (a[examSortField] || '').toString().toLowerCase();
                 const bVal = (b[examSortField] || '').toString().toLowerCase();
                 return aVal < bVal ? -order : aVal > bVal ? order : 0;
             });
-    }, [examsInScope, filter, examCategory, examSortField, examSortOrder]);
+    }, [examsInScope, filter, examCategory, examSortField, examSortOrder, completionStats]);
 
     const toggleExamSort = (field: ExamSortField) => {
         if (examSortField === field) {
             setExamSortOrder(examSortOrder === 'asc' ? 'desc' : 'asc');
         } else {
             setExamSortField(field);
-            setExamSortOrder(field === 'created_at' ? 'desc' : 'asc');
+            setExamSortOrder(field === 'created_at' || field === 'attempted' || field === 'completed' || field === 'avg_time' ? 'desc' : 'asc');
         }
     };
 
@@ -1793,6 +2003,24 @@ const AdminDashboard = () => {
             </DropdownMenuContent>
         </DropdownMenu>
     );
+
+    // The table's column header already says "Attempted"; the phone list needs the word.
+    const renderExamAttempted = (exam: any, labelled = false) => {
+        const count = completionStats?.[exam.id]?.attempted ?? 0;
+        const text = labelled ? `${formatCount(count)} attempted` : formatCount(count);
+        return count > 0 ? (
+            <button
+                type="button"
+                className="font-medium tabular-nums text-primary hover:underline"
+                title="See who attempted this exam"
+                onClick={() => handleViewAttempters(exam)}
+            >
+                {text}
+            </button>
+        ) : (
+            <span className="tabular-nums text-muted-foreground">{text}</span>
+        );
+    };
 
     const renderUserActivity = (user: any) => user.user_type === 'student' ? (
         (user.exams_attempted || 0) > 0 ? (
@@ -2096,6 +2324,30 @@ const AdminDashboard = () => {
                                             <div className="flex items-center justify-between gap-3">
                                                 <dt className="text-muted-foreground">Student attempts</dt>
                                                 <dd className="font-medium tabular-nums text-foreground">{formatCount(librarySummary.studentAttempts)}</dd>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <dt className="text-muted-foreground">Avg. time per student</dt>
+                                                {libraryTime ? (
+                                                    <dd>
+                                                        <LibraryTimeValue time={libraryTime}>
+                                                            {libraryTime.starters > 0 ? formatSpan(libraryTime.seconds / libraryTime.starters) : "—"}
+                                                        </LibraryTimeValue>
+                                                    </dd>
+                                                ) : (
+                                                    <dd className="text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</dd>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <dt className="text-muted-foreground">Total time spent</dt>
+                                                {libraryTime ? (
+                                                    <dd>
+                                                        <LibraryTimeValue time={libraryTime} total>
+                                                            {formatSpan(libraryTime.seconds)}
+                                                        </LibraryTimeValue>
+                                                    </dd>
+                                                ) : (
+                                                    <dd className="text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</dd>
+                                                )}
                                             </div>
                                         </dl>
                                     </>
@@ -2409,6 +2661,9 @@ const AdminDashboard = () => {
                                                     <SelectItem value="name:asc">Title A–Z</SelectItem>
                                                     <SelectItem value="username:asc">Creator A–Z</SelectItem>
                                                     <SelectItem value="status:desc">Published first</SelectItem>
+                                                    {completionStats && <SelectItem value="attempted:desc">Most attempted</SelectItem>}
+                                                    {completionStats && <SelectItem value="completed:desc">Most completed</SelectItem>}
+                                                    {completionStats && <SelectItem value="avg_time:desc">Longest avg. time</SelectItem>}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -2450,6 +2705,9 @@ const AdminDashboard = () => {
                                                     <SortHeader label="Exam" active={examSortField === 'name'} order={examSortOrder} onClick={() => toggleExamSort('name')} className="pl-5" />
                                                     <SortHeader label="Creator" active={examSortField === 'username'} order={examSortOrder} onClick={() => toggleExamSort('username')} />
                                                     <SortHeader label="Created" active={examSortField === 'created_at'} order={examSortOrder} onClick={() => toggleExamSort('created_at')} />
+                                                    <SortHeader label="Attempted" title="Students who answered at least one question or submitted — click a number to see who" active={examSortField === 'attempted'} order={examSortOrder} onClick={() => toggleExamSort('attempted')} />
+                                                    <SortHeader label="Completed" title="Students who submitted the last section" active={examSortField === 'completed'} order={examSortOrder} onClick={() => toggleExamSort('completed')} />
+                                                    <SortHeader label="Avg. time" title="Total time ÷ students who completed" active={examSortField === 'avg_time'} order={examSortOrder} onClick={() => toggleExamSort('avg_time')} />
                                                     <SortHeader label="Status" active={examSortField === 'status'} order={examSortOrder} onClick={() => toggleExamSort('status')} />
                                                     <th scope="col" className="w-16 px-4 py-3"><span className="sr-only">Preview</span></th>
                                                 </tr>
@@ -2468,6 +2726,29 @@ const AdminDashboard = () => {
                                                             <p className="truncate text-xs text-muted-foreground">{userById.get(exam.user_id)?.email || ""}</p>
                                                         </td>
                                                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{formatDay(exam.created_at)}</td>
+                                                        {completionStats ? (
+                                                            <>
+                                                                <td className="whitespace-nowrap px-4 py-3">
+                                                                    {renderExamAttempted(exam)}
+                                                                </td>
+                                                                <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
+                                                                    <CompletionTip stats={completionStats[exam.id]}>
+                                                                        {formatCount(completionStats[exam.id]?.students ?? 0)}
+                                                                    </CompletionTip>
+                                                                </td>
+                                                                <td className="whitespace-nowrap px-4 py-3 text-foreground">
+                                                                    <CompletionTip stats={completionStats[exam.id]}>
+                                                                        {avgExamSeconds(completionStats[exam.id]) === null ? "—" : formatSpan(avgExamSeconds(completionStats[exam.id])!)}
+                                                                    </CompletionTip>
+                                                                </td>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <td className="px-4 py-3 text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</td>
+                                                                <td className="px-4 py-3 text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</td>
+                                                                <td className="px-4 py-3 text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</td>
+                                                            </>
+                                                        )}
                                                         <td className="px-4 py-3">
                                                             <div className="flex items-center gap-3">
                                                                 <Switch
@@ -2508,6 +2789,27 @@ const AdminDashboard = () => {
                                                     Created {formatDay(exam.created_at)}
                                                     {exam.exam_category?.trim() && ` · ${tidyCategory(exam.exam_category)}`}
                                                 </p>
+                                                {completionStats && (
+                                                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
+                                                        {renderExamAttempted(exam, true)}
+                                                        <span className="text-muted-foreground" aria-hidden="true">·</span>
+                                                        <Popover>
+                                                            <PopoverTrigger asChild>
+                                                                <button
+                                                                    type="button"
+                                                                    className="inline-flex items-center gap-1 rounded tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                >
+                                                                    {formatCount(completionStats[exam.id]?.students ?? 0)} completed
+                                                                    {avgExamSeconds(completionStats[exam.id]) !== null && ` · avg ${formatSpan(avgExamSeconds(completionStats[exam.id])!)}`}
+                                                                    <Info className="h-3.5 w-3.5 text-muted-foreground" aria-label="How this is worked out" />
+                                                                </button>
+                                                            </PopoverTrigger>
+                                                            <PopoverContent side="top" className="w-72 p-3 text-xs">
+                                                                <CompletionFormula stats={completionStats[exam.id]} />
+                                                            </PopoverContent>
+                                                        </Popover>
+                                                    </div>
+                                                )}
                                                 <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2">
                                                     <div className="flex items-center gap-3">
                                                         <Switch
@@ -2634,6 +2936,10 @@ const AdminDashboard = () => {
                                     </div>
                                 </div>
                             </Panel>
+
+                            {/* Custom tests — the switch and limits for tests students
+                                build. Loads by itself; names its migration until pasted. */}
+                            <CustomTestsSettings />
                             </div>
 
                             <ExamGroupsPanel
@@ -2783,6 +3089,62 @@ const AdminDashboard = () => {
                                     ))}
                                 </Tabs>
                             )}
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Exam Attempters Dialog (who sat one exam) */}
+            <Dialog open={attemptersOpen} onOpenChange={setAttemptersOpen}>
+                <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-2xl sm:w-full">
+                    <DialogHeader className="pr-6 text-left">
+                        <DialogTitle>Who attempted</DialogTitle>
+                        <DialogDescription>
+                            {attemptersExam?.name || "Untitled Exam"}
+                            {!attemptersLoading && ` — ${formatCount(attemptersData.length)} ${attemptersData.length === 1 ? 'student' : 'students'}`}
+                        </DialogDescription>
+                        <p className="text-xs text-muted-foreground/80">
+                            Students who answered at least one question or submitted. The creator's own attempts are not counted.
+                        </p>
+                    </DialogHeader>
+
+                    {attemptersLoading ? (
+                        <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Loading students...
+                        </div>
+                    ) : attemptersData.length === 0 ? (
+                        <p className="text-center text-muted-foreground py-10 text-sm">
+                            No one has attempted this exam yet.
+                        </p>
+                    ) : (
+                        <div className="max-h-[60vh] overflow-y-auto pr-1 divide-y divide-border/60">
+                            {attemptersData.map((person) => {
+                                const name = person.full_name?.trim() || person.username || person.email || "Unknown";
+                                const finished = person.completions > 0;
+                                return (
+                                    <div key={person.user_id} className="py-3 flex items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium text-foreground truncate" title={name}>{name}</p>
+                                            {person.email && name !== person.email && (
+                                                <p className="text-xs text-muted-foreground truncate" title={person.email}>{person.email}</p>
+                                            )}
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                {person.sittings > 1 ? `${person.sittings} times · last ` : ''}
+                                                {formatDay(person.last_attempted_at)}
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={cn(
+                                                "shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                                                finished ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-muted text-muted-foreground ring-border"
+                                            )}
+                                        >
+                                            {finished ? 'Completed' : 'Not finished'}
+                                        </span>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </DialogContent>

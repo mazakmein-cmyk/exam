@@ -64,7 +64,6 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
   const [newSectionName, setNewSectionName] = useState("");
   const [newSectionTime, setNewSectionTime] = useState("");
   const [loading, setLoading] = useState(false);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
   const { toast } = useToast();
 
   // Which language the text fields here are being written in. This dialog has no
@@ -120,190 +119,6 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
 
   const removeSection = (id: string) => {
     setSections(sections.filter((s) => s.id !== id));
-  };
-
-  const handlePdfUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (file.type !== "application/pdf") {
-      toast({
-        title: "Invalid file",
-        description: "Please upload a PDF file",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!examName) {
-      toast({
-        title: "Exam name required",
-        description: "Please enter an exam name before uploading PDF",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (sections.length === 0) {
-      toast({
-        title: "Add sections first",
-        description: "Please add at least one section before uploading PDF",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (needsPaperYear && normalizePaperYear(paperYear) === null) {
-      toast({
-        title: "Year required",
-        description: "Please pick the year this previous year paper is from.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      setUploadingPdf(true);
-
-      toast({
-        title: "Uploading PDF",
-        description: "Please wait while we upload and parse your exam...",
-      });
-
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        throw new Error("Not authenticated");
-      }
-
-      // Paper type rides along only where the column exists — naming a column
-      // PostgREST has not seen fails the WHOLE insert, and losing an exam over
-      // an unapplied migration is not a trade worth making. A creator without
-      // the grant always sends the default.
-      const paperTypePatch = await paperTypeInsertPatch(
-        canSetPaperType ? paperType : DEFAULT_PAPER_TYPE
-      );
-      // Gated on its own, later migration — see paperTypeSettings.ts. Resolves
-      // to null unless the paper is actually a PYQ.
-      const paperYearPatch = await paperYearInsertPatch(
-        canSetPaperType ? paperType : DEFAULT_PAPER_TYPE,
-        paperYear
-      );
-
-      // Create exam first
-      const { data: exam, error: examError } = await supabase
-        .from("exams")
-        .insert({
-          ...paperTypePatch,
-          ...paperYearPatch,
-          user_id: user.id,
-          name: examName,
-          description: examDescription || null,
-          instruction: generalInstruction || null,
-          exam_instruction: examSpecificInstruction || null,
-          // Keyed by the language the text was actually written in. Hardcoding
-          // "en" here buried a Hindi-only exam's text under a key its editor
-          // never reads — the hi tab rendered empty while the DB held the text.
-          description_translations: examDescription ? { [instructionLang]: examDescription } : {},
-          instruction_translations: generalInstruction ? { [instructionLang]: generalInstruction } : {},
-          exam_instruction_translations: examSpecificInstruction ? { [instructionLang]: examSpecificInstruction } : {},
-          exam_category: examCategory || null,
-          supported_languages: selectedLanguages,
-          primary_language: primaryLanguage,
-        })
-        .select()
-        .single();
-
-      if (examError) throw examError;
-
-      // Upload PDF to storage
-      const fileName = `${exam.id}/${Date.now()}-${file.name}`;
-      const { error: uploadError } = await supabase.storage
-        .from("exam-pdfs")
-        .upload(fileName, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from("exam-pdfs")
-        .getPublicUrl(fileName);
-
-      // Create sections for each language
-      for (const lang of selectedLanguages) {
-        const sectionsData = sections.map((section, index) => {
-          const groupId = `${section.id}`; // Use the client-generated ID as group identifier
-          return {
-            exam_id: exam.id,
-            name: section.name,
-            time_minutes: section.time_minutes,
-            sort_order: index,
-            language: lang,
-            section_group_id: groupId,
-            // Only assign PDF to the first language (English by default)
-            pdf_url: lang === selectedLanguages[0] ? publicUrl : null,
-            pdf_name: lang === selectedLanguages[0] ? file.name : null,
-            parsing_status: lang === selectedLanguages[0] ? "pending" : null,
-          };
-        });
-
-        const { data: createdSections, error: sectionsError } = await supabase
-          .from("sections")
-          .insert(sectionsData)
-          .select();
-
-        if (sectionsError) throw sectionsError;
-
-        // Only trigger PDF parsing for the first language
-        if (lang === selectedLanguages[0] && createdSections) {
-          let parsedCount = 0;
-          for (const section of createdSections) {
-            const { data: parseData, error: parseError } = await supabase.functions.invoke("parse-pdf", {
-              body: {
-                sectionId: section.id,
-                pdfUrl: publicUrl,
-              },
-            });
-
-            if (parseError) {
-              console.error("Parse-pdf error:", parseError);
-              toast({
-                title: "Parsing Error",
-                description: `Failed to parse PDF for ${section.name}: ${parseError.message}`,
-                variant: "destructive",
-              });
-            } else {
-              parsedCount++;
-            }
-          }
-
-          toast({
-            title: "Success!",
-            description: `Exam created! ${parsedCount}/${createdSections.length} sections parsed successfully.${selectedLanguages.length > 1 ? ` Remember to add content for other languages.` : ""}`,
-          });
-        }
-      }
-
-      setExamName("");
-      setExamCategory("");
-      setPaperType(DEFAULT_PAPER_TYPE);
-      setPaperYear("");
-      setExamDescription("");
-      setGeneralInstruction("");
-      setExamSpecificInstruction("");
-      setSelectedLanguages(["en"]);
-      setPrimaryLanguage("en");
-      setSections([]);
-      setUploadingPdf(false);
-      onOpenChange(false);
-      onExamCreated();
-    } catch (error: any) {
-      console.error("Error uploading PDF:", error);
-      toast({
-        title: "Error",
-        description: error.message || "Failed to upload PDF",
-        variant: "destructive",
-      });
-      setUploadingPdf(false);
-    }
   };
 
   const handleCreateExam = async () => {
@@ -809,7 +624,7 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
           <Button
             className="w-full"
             onClick={handleCreateExam}
-            disabled={loading || uploadingPdf || !examName}
+            disabled={loading || !examName}
           >
             {loading ? "Creating..." : "Create Exam"}
           </Button>

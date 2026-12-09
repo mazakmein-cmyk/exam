@@ -63,6 +63,7 @@ The owner confirmed applying `20260823000000`, `20260823010000`, `20260827000000
 | `20260841000000_clock_length_capped.sql` | `start_exam_clock` clamps the requested duration to the paper's own timing data (sections + whole-paper allowance + group overrides), with absent-schema guards |
 | `20260839000000_unicode_numeric_answer_match.sql` | NFC + plain-decimal canon in `mock_answer_norm` — Hindi IME variants and "5.0"="5" grade correctly on both graders (retires issue 16) |
 | `20260838000000_question_time_stats.sql` | `questions_visited` + `questions_answered` stamped at submit (honest speed tile + true Accuracy/Score split, retires issues 12 & 13) + `get_exam_question_time_stats` ("Avg time to solve correctly" on review). **Amended 2026-08-23 after first shipping — paste the CURRENT file (idempotent; re-paste is safe if an earlier version was applied).** Also requires `20260833000000`. |
+| `20261204000000_custom_tests.sql` | Custom tests: students build a test from the question bank (three tables, the `custom_test_*` and two `admin_custom_test_*` functions, the `custom_tests` row in `app_settings`). No Custom tab, no `/custom-tests` page and only the "needs" line on the admin card until pasted. Requires `20260828000000`, `20260843000000`, `20260918000000`, `20261129000000`, `20261202000000` first. See `docs/custom-tests.md` |
 
 `20260831000000` must be applied **before** `20260832000000`.
 `20260833000000` requires `20260828000000` first.

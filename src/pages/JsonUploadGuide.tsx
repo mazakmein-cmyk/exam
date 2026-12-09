@@ -546,7 +546,7 @@ const JsonUploadGuide = () => {
                 "Open your exam's edit page.",
                 <>
                   Click the <strong>⋮</strong> menu in the top-right corner, then{" "}
-                  <strong>Upload JSON</strong>.
+                  <strong>Paste from ChatGPT</strong>.
                 </>,
                 <>
                   Find the row for the language you just generated. It has two buttons:{" "}

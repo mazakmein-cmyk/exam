@@ -246,7 +246,8 @@ await test("category counts apply the status filter, not the category one", () =
 await test("the list applies both filters", () => {
   const block = ADMIN.slice(ADMIN.indexOf("const filteredExams = useMemo"), ADMIN.indexOf("const toggleExamSort"));
   assert(/matchesExamStatus\(e, filter\) && matchesExamCategory\(e, examCategory\)/.test(block), "filteredExams misses a filter");
-  assert(/\[examsInScope, filter, examCategory, examSortField, examSortOrder\]/.test(block), "filteredExams does not recompute when the category changes");
+  // completionStats may follow: the completed / avg. time sorts read it.
+  assert(/\[examsInScope, filter, examCategory, examSortField, examSortOrder(, completionStats)?\]/.test(block), "filteredExams does not recompute when the category changes");
 });
 
 await test("until the migration is pasted, the dropdown is disabled rather than guessing", () => {

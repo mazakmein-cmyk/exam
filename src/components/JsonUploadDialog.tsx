@@ -44,7 +44,6 @@ import {
   X,
   Copy,
   Info,
-  FileJson,
   Loader2,
   Pencil,
   Plus,
@@ -1448,12 +1447,12 @@ function LanguagePickerView({
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <FileJson className="h-5 w-5 text-primary" />
-          Upload JSON
+          <ClipboardPaste className="h-5 w-5 text-primary" />
+          Paste from ChatGPT
         </DialogTitle>
         <DialogDescription>
-          Paste the JSON your AI produced, or upload the .json file — one per language. Section
-          names in the JSON must match this exam's section names exactly.
+          Paste the reply ChatGPT (or any AI) gave you, or upload the .json file — one per
+          language. Section names in it must match this exam's section names exactly.
         </DialogDescription>
       </DialogHeader>
 

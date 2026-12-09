@@ -516,6 +516,7 @@ async function mountedSuite() {
       }
       if (q.rpc === "admin_get_all_users") return { data: page([]), error: null };
       if (q.rpc === "get_admin_stats") return { data: { total_students: 0, total_creators: 0 }, error: null };
+      if (q.rpc === "admin_get_exam_completion_stats") return { data: {}, error: null };
       if (q.rpc) return { data: null, error: { message: `unexpected rpc ${q.rpc}` } };
       if (this.settingsDown && ["exam_categories", "exam_groups", "exam_group_rules"].includes(q.table)) {
         return { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };

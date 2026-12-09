@@ -774,7 +774,15 @@ export default function AiPdfImportDialog({
   const acceptFile = (file: File | null | undefined) => {
     if (!file) return;
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      toast({ title: "PDF only", description: "Choose the exam paper as a PDF file.", variant: "destructive" });
+      // A Word file is the common miss, and the fix takes ten seconds in Word itself.
+      const isWord = /\.docx?$/i.test(file.name);
+      toast({
+        title: isWord ? "Save it as a PDF first" : "PDF only",
+        description: isWord
+          ? "This is a Word file. In Word, choose File → Save As → PDF, then upload that PDF here."
+          : "Choose the exam paper as a PDF file.",
+        variant: "destructive",
+      });
       return;
     }
     if (file.size > MAX_PDF_MB * 1024 * 1024) {
@@ -1244,6 +1252,11 @@ export default function AiPdfImportDialog({
                     </Button>
                   )}
                 </div>
+                {!pdfFile && (
+                  <p className="text-xs text-muted-foreground">
+                    Questions in Word? In Word, choose File → Save As → PDF, then upload that PDF here.
+                  </p>
+                )}
               </section>
 
               {/* Language */}

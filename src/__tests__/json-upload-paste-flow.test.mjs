@@ -230,7 +230,7 @@ await step("language row offers Paste JSON and Upload file, both enabled once se
   const file = buttonWithText("Upload file");
   assert(file, "Upload file button missing");
   assert(!paste.disabled && !file.disabled, "both buttons must be enabled when sections exist");
-  assert(/Paste the JSON your AI produced, or upload the \.json file/.test(bodyText()), "description names both routes");
+  assert(/Paste the reply ChatGPT \(or any AI\) gave you, or upload the \.json file/.test(bodyText()), "description names both routes");
 });
 
 await step("Paste JSON opens the paste view: focused textarea, section hints, Continue disabled", async () => {

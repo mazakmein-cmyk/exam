@@ -53,7 +53,10 @@ const OptimizedImage = ({ src, alt, className = "", priority = false }: Optimize
         onError={() => setHasError(true)}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
-        fetchPriority={priority ? "high" : "auto"}
+        // Lowercase, as the HTML attribute: React 18 does not know the camelCase
+        // prop and logged "React does not recognize the fetchPriority prop" on
+        // every question with a figure. Spread, because its types do not list it.
+        {...{ fetchpriority: priority ? "high" : "auto" }}
       />
     </div>
   );

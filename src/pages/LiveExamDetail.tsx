@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import SortableQuestionRow from "@/components/live/SortableQuestionRow";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, Play, Save, Trash2, Edit, Plus, Clock, MoreVertical, Share2, Globe, Radio, Check, ChevronDown, ChevronUp, Eye, FileText, Sparkles, Copy, Layers, Lock, FileJson, ListChecks, HelpCircle, AlertCircle, Image as ImageIcon, Upload, Download, X, BarChart, Table2 as TableIcon } from "lucide-react";
+import { ArrowLeft, Play, Save, Trash2, Edit, Plus, Clock, MoreVertical, Share2, Globe, Radio, Check, ChevronDown, ChevronUp, Eye, FileText, Sparkles, Copy, Layers, Lock, ClipboardPaste, ListChecks, HelpCircle, AlertCircle, Image as ImageIcon, Upload, Download, X, BarChart, Table2 as TableIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { TransliterateTextarea } from "@/components/TransliterateTextarea";
@@ -1856,8 +1856,8 @@ export default function LiveExamDetail() {
                   onClick={() => setShowJsonUploadDialog(true)}
                   disabled={sessionRunning}
                 >
-                  <FileJson className="mr-2 h-4 w-4" />
-                  Upload JSON
+                  <ClipboardPaste className="mr-2 h-4 w-4" />
+                  Paste from ChatGPT
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
                   <Copy className="mr-2 h-4 w-4" />

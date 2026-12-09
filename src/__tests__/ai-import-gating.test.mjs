@@ -82,6 +82,16 @@ test("the menu item renders only behind canUseAiImport", () => {
   const before = examDetail.slice(Math.max(0, i - 400), i);
   has(before, "{canUseAiImport && (", "menu item is not wrapped in the grant");
 });
+test("the Add Question tab offers the PDF import only behind canUseAiImport", () => {
+  const start = examDetail.indexOf('<TabsContent value="ai"');
+  if (start < 0) throw new Error("Import with AI tab missing");
+  const tab = examDetail.slice(start, examDetail.indexOf("</TabsContent>", start));
+  const opens = tab.indexOf("setShowAiImportDialog(true)");
+  if (opens < 0) throw new Error("tab does not open the PDF import");
+  has(tab.slice(0, opens), "{canUseAiImport ? (", "tab button is not wrapped in the grant");
+  has(tab, "setShowJsonUploadDialog(true)", "un-granted creators get no route in the tab");
+  lacks(tab, "Coming Soon", "the dead Coming Soon card is back");
+});
 test("the dialog mounts only behind canUseAiImport", () => {
   const i = examDetail.indexOf("<AiPdfImportDialog");
   if (i < 0) throw new Error("dialog not rendered");
@@ -481,14 +491,14 @@ test("the function contains no API key literal", () => {
 });
 
 console.log("\n3. The gateway check is on");
-test("ai-pdf-import and parse-pdf both require a JWT", () => {
+test("ai-pdf-import requires a JWT, and the old parse-pdf prototype is gone", () => {
   const block = (name) => {
     const i = config.indexOf(`[functions.${name}]`);
     if (i < 0) throw new Error(`no config block for ${name}`);
     return config.slice(i, i + 80);
   };
   has(block("ai-pdf-import"), "verify_jwt = true");
-  has(block("parse-pdf"), "verify_jwt = true");
+  if (config.includes("[functions.parse-pdf]")) throw new Error("parse-pdf was removed on 2026-12-09; its config block is back");
 });
 
 console.log("\n4. The admin console can flip it");

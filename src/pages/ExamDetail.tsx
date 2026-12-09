@@ -27,8 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, ArrowLeftRight, Save, Trash2, Upload, Download, Image as ImageIcon, FileText, ChevronDown, ChevronUp, Edit, Plus, Sparkles, MoreVertical, Share2, Copy, Eye, BarChart, X, Check, Globe, Lock, AlertCircle, Scale, FileJson, Layers, ListChecks, Loader2, HelpCircle, Hourglass, Ungroup, Table2 as TableIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, ArrowLeftRight, Save, Trash2, Upload, Download, Image as ImageIcon, FileText, ChevronDown, ChevronUp, Edit, Plus, Sparkles, MoreVertical, Share2, Copy, Eye, BarChart, X, Check, Globe, Lock, AlertCircle, Scale, ClipboardPaste, Layers, ListChecks, Loader2, HelpCircle, Hourglass, Ungroup, Table2 as TableIcon } from "lucide-react";
 import PublishExamDialog from "@/components/PublishExamDialog";
 import JsonUploadDialog from "@/components/JsonUploadDialog";
 import { mockExamJsonSource } from "@/components/jsonUploadSources";
@@ -332,11 +331,6 @@ export default function ExamDetail() {
   const [inlineAnswerQuestionId, setInlineAnswerQuestionId] = useState<string | null>(null);
   const [inlineAnswerDraft, setInlineAnswerDraft] = useState<string | string[]>("");
   const [savingInlineAnswer, setSavingInlineAnswer] = useState(false);
-
-  // AI Parse State
-  const [aiParsedQuestions, setAiParsedQuestions] = useState<any[]>([]);
-  const [aiParsingStatus, setAiParsingStatus] = useState<'idle' | 'parsing' | 'success' | 'error'>('idle');
-  const [aiPdfUrl, setAiPdfUrl] = useState<string | null>(null);
 
   // Delete Section Confirmation State
   const [deleteSectionId, setDeleteSectionId] = useState<string | null>(null);
@@ -2997,139 +2991,6 @@ export default function ExamDetail() {
     }
   };
 
-
-  const handleAiPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !section) return;
-
-    try {
-      const fileName = `${examId}/${Date.now()}_${file.name}`;
-      const { data, error } = await supabase.storage
-        .from('exam-pdfs')
-        .upload(fileName, file);
-
-      if (error) throw error;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('exam-pdfs')
-        .getPublicUrl(fileName);
-
-      setAiPdfUrl(publicUrl);
-      toast({
-        title: "Success",
-        description: "PDF uploaded. Click 'Parse with AI' to extract questions.",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to upload PDF",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleAiParse = async () => {
-    if (!aiPdfUrl || !section) return;
-
-    setAiParsingStatus('parsing');
-    setAiParsedQuestions([]);
-
-    try {
-      const { data, error } = await supabase.functions.invoke('parse-pdf', {
-        body: { pdfUrl: aiPdfUrl, sectionId: section.id }
-      });
-
-      if (error) throw error;
-
-      if (data.questions && data.questions.length > 0) {
-        setAiParsedQuestions(data.questions);
-        setAiParsingStatus('success');
-        toast({
-          title: "Success",
-          description: `Extracted ${data.questions.length} questions from PDF`,
-        });
-      } else {
-        setAiParsingStatus('error');
-        toast({
-          title: "No questions found",
-          description: "The AI couldn't extract any questions from this PDF",
-          variant: "destructive",
-        });
-      }
-    } catch (error: any) {
-      setAiParsingStatus('error');
-      toast({
-        title: "Error",
-        description: error.message || "Failed to parse PDF",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleAddAiQuestion = async (question: any) => {
-    if (!section) return;
-    if (refuseStructureOnSecondary("Questions")) return;
-
-    try {
-      const newQuestion: any = {
-        section_id: section.id,
-        q_no: questions.length + 1,
-        text: question.text || "",
-        answer_type: question.answer_type,
-        image_url: question.image_url,
-        correct_answer: question.correct_answer,
-        requires_review: false,
-        is_excluded: false,
-        is_finalized: true,
-        // This path inserted a lone row with no group id and no twins, so an
-        // AI-added question existed in the primary language only — the Hindi
-        // paper was one question short and the publish parity gate refused it.
-        question_group_id: isMultiLang ? crypto.randomUUID() : null,
-      };
-
-      if (question.answer_type === "single" || question.answer_type === "multi") {
-        newQuestion.options = question.options || [];
-      }
-
-      const { data, error } = await supabase
-        .from("parsed_questions")
-        .insert(newQuestion)
-        .select()
-        .single();
-
-      if (error) {
-        console.error("Database error:", error);
-        throw error;
-      }
-
-      // Same placeholder handleAddQuestion creates, so the question exists in
-      // every language the moment it exists in the primary.
-      if (isMultiLang && section.section_group_id) {
-        const siblingIds = allSections
-          .filter(s => s.section_group_id === section.section_group_id && s.id !== section.id)
-          .map(s => s.id);
-        await createTwinPlaceholders(data as any, siblingIds);
-      }
-
-      setQuestions([...questions, data]);
-
-      // Remove from AI parsed questions
-      setAiParsedQuestions(aiParsedQuestions.filter(q => q !== question));
-
-      toast({
-        title: "Success",
-        description: "Question added successfully",
-      });
-    } catch (error: any) {
-      console.error("Error adding question:", error);
-      toast({
-        title: "Error",
-        description: error.message || "Failed to add question",
-        variant: "destructive",
-      });
-    }
-  };
-
   // ─── JSON Upload commit handler ─────────────────────────────────────
   const commitJson = async (
     report: ParseReport,
@@ -4101,15 +3962,15 @@ export default function ExamDetail() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setShowJsonUploadDialog(true)}
-                disabled={!!exam?.is_published || aiParsingStatus === "parsing"}
+                disabled={!!exam?.is_published}
               >
-                <FileJson className="mr-2 h-4 w-4" />
-                Upload JSON
+                <ClipboardPaste className="mr-2 h-4 w-4" />
+                Paste from ChatGPT
               </DropdownMenuItem>
               {canUseAiImport && (
                 <DropdownMenuItem
                   onClick={() => setShowAiImportDialog(true)}
-                  disabled={!!exam?.is_published || aiParsingStatus === "parsing"}
+                  disabled={!!exam?.is_published}
                 >
                   <Sparkles className="mr-2 h-4 w-4" />
                   Import from PDF
@@ -5386,7 +5247,7 @@ export default function ExamDetail() {
                 </div>
                 <div>
                   <CardTitle className="text-sm font-bold">{editingQuestionId ? "Edit Question" : "Add Question"}</CardTitle>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">{editingQuestionId ? "Update the selected question" : "Snip from PDF or write it manually"}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{editingQuestionId ? "Update the selected question" : "Snip from PDF, write it, or import with AI"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -5415,12 +5276,10 @@ export default function ExamDetail() {
             <CardContent className="p-5">
               <Tabs defaultValue="pdf" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 mb-6 h-11 rounded-xl p-1">
-                  <TabsTrigger value="pdf" className="rounded-lg text-xs sm:text-sm font-semibold">PDF Snipping/Direct Upload</TabsTrigger>
-                  <TabsTrigger value="ai" className="gap-2 rounded-lg text-xs sm:text-sm font-semibold">
-                    AI Parse
-                    <Badge variant="secondary" className="h-5 text-[10px] px-1.5 py-0 bg-primary/10 text-primary hover:bg-primary/10 border-primary/20">
-                      Coming Soon
-                    </Badge>
+                  <TabsTrigger value="pdf" className="rounded-lg text-xs sm:text-sm font-semibold"><span className="sm:hidden">Snip from PDF</span><span className="hidden sm:inline">PDF Snipping/Direct Upload</span></TabsTrigger>
+                  <TabsTrigger value="ai" className="gap-1.5 rounded-lg text-xs sm:text-sm font-semibold">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Import with AI
                   </TabsTrigger>
                 </TabsList>
 
@@ -5610,159 +5469,69 @@ export default function ExamDetail() {
                 </TabsContent>
 
                 <TabsContent value="ai" className="space-y-6">
-                  {/* Coming Soon Overlay */}
-                  <div className="text-center py-16 border border-primary/15 rounded-2xl bg-gradient-surface">
-                    <div className="w-16 h-16 bg-gradient-brand text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-glow">
-                      <Sparkles className="w-8 h-8" />
+                  {/* The two bulk routes, where creators add questions. Creators an
+                      admin has granted "Import from PDF" get it first (same gate and
+                      same disabled rule as the ⋮ menu item); everyone else gets the
+                      ChatGPT route, which costs us no Gemini quota. */}
+                  <div className="text-center py-10 px-5 border border-primary/15 rounded-2xl bg-gradient-surface">
+                    <div className="w-14 h-14 bg-gradient-brand text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-glow">
+                      <Sparkles className="w-7 h-7" aria-hidden="true" />
                     </div>
-                    <h3 className="text-xl font-bold mb-2">AI Parse Coming Soon</h3>
-                    <p className="text-muted-foreground max-w-md mx-auto">
-                      We are working on an advanced AI feature that will automatically extract questions, options, and answers from your PDF files. Stay tuned!
-                    </p>
-                  </div>
-
-                  {/* Hidden Functionality */}
-                  <div className="hidden">
-                    <div className="space-y-2">
-                      <Label>Upload PDF Document</Label>
-                      <div className="flex gap-2">
-                        <Button variant="outline" className="w-full h-12 border-dashed" onClick={() => document.getElementById('ai-pdf-upload')?.click()}>
-                          <FileText className="mr-2 h-4 w-4" />
-                          {aiPdfUrl ? "Change PDF File" : "Select PDF File"}
-                          <input
-                            id="ai-pdf-upload"
-                            type="file"
-                            accept=".pdf"
-                            className="hidden"
-                            onChange={handleAiPdfUpload}
-                          />
+                    {canUseAiImport ? (
+                      <>
+                        <h3 className="text-lg font-bold mb-1.5">Upload the question paper</h3>
+                        <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                          AI reads the questions, options and answers from your PDF. You check them before anything is added.
+                        </p>
+                        <Button
+                          className="mt-5 rounded-lg"
+                          onClick={() => setShowAiImportDialog(true)}
+                          disabled={!!exam?.is_published}
+                        >
+                          <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+                          Choose PDF
                         </Button>
-                      </div>
-                    </div>
-
-                    {aiPdfUrl && (
-                      <Button
-                        className="w-full"
-                        onClick={handleAiParse}
-                        disabled={aiParsingStatus === 'parsing'}
-                      >
-                        {aiParsingStatus === 'parsing' ? (
-                          <>
-                            <span className="mr-2">Parsing...</span>
-                            <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
-                          </>
-                        ) : (
-                          'Parse with AI'
-                        )}
-                      </Button>
-                    )}
-
-                    {aiParsingStatus === 'parsing' && (
-                      <div className="text-center py-12 border rounded-lg bg-slate-50">
-                        <div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
-                        <p className="text-muted-foreground">AI is analyzing your PDF...</p>
-                      </div>
-                    )}
-
-                    {aiParsingStatus === 'success' && aiParsedQuestions.length > 0 && (
-                      <div className="space-y-4">
-                        <h3 className="font-semibold text-lg">Extracted Questions ({aiParsedQuestions.length})</h3>
-                        {aiParsedQuestions.map((q, idx) => (
-                          <Card key={idx} className="p-4">
-                            <div className="space-y-4">
-                              <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-2">
-                                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-blue-100 text-blue-600 font-bold text-sm">
-                                    {idx + 1}
-                                  </div>
-                                  <div>
-                                    <p className="font-medium" dangerouslySetInnerHTML={{ __html: renderMathInText(q.text || "Question with image") }} />
-                                    <p className="text-xs text-muted-foreground capitalize">{q.answer_type}</p>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {q.image_url && (
-                                <div className="border rounded-lg p-2 bg-slate-50">
-                                  <img src={q.image_url} alt="Question" className="max-w-full h-auto rounded-md" />
-                                </div>
-                              )}
-
-                              {q.text && (
-                                <div>
-                                  <Label className="text-xs">Question Text</Label>
-                                  <Textarea
-                                    value={q.text}
-                                    onChange={(e) => {
-                                      const updated = [...aiParsedQuestions];
-                                      updated[idx].text = e.target.value;
-                                      setAiParsedQuestions(updated);
-                                    }}
-                                    className="mt-1"
-                                  />
-                                </div>
-                              )}
-
-                              {(q.answer_type === "single" || q.answer_type === "multi") && q.options && (
-                                <div>
-                                  <Label className="text-xs">Options</Label>
-                                  <div className="space-y-2 mt-1">
-                                    {q.options.map((opt: string, optIdx: number) => (
-                                      <div key={optIdx} className="flex items-center gap-2">
-                                        <span className="font-semibold text-sm w-6">{String.fromCharCode(65 + optIdx)}.</span>
-                                        <Input
-                                          value={opt}
-                                          onChange={(e) => {
-                                            const updated = [...aiParsedQuestions];
-                                            updated[idx].options[optIdx] = e.target.value;
-                                            setAiParsedQuestions(updated);
-                                          }}
-                                        />
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-
-                              <div>
-                                <Label className="text-xs">Correct Answer{q.answer_type === "multi" ? "s" : ""}</Label>
-                                <div className="p-3 bg-green-50 border border-green-200 rounded-md mt-1">
-                                  {Array.isArray(q.correct_answer) ? (
-                                    <div className="space-y-1">
-                                      {q.correct_answer.map((ans: string, ansIdx: number) => (
-                                        <div key={ansIdx} className="text-sm font-medium text-green-700">{"\u2022"} {ans}</div>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <p className="text-sm font-medium text-green-700">{q.correct_answer}</p>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="flex gap-2 pt-2">
-                                <Button
-                                  className="flex-1"
-                                  onClick={() => handleAddAiQuestion(q)}
-                                >
-                                  Add to Exam
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  onClick={() => setAiParsedQuestions(aiParsedQuestions.filter((_, i) => i !== idx))}
-                                >
-                                  Discard
-                                </Button>
-                              </div>
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
-                    )}
-
-                    {aiParsingStatus === 'idle' && !aiPdfUrl && (
-                      <div className="text-center py-12 border rounded-lg bg-slate-50 text-muted-foreground">
-                        Upload a PDF to start AI parsing
-                      </div>
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          Questions in Word? In Word, choose File → Save As → PDF first.
+                        </p>
+                        <p className="mt-4 text-xs text-muted-foreground">
+                          Prefer ChatGPT?{" "}
+                          <button
+                            type="button"
+                            className="font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-50 disabled:no-underline"
+                            onClick={() => setShowJsonUploadDialog(true)}
+                            disabled={!!exam?.is_published}
+                          >
+                            Paste its reply instead
+                          </button>
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="text-lg font-bold mb-1.5">Let ChatGPT type your questions</h3>
+                        <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                          Give ChatGPT our ready-made prompt and your question paper, then paste its reply here. All the questions come in at once, and you check them before anything is added.
+                        </p>
+                        <Button
+                          className="mt-5 rounded-lg"
+                          onClick={() => setShowJsonUploadDialog(true)}
+                          disabled={!!exam?.is_published}
+                        >
+                          <ClipboardPaste className="mr-2 h-4 w-4" aria-hidden="true" />
+                          Paste from ChatGPT
+                        </Button>
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          First time?{" "}
+                          <Link
+                            to="/json-upload-guide"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-primary underline-offset-2 hover:underline"
+                          >
+                            Get the prompt and the steps
+                          </Link>
+                        </p>
+                      </>
                     )}
                   </div>
                 </TabsContent>
