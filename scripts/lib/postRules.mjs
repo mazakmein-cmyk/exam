@@ -53,6 +53,8 @@ export const KNOWN_STATIC_PATHS = new Set([
   "/blog",
   "/json-upload-guide",
   "/mock-test/jee-main",
+  "/mock-test/jee-advanced",
+  "/mock-test/xat",
   "/mock-test/neet-ug",
   "/mock-test/cat",
   "/mock-test/gate",

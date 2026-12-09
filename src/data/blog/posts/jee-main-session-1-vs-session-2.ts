@@ -11,7 +11,7 @@ const post: BlogPost = {
   excerpt:
     "The two sessions are not two exams. They are one attempt with a checkpoint in the middle, and treating them as separate events is what wastes February.",
   publishedAt: "2026-08-19",
-  updatedAt: "2026-08-19",
+  updatedAt: "2026-12-06",
   readingMinutes: 9,
   category: "Exam Strategy",
   tags: ["JEE Main", "Session 1", "Session 2", "Exam Strategy", "Attempt Planning"],
@@ -139,7 +139,7 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "The decision to appear in both sessions should be made in October when you register, not in February when you are demoralised. Register for Session 1 as a matter of course, plan the ten-week window before January so it does not have to be invented under stress, and commit now to attempting Session 2 regardless of the January outcome.",
+      text: "The decision to appear in both sessions should be made when you register, not in February when you are demoralised. For 2027, Session 1 registration closed on 22 November 2026, and Session 2 registration is reported to run from 5 January to 3 February 2027 — which means it is likely to close before the Session 1 result is out. Register for April inside that window as a matter of course, plan the ten-week repair window before January so it does not have to be invented under stress, and commit now to attempting Session 2 regardless of the January outcome. The dates in full are in the [exam date guide](/blog/jee-main-2027-exam-date-and-notification).",
     },
     {
       type: "p",
@@ -147,6 +147,11 @@ const post: BlogPost = {
     },
   ],
   faqs: [
+    {
+      question: "What are the JEE Main 2027 Session 1 and Session 2 dates?",
+      answer:
+        "Session 1 is scheduled for 20, 21, 22, 23, 24 and 28 January 2027 and Session 2 for 2 to 7 April 2027. Session 2 registration is reported to run from 5 January to 3 February 2027, which is likely to close before the Session 1 result appears, so register for April without waiting for your January score; only the better of the two sessions counts.",
+    },
     {
       question: "Should I appear in both JEE Main sessions?",
       answer:

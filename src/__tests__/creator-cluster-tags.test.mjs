@@ -76,7 +76,7 @@ const CREATOR_CATEGORY = "For Educators";
  * table describe the same set of funnels, so adding a cluster there without
  * adding it here is itself a failure.
  */
-const STUDENT_CLUSTER_TAGS = ["SSC MTS", "JEE Main"];
+const STUDENT_CLUSTER_TAGS = ["SSC MTS", "JEE Main", "JEE Advanced", "CAT", "XAT"];
 
 // ── 1. No post carries a creator tag AND a student cluster tag ──────────────
 {

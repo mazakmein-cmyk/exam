@@ -5,16 +5,16 @@ const post: BlogPost = {
   title: "JEE Main Admit Card and Exam Day: Removing the Avoidable Risks",
   metaTitle: "JEE Main Admit Card & Exam Day Guide — What to Carry | MockSetu",
   metaDescription:
-    "City intimation slip, admit card download, what to carry, dress code, reporting time, and the first ten minutes at the terminal — the exam day checklist that matters.",
+    "JEE Main 2027 admit card (13 January), city slip (30 December), what to carry, dress code, reporting time, shift timings and the first ten minutes at the terminal.",
   keywords:
-    "JEE Main admit card, JEE Main city intimation slip, JEE Main exam day guidelines, what to carry JEE Main, JEE Main dress code, JEE Main reporting time, JEE Main admit card download, JEE Main exam day checklist",
+    "JEE Main admit card, JEE Main 2027 admit card, JEE Main admit card 2027 session 1, JEE Main city intimation slip, JEE Main exam day guidelines, JEE Main 2027 shift timings, what to carry JEE Main, JEE Main dress code, JEE Main reporting time, JEE Main admit card download, JEE Main exam day checklist",
   excerpt:
     "Nothing on exam day adds marks. Everything on exam day can subtract them. The whole discipline is removing risk rather than seeking advantage.",
   publishedAt: "2026-08-19",
-  updatedAt: "2026-08-19",
+  updatedAt: "2026-12-06",
   readingMinutes: 9,
   category: "Exam Guides",
-  tags: ["JEE Main", "Admit Card", "Exam Day", "Exam Guides", "NTA"],
+  tags: ["JEE Main", "JEE Main 2027", "Admit Card", "Exam Day", "Exam Guides", "NTA"],
   hero: {
     eyebrow: "Exam Guides",
     h1: "JEE Main Admit Card and Exam Day: Removing the Avoidable Risks",
@@ -28,7 +28,7 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "NTA releases two different things before the exam, and candidates who expect one document are often confused by the first. The city intimation slip arrives roughly ten days before the paper and tells you only which city you have been allotted. The admit card arrives three to four days before your specific exam date and carries the actual centre address, your shift timing, reporting time and roll number.",
+      text: "NTA releases two different things before the exam, and candidates who expect one document are often confused by the first. The city intimation slip tells you only which city you have been allotted; for JEE Main 2027 Session 1 it is scheduled for 30 December 2026, three weeks before the first paper on 20 January, and the [city intimation slip guide](/blog/jee-main-2027-city-intimation-slip) covers what to do with it. The admit card — scheduled for 13 January 2027 for Session 1 and 25 March 2027 for Session 2 — carries the actual centre address, your exam date, your shift timing, reporting time and roll number.",
     },
     {
       type: "p",
@@ -147,9 +147,14 @@ const post: BlogPost = {
   ],
   faqs: [
     {
-      question: "When is the JEE Main admit card released?",
+      question: "When is the JEE Main 2027 admit card released?",
       answer:
-        "Typically three to four days before your specific exam date. The city intimation slip comes earlier, around ten days before the paper, and tells you only the allotted city so you can arrange travel. The admit card carries the full centre address, shift timing and reporting time.",
+        "For JEE Main 2027, the Session 1 admit card is scheduled for 13 January 2027 and the Session 2 admit card for 25 March 2027, ahead of the 20–28 January and 2–7 April papers. The city intimation slip comes earlier — 30 December 2026 for Session 1, 12 March 2027 for Session 2 — and tells you only the allotted city so you can arrange travel. The admit card carries the full centre address, exam date, shift timing and reporting time.",
+    },
+    {
+      question: "What are the JEE Main 2027 shift timings?",
+      answer:
+        "Two shifts a day: 9:00 AM to 12:00 noon and 3:00 PM to 6:00 PM for Paper 1, with Paper 2A and 2B running to 12:30 PM and 6:30 PM. Your shift is allotted, not chosen, and appears on the admit card. Gates typically close thirty minutes before the start at the time printed on the card, and candidates are asked to report well before that for frisking, verification and biometrics.",
     },
     {
       question: "What documents do I need to carry to the JEE Main exam centre?",

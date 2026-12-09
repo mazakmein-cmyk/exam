@@ -16,11 +16,13 @@ const post: BlogPost = {
   category: "For Educators",
   tags: [
     // Routes the end-of-article CTA to /for-creators. See CLUSTER_CTAS in
-    // src/pages/BlogPost.tsx. Never add "SSC MTS" or "JEE Main" here - those
-    // tags win the match and send a paper setter to a student pillar.
+    // src/pages/BlogPost.tsx. Never add a student cluster tag here ("SSC MTS",
+    // "JEE Main", "JEE Advanced", "CAT", "XAT") - those tags win the match and
+    // send a paper setter to a student pillar. "CAT mock test" keeps the topic
+    // without being the funnel tag.
     "For Creators",
     "Exam Creation",
-    "CAT",
+    "CAT mock test",
     "sectional timing",
     "question paper setting",
   ],

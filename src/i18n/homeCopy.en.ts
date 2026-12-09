@@ -108,6 +108,11 @@ export const HOME_COPY_EN: HomeCopy = {
         titleCategory: (c) => `${c} guides & strategy`,
         minRead: (m) => `${m} min read`,
         pillarLink: "The complete SSC MTS 2026 guide",
+        pillarLinksByExam: {
+            "jee-main": "The complete JEE Main 2027 guide",
+            cat: "The complete CAT mock test guide",
+            xat: "The complete XAT 2027 guide",
+        },
         allGuides: "All guides",
     },
 };

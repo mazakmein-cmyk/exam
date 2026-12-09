@@ -142,6 +142,13 @@ export type UpdatesCopy = {
     titleCategory: (category: string) => string;
     minRead: (minutes: number) => string;
     pillarLink: string;
+    /**
+     * Link labels for the other exams that have a landing page, keyed by the
+     * category slug (slugifyCategory of the exam category) that UpdatesCluster
+     * maps to a route. Shown only when that exam is the chosen category;
+     * pillarLink (SSC MTS) keeps its own line, so no other exam's view changes.
+     */
+    pillarLinksByExam: Record<string, string>;
     allGuides: string;
 };
 

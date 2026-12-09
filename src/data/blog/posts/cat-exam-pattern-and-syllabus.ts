@@ -8,10 +8,10 @@ const post: BlogPost = {
   keywords: "CAT exam pattern and syllabus, CAT sections, CAT marking scheme, CAT syllabus topics, CAT exam structure, CAT sectional time limit, VARC DILR QA syllabus, CAT negative marking rules",
   excerpt: "CAT has no official syllabus, three locked sections, and a marking scheme most aspirants misread until it costs them a percentile. Here is the full pattern, decoded.",
   publishedAt: "2026-04-17",
-  updatedAt: "2026-04-17",
+  updatedAt: "2026-12-06",
   readingMinutes: 9,
   category: "Exam Guides",
-  tags: ["CAT", "CAT exam pattern", "CAT syllabus", "MBA entrance exams", "exam guides", "CAT marking scheme"],
+  tags: ["CAT", "CAT 2026", "CAT exam pattern", "CAT syllabus", "MBA entrance exams", "exam guides", "CAT marking scheme"],
   hero: {
     eyebrow: "Exam Guides",
     h1: "CAT Exam Pattern and Syllabus: The Complete Breakdown",
@@ -24,11 +24,11 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "The CAT exam pattern and syllabus confuses more aspirants than the actual test does. Every year, lakhs of engineers, commerce graduates, and working professionals start preparing without reading the structure carefully, and end up building a study plan around assumptions instead of facts. CAT is a computer-based test held in a single day across multiple slots, divided into three time-locked sections, running for roughly 120 minutes in recent cycles (a few cycles have run slightly longer). There is no official syllabus document published by the conducting IIM - a detail that both relieves and terrifies first-time aspirants in equal measure.",
+      text: "The CAT exam pattern and syllabus confuses more aspirants than the actual test does. Every year, lakhs of engineers, commerce graduates, and working professionals start preparing without reading the structure carefully, and end up building a study plan around assumptions instead of facts. CAT is a computer-based test held in a single day across multiple slots, divided into three time-locked sections of 40 minutes each, 120 minutes in all - the structure CAT 2026 used on 29 November 2026 under IIM Indore, and the one to expect for CAT 2027. There is no official syllabus document published by the conducting IIM - a detail that both relieves and terrifies first-time aspirants in equal measure.",
     },
     {
       type: "p",
-      text: "The paper carries around 66 questions in recent cycles, spread unevenly across the three sections, and every question falls into one of two formats: multiple choice, or Type In The Answer (TITA), where you key in a numeric or text response with no options to lean on. Roughly a fifth to a quarter of the paper in recent cycles has been TITA, and that share alone changes how you should practise, since guessing stops being an option and estimation skills start to matter. None of this is exotic once you see it laid out, which is exactly why so many aspirants waste weeks chasing rumours about the syllabus instead of studying the pattern that is already visible in past papers.",
+      text: "The paper carries 68 questions for 204 marks in the two most recent cycles - 24 in VARC, 22 in DILR and 22 in QA - and every question falls into one of two formats: multiple choice, or Type In The Answer (TITA), where you key in a numeric or text response with no options to lean on. Roughly a third of the CAT 2026 paper was TITA, as reported, and that share alone changes how you should practise, since guessing stops being an option and estimation skills start to matter. None of this is exotic once you see it laid out, which is exactly why so many aspirants waste weeks chasing rumours about the syllabus instead of studying the pattern that is already visible in past papers.",
     },
     {
       type: "p",
@@ -76,7 +76,7 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "The marking scheme is where accuracy-focused aspirants quietly separate themselves from volume-chasers. Every correct MCQ answer earns +3 marks in recent cycles. Every incorrect MCQ answer costs -1 mark. TITA questions, because they cannot be guessed from a set of options, carry no negative marking for a wrong answer - only zero. An unattempted question, of any type, also scores zero. That asymmetry - reward without matching risk on TITA, but a real penalty on MCQ guesses - is precisely why blind guessing on MCQs is a losing strategy across a full 66-question paper.",
+      text: "The marking scheme is where accuracy-focused aspirants quietly separate themselves from volume-chasers. Every correct MCQ answer earns +3 marks in recent cycles. Every incorrect MCQ answer costs -1 mark. TITA questions, because they cannot be guessed from a set of options, carry no negative marking for a wrong answer - only zero. An unattempted question, of any type, also scores zero. That asymmetry - reward without matching risk on TITA, but a real penalty on MCQ guesses - is precisely why blind guessing on MCQs is a losing strategy across a full 68-question paper. For the CAT 2026 paper specifically, the [answer key and response sheet guide](/blog/cat-2026-answer-key-and-response-sheet) shows how to turn your response sheet into a raw score under exactly these rules.",
     },
     {
       type: "ul",
@@ -97,7 +97,7 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "This is the part of the CAT exam pattern that trips up aspirants who have only ever taken exams with a single composite timer. CAT splits its roughly 120-minute duration into three sectional blocks - typically around 40 minutes each in recent cycles - and locks you inside each section for that duration. You cannot move to DILR early if you finish VARC in 30 minutes, and you cannot borrow extra minutes from QA to rescue a slow VARC attempt. Once a section's time is up, it submits automatically and the next section opens. This single design choice is why a strong QA score cannot compensate for a rushed, error-filled VARC attempt - each section is, functionally, its own separate 40-minute exam stitched into one test-day experience. Sectional negative marking rules, covered in more detail in this [guide to negative marking strategy](/blog/negative-marking-strategy), apply independently within each locked block.",
+      text: "This is the part of the CAT exam pattern that trips up aspirants who have only ever taken exams with a single composite timer. CAT splits its 120 minutes into three sectional blocks of 40 minutes each, in the fixed order VARC, DILR, QA, and locks you inside each section for that duration. You cannot move to DILR early if you finish VARC in 30 minutes, and you cannot borrow extra minutes from QA to rescue a slow VARC attempt. Once a section's time is up, it submits automatically and the next section opens. This single design choice is why a strong QA score cannot compensate for a rushed, error-filled VARC attempt - each section is, functionally, its own separate 40-minute exam stitched into one test-day experience. Sectional negative marking rules, covered in more detail in this [guide to negative marking strategy](/blog/negative-marking-strategy), apply independently within each locked block.",
     },
     {
       type: "h2",
@@ -141,7 +141,11 @@ const post: BlogPost = {
     },
     {
       question: "How many sections are there in CAT and how much time do I get for each?",
-      answer: "CAT has three sections - VARC, DILR, and QA - within a total duration of roughly 120 minutes in recent cycles. Each section is individually time-locked, typically around 40 minutes, and you cannot move between sections before your allotted time for the current one ends or runs out.",
+      answer: "CAT has three sections - VARC, DILR, and QA - within a total duration of 120 minutes. Each section is individually time-locked at 40 minutes, in that fixed order, and you cannot move between sections before your allotted time for the current one runs out.",
+    },
+    {
+      question: "How many questions were there in CAT 2026, and will CAT 2027 be the same?",
+      answer: "CAT 2026, held by IIM Indore on 29 November 2026, carried 68 questions for 204 marks: 24 in VARC (72 marks), 22 in DILR (66) and 22 in QA (66), with 40 minutes per section. That is the same structure as CAT 2025, and no change has been announced for CAT 2027, so prepare for it. The [CAT 2027 timeline](/blog/cat-2027-exam-date-and-preparation-timeline) sets out the expected dates.",
     },
     {
       question: "What is the CAT marking scheme?",

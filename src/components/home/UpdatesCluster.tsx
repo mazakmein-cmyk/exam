@@ -15,6 +15,17 @@ import { HOME_COPY_EN } from "@/i18n/homeCopy.en";
  * pillar does: tag-matched posts → article → /ssc-mts → the library.
  */
 
+/**
+ * Category slug → landing page for the "complete guide" line under the three
+ * guides. SSC MTS is not here: it keeps its own branch (copy.pillarLink), so
+ * this map can grow without touching it.
+ */
+const PILLAR_ROUTES: Record<string, string> = {
+    "jee-main": "/mock-test/jee-main",
+    cat: "/mock-test/cat",
+    xat: "/mock-test/xat",
+};
+
 const UpdatesCluster = ({
     selectedCategory,
     copy = HOME_COPY_EN.updates,
@@ -40,6 +51,11 @@ const UpdatesCluster = ({
     }, [selectedCategory]);
 
     const isMts = selectedCategory !== null && slugifyCategory(selectedCategory) === "ssc-mts";
+    // The other exams with a landing page get the same line as SSC MTS, each
+    // only in its own context: no other exam's view changes.
+    const examSlug = selectedCategory !== null ? slugifyCategory(selectedCategory) : null;
+    const pillarRoute = examSlug !== null ? PILLAR_ROUTES[examSlug] : undefined;
+    const pillarLabel = examSlug !== null ? copy.pillarLinksByExam[examSlug] : undefined;
 
     if (posts.length === 0) return null;
 
@@ -86,6 +102,14 @@ const UpdatesCluster = ({
                             className="inline-flex items-center gap-2 text-[13.5px] font-bold text-[#6C3EF4] hover:text-[#5B2FE3] transition-colors"
                         >
                             {copy.pillarLink} <ArrowRight className="h-4 w-4" />
+                        </Link>
+                    )}
+                    {pillarRoute && pillarLabel && (
+                        <Link
+                            to={pillarRoute}
+                            className="inline-flex items-center gap-2 text-[13.5px] font-bold text-[#6C3EF4] hover:text-[#5B2FE3] transition-colors"
+                        >
+                            {pillarLabel} <ArrowRight className="h-4 w-4" />
                         </Link>
                     )}
                     <Link

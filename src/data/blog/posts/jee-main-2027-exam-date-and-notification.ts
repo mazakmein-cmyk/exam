@@ -2,103 +2,124 @@ import type { BlogPost } from "@/data/blogPosts";
 
 const post: BlogPost = {
   slug: "jee-main-2027-exam-date-and-notification",
-  title: "JEE Main 2027 Exam Date and Notification: The Realistic Timeline",
-  metaTitle: "JEE Main 2027 Exam Date & Notification Timeline | MockSetu",
+  title: "JEE Main 2027 Exam Date: Session 1 on 20–28 January, Session 2 on 2–7 April",
+  metaTitle: "JEE Main 2027 Exam Date — Session 1 & 2 Schedule, Shifts | MockSetu",
   metaDescription:
-    "When the JEE Main 2027 notification, Session 1 and Session 2 dates, admit card and results are expected — and how to plan your preparation around the timeline.",
+    "JEE Main 2027 Session 1 is on 20–24 and 28 January 2027, Session 2 on 2–7 April. City slip, admit card, shift timings and Session 2 registration dates in one place.",
   keywords:
-    "JEE Main 2027 exam date, JEE Main 2027 notification, JEE Main 2027 session 1 date, JEE Main 2027 session 2 date, JEE Main 2027 important dates, NTA JEE Main 2027, JEE Main 2027 admit card date, jeemain.nta.nic.in 2027",
+    "JEE Main 2027 exam date, JEE Main exam date 2027, JEE Main 2027 session 1 date, JEE Main 2027 session 2 date, JEE Main 2027 important dates, JEE Main 2027 shift timings, JEE Main 2027 admit card date, JEE Main 2027 city intimation slip date, NTA JEE Main 2027 schedule, jee mains 2027 exam date, JEE Main 2027 notification",
   excerpt:
-    "NTA has not published the JEE Main 2027 calendar yet, but eight consecutive cycles have followed the same shape. Here is the timeline you can plan against, and the dates you must not assume.",
+    "The JEE Main 2027 calendar is out. Session 1 runs on 20, 21, 22, 23, 24 and 28 January 2027 and Session 2 on 2–7 April 2027. Here is every date that still matters, what has already closed, and what to do with the weeks in between.",
   publishedAt: "2026-08-19",
-  updatedAt: "2026-08-19",
-  readingMinutes: 9,
+  updatedAt: "2026-12-06",
+  readingMinutes: 10,
   category: "Exam Guides",
   tags: ["JEE Main", "JEE Main 2027", "Exam Dates", "NTA", "Exam Guides"],
   hero: {
     eyebrow: "Exam Guides",
-    h1: "JEE Main 2027 Exam Date and Notification: The Realistic Timeline",
+    h1: "JEE Main 2027 Exam Date: Session 1 on 20–28 January, Session 2 on 2–7 April",
     lede:
-      "The official calendar is not out. The shape of the calendar has been stable for years. This guide separates what is genuinely predictable from what you must wait for — and tells you what to do with the months in between.",
+      "NTA published the JEE Main 2027 information bulletin on 24 October 2026 and the calendar is no longer a projection. This guide lists every date in the cycle, flags which ones have already passed, and explains what each remaining one asks of you.",
   },
   content: [
     {
       type: "h2",
-      text: "What Is Actually Confirmed Right Now",
+      text: "JEE Main 2027 Dates at a Glance",
     },
     {
       type: "p",
-      text: "As of the middle of 2026, the National Testing Agency has not released the official JEE Main 2027 information bulletin. That means no exam date, no registration window and no syllabus revision is confirmed. Every date circulating on coaching sites and aggregator pages — including the ones in this article — is an expectation derived from previous cycles, not an announcement. Anyone presenting them as final is either careless or hoping you will not check.",
-    },
-    {
-      type: "p",
-      text: "That sounds like a reason to wait. It is not. The reason the expected timeline is worth knowing is that the gap between now and the notification is the single most valuable block of preparation time in the entire cycle, and how you use it depends on roughly when the exam lands. A student who assumes the paper is in April prepares very differently from one who knows Session 1 is almost certainly in January.",
-    },
-    {
-      type: "h2",
-      text: "The Expected JEE Main 2027 Timeline",
-    },
-    {
-      type: "p",
-      text: "Based on the last several cycles — which have been remarkably consistent in structure even when individual dates moved by a week or two — the 2027 calendar is expected to run roughly as follows. Treat every entry as a planning assumption to be replaced by the bulletin the moment it appears.",
+      text: "The short version first, because most people arrive here with one question. JEE Main 2027 Session 1 is scheduled for 20, 21, 22, 23, 24 and 28 January 2027, in two shifts a day. Session 2 is scheduled for 2 to 7 April 2027. Session 1 registration closed on 22 November 2026, and Session 2 registration is expected to run from 5 January to 3 February 2027. Everything below expands on those four facts, and every date comes from the NTA bulletin and public notices as reported at the time of writing — the official portal at jeemain.nta.nic.in is the only place a date is final.",
     },
     {
       type: "ul",
       items: [
-        "Information bulletin and Session 1 registration opening: expected around late October or early November 2026.",
-        "Session 1 registration closing: typically about four weeks after opening, with a hard cutoff time in the evening on the final day.",
-        "Session 1 city intimation slip: usually the first or second week of January 2027, roughly ten days before the paper.",
-        "Session 1 admit card: released about three to four days before each candidate's exam date.",
-        "Session 1 exam window: expected in the second half of January 2027, spread across multiple days and two daily shifts.",
-        "Session 1 provisional answer key and response sheet: within days of the last shift, with a short paid challenge window.",
-        "Session 1 result and NTA score: typically early to middle February 2027.",
-        "Session 2 registration: expected to open around the time Session 1 results are announced, closing a few weeks later.",
-        "Session 2 exam window: expected in April 2027, with results typically by late April.",
+        "Information bulletin and Session 1 registration opened: 24 October 2026.",
+        "Session 1 registration closed: 22 November 2026 (11:50 PM), with a late-fee window to 26 November and a correction window on 27–29 November. All three have passed.",
+        "Session 1 city intimation slip: scheduled for 30 December 2026.",
+        "Session 1 admit card: scheduled for 13 January 2027.",
+        "Session 1 exam: 20, 21, 22, 23, 24 and 28 January 2027.",
+        "Session 1 provisional answer key, response sheets and result: not dated yet; the result is expected in February 2027, going by recent cycles.",
+        "Session 2 registration: 5 January to 3 February 2027, as reported from the bulletin.",
+        "Session 2 city intimation slip: 12 March 2027. Session 2 admit card: 25 March 2027.",
+        "Session 2 exam: 2 to 7 April 2027.",
+        "JEE Advanced 2027: Sunday, 23 May 2027, organised by IIT Delhi.",
       ],
     },
     {
       type: "p",
-      text: "Two structural facts inside that list matter more than the dates themselves. First, the exam runs across multiple days and two shifts per day, which is why [normalisation and NTA percentile scoring](/blog/jee-main-normalisation-and-nta-score) exist at all. Second, there are two sessions and your final rank uses the better of the two — a detail that changes strategy enough to deserve [its own treatment](/blog/jee-main-session-1-vs-session-2).",
+      text: "Two structural facts inside that list matter more than any single date. The exam runs across several days and two shifts a day, which is why [normalisation and NTA percentile scoring](/blog/jee-main-normalisation-and-nta-score) exist at all. And there are two sessions with the better score counting, which changes strategy enough to deserve [its own treatment](/blog/jee-main-session-1-vs-session-2).",
     },
     {
       type: "h2",
-      text: "Why the Notification Date Matters More Than the Exam Date",
+      text: "Session 1: 20 to 28 January 2027, Two Shifts a Day",
     },
     {
       type: "p",
-      text: "Most aspirants watch for the exam date. The date that actually determines outcomes is the notification date, because that is when three things become knowable at once: the confirmed syllabus for the cycle, the eligibility conditions in force, and the registration deadline. Every year a non-trivial number of candidates lose the exam not to difficulty but to the form — a mismatched name, a photograph that fails specification, a category certificate dated wrong, or simply a deadline missed by a day.",
+      text: "Session 1 is spread over six exam days. The first five run consecutively from Wednesday 20 January to Sunday 24 January, and the sixth is Thursday 28 January. Each day carries two shifts: a morning shift from 9:00 AM to 12:00 noon and an afternoon shift from 3:00 PM to 6:00 PM for Paper 1. Paper 2A and 2B, the B.Arch and B.Planning papers, run three and a half hours, so their shifts end at 12:30 PM and 6:30 PM. Which day and shift you sit is allotted by NTA and printed on your admit card; you do not choose it, and no amount of refreshing the portal will reveal it before 13 January.",
     },
     {
       type: "p",
-      text: "When the bulletin lands, read it once end to end before filling anything. It is a tedious document and it is also the only authoritative source for the cycle. The practical checklist for that stage is covered in the [registration and application form guide](/blog/jee-main-2027-registration-and-application-form), and the conditions you need to satisfy before you even start are in the [eligibility criteria guide](/blog/jee-main-eligibility-criteria).",
+      text: "A note on one discrepancy you will meet online. Most reports of the bulletin give the six dates above, while at least one widely read site lists 22 to 30 January. The schedule published in the 24 October public notice, as reported by the majority of sources, is 20 to 28 January, and that is the one to plan against. If the two ever disagree about your own date, the admit card wins, because it is the only document that names your specific day.",
+    },
+    {
+      type: "p",
+      text: "Candidates who sat in the 2026 cycle will notice that the paper starts a day earlier than last year, when Session 1 began on 21 January. One day is not a change in strategy. Treating the exam as being three weeks earlier than you had privately assumed is — and the number of candidates still planning against a late-January start on the assumption that nothing moved is larger than it should be.",
     },
     {
       type: "h2",
-      text: "How to Plan Backwards From an Unconfirmed Date",
+      text: "What Is Still to Come Before Session 1",
     },
     {
       type: "p",
-      text: "Planning backwards from a date that has not been announced sounds impossible, and is not, because you only need the month. Assume Session 1 falls in late January 2027 and build your schedule against that. If the real date arrives a week later, you have a week of buffer, which is a good problem. If it arrives a week earlier, you have lost almost nothing because the plan was never built to finish on the last possible day.",
+      text: "Two documents stand between you and the paper. The city intimation slip, scheduled for 30 December 2026, tells you which city you have been allotted and nothing more — no centre, no shift. Its purpose is to let candidates travelling to another city book transport and a place to stay before the holiday-season rush, and the [city intimation slip guide](/blog/jee-main-2027-city-intimation-slip) covers how to download it and what to do the day it arrives.",
     },
     {
       type: "p",
-      text: "A workable backward plan from a late-January Session 1 looks like this. Syllabus coverage — every chapter seen once, with problems attempted — should be finishing by the end of November. December is for revision plus your first serious block of full-length timed papers. The final three weeks are for consolidation and mock analysis only, with no new topics introduced at all. That last rule is the one most students break and the one that costs them the most; the reasoning behind it is laid out in the [last 30 days revision plan](/blog/jee-main-last-30-days-revision-plan).",
+      text: "The admit card, scheduled for 13 January 2027, carries the centre address, your exam date, your shift, the reporting time and the gate-closing time. Download it the day it appears, check every field against your Class 10 certificate, and print more than one copy. The full checklist for the card and for the day itself is in the [admit card and exam day guide](/blog/jee-main-admit-card-and-exam-day-guide).",
     },
     {
       type: "p",
-      text: "If you are starting from a weaker base and need the full runway, the [six-month study plan](/blog/jee-main-study-plan-6-months) maps the same period in more detail. If you have less time than that, the [90-day plan](/blog/jee-main-90-day-study-plan) is built for the compressed case.",
+      text: "Between those two dates sits a third that most candidates miss: Session 2 registration opens on 5 January 2027, a fortnight before Session 1 is written. More on that next, because the timing has a consequence.",
     },
     {
       type: "h2",
-      text: "The Two-Session Structure and What It Does to Your Calendar",
+      text: "Session 2: Register Between 5 January and 3 February",
     },
     {
       type: "p",
-      text: "Because there are two sessions and the better percentile counts, January is not a final exam for most candidates — it is a very expensive, very accurate diagnostic that happens to also be a real attempt. That reframing changes how you should treat the ten weeks between the two sessions. Students who treat January as the end collapse afterwards and waste February. Students who plan for both sessions from the start use February and March as a targeted repair window aimed at exactly the weaknesses January exposed.",
+      text: "Session 2 is scheduled for 2 to 7 April 2027, with the city slip on 12 March and the admit card on 25 March. Its registration window, as reported from the bulletin, runs from 5 January to 3 February 2027. Read that against the Session 1 timeline and the implication is plain: the Session 2 window is likely to close before the Session 1 result is declared. In recent cycles the January result has arrived in the second or third week of February, and nothing announced so far suggests 2027 will be faster.",
     },
     {
       type: "p",
-      text: "This is also why skipping Session 1 to 'prepare better for Session 2' is usually a bad trade. You give up a free attempt, a real percentile reading, and the only chance to experience the actual exam environment before it counts for the last time. The exceptions are genuine ones — serious illness, or a candidate who has covered less than half the syllabus — but they are exceptions.",
+      text: "So the decision to appear in April cannot wait for the January scorecard. Register for Session 2 inside the window as a matter of course. The fee is small against the value of a second attempt, and the best-of-two rule means a second paper can only help your final score, never hurt it. Candidates who delay the decision until they see their January percentile, and then find the portal closed, lose the option entirely. If NTA extends the window, treat the extension as a bonus rather than a plan.",
+    },
+    {
+      type: "p",
+      text: "Registration for Session 2 reuses the application number and password you created in October. If you have not used them since, log in now and confirm they work, because recovering credentials during the first week of January is a slower process than it should be. The fields that carry over, and the ones you may still need to fix, are covered in the [registration and application form guide](/blog/jee-main-2027-registration-and-application-form).",
+    },
+    {
+      type: "h2",
+      text: "What Changed From the 2026 Calendar",
+    },
+    {
+      type: "p",
+      text: "The shape of the cycle is the same as it has been for several years: two sessions, January and April, a result after each, the better score counting. The changes are at the edges. Session 1 registration opened and closed earlier than in 2026, with a separate late-fee window after the regular deadline. Session 1 starts on 20 January rather than 21 January. And the Session 2 registration window has moved earlier into January, which is the change that actually alters what candidates must do.",
+    },
+    {
+      type: "p",
+      text: "What has not changed is the paper. Paper 1 remains 75 compulsory questions, 25 per subject, 20 multiple-choice and 5 numerical-value in each, with plus four for a correct answer and minus one for a wrong one in both sections, for 300 marks in three hours. No syllabus revision has been reported with the bulletin; the [syllabus guide](/blog/jee-main-syllabus-2027) covers what the 2024 reduction removed and what has held since, and the [exam pattern guide](/blog/jee-main-exam-pattern-and-marking-scheme) covers the marking in detail. Anyone telling you the pattern changed for 2027 is describing a rumour.",
+    },
+    {
+      type: "h2",
+      text: "Planning the Weeks Before 20 January",
+    },
+    {
+      type: "p",
+      text: "From early December there are roughly six weeks to the first Session 1 shift. That is enough time to finish a syllabus that is nearly done, and not enough to start one that is not. The split that works for most candidates is three weeks of closing weak chapters alongside weekly full-length papers, then three weeks in which nothing new is learnt and the mock-and-review cycle takes over entirely. The week-by-week version of that plan is the [final six weeks guide](/blog/jee-main-2027-session-1-final-six-weeks-plan), and the taper itself is the subject of the [last 30 days revision plan](/blog/jee-main-last-30-days-revision-plan).",
+    },
+    {
+      type: "p",
+      text: "Whatever plan you follow, the paper you sit in practice should be the paper you will sit in January: three hours, 75 questions, the real palette and the real numerical keypad. The [free JEE Main mock test](/mock-test/jee-main) runs exactly that, and a candidate who has sat ten of them before 20 January walks into the hall knowing what the next three hours feel like. That is a different exam from the one a first-timer sits.",
     },
     {
       type: "h2",
@@ -106,49 +127,47 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "There is exactly one authoritative source for JEE Main dates: the NTA's official JEE Main portal and the information bulletin published there. Everything else, including this page, is commentary. Aggregator sites frequently publish 'JEE Main 2027 dates announced' headlines built on nothing more than last year's calendar with the year changed — and because those pages rank well, thousands of aspirants plan against fiction every cycle.",
+      text: "There is exactly one authoritative source for JEE Main dates: the NTA portal and the information bulletin and public notices published there. Everything else, including this page, is commentary on those documents. The failure mode to watch for in December is not fiction but staleness. A page written in September that still says the bulletin is awaited, or one that lists registration as open, is describing a calendar that has since moved on, and it ranks just as well as a current one.",
     },
     {
       type: "p",
-      text: "A simple test before you trust any date: does the page link to or quote the official bulletin, and does it state which session and which category the date applies to? If not, treat it as a guess. The same discipline applies to syllabus claims — see the [syllabus guide](/blog/jee-main-syllabus-2027) for what has genuinely changed in recent cycles versus what gets repeated online without basis.",
-    },
-    {
-      type: "h2",
-      text: "What to Do With the Months Before the Notification",
+      text: "A simple test before trusting any date: does the page name the document the date came from, and does it say which session and which paper the date applies to? If not, treat it as a guess. The same discipline applies to results and cutoffs. The qualifying line for JEE Advanced is published with the final result and nowhere before it, as the [cutoff guide](/blog/jee-main-qualifying-cutoff-for-jee-advanced) explains, and any site printing a 2027 cutoff before that result is making it up.",
     },
     {
       type: "p",
-      text: "The honest answer is that the notification changes almost nothing about what you should be doing right now. The syllabus has been broadly stable, the pattern has been stable, and the marking scheme has been stable. Waiting for confirmation of any of those before starting is procrastination wearing a reasonable costume.",
-    },
-    {
-      type: "p",
-      text: "Use this window for the two things that are hardest to build late: complete first-pass syllabus coverage, and the habit of sitting a full three-hour paper without breaking. The second is a physical skill as much as an academic one, and it takes months to develop. Start now with one full-length timed paper a fortnight on the [free JEE Main mock test simulator](/mock-test/jee-main), rising to weekly by November. By the time the bulletin appears, the only thing it should change is which dates go in your calendar.",
-    },
-    {
-      type: "p",
-      text: "One last piece of hygiene: create the email address and phone number you intend to use for registration now, and keep them accessible for the next eighteen months. Every NTA communication for the entire cycle — corrections, city intimation, admit card, result — goes to whatever you enter on the form, and a number you lose access to in March is a genuinely serious problem.",
+      text: "Finally, keep the email address and mobile number on your application form reachable for the whole cycle. Every communication from the city slip to the final result goes to them, and a number that stops working in March is a genuinely serious problem with no customer-service fix.",
     },
   ],
   faqs: [
     {
-      question: "Has NTA announced the JEE Main 2027 exam date?",
+      question: "When is JEE Main 2027 Session 1?",
       answer:
-        "No. As of mid-2026 the official JEE Main 2027 information bulletin has not been released, so no exam date, registration window or syllabus revision is confirmed. Dates published anywhere before the bulletin — including expected timelines like the one in this article — are projections based on previous cycles and should be treated as planning assumptions only.",
+        "Session 1 is scheduled for 20, 21, 22, 23, 24 and 28 January 2027, in two shifts a day: 9:00 AM to 12:00 noon and 3:00 PM to 6:00 PM for Paper 1. Your own date and shift are allotted by NTA and appear on the admit card, scheduled for 13 January 2027. Confirm every date on the official NTA portal.",
     },
     {
-      question: "When is JEE Main 2027 Session 1 expected to be held?",
+      question: "Is JEE Main 2027 registration still open?",
       answer:
-        "Based on recent cycles, Session 1 is expected in the second half of January 2027, with registration opening around late October or early November 2026. Session 2 is expected in April 2027. Confirm both against the official NTA bulletin when it appears.",
+        "Session 1 registration closed on 22 November 2026, with a late-fee window to 26 November and corrections on 27–29 November; all three have passed. Session 2 registration is expected to run from 5 January to 3 February 2027, and that is the window still ahead of you.",
     },
     {
-      question: "Should I wait for the notification before starting preparation?",
+      question: "When is the JEE Main 2027 admit card and city intimation slip released?",
       answer:
-        "No. The syllabus, pattern and marking scheme have been stable across recent cycles, so nothing in the bulletin is likely to change what you study — only which dates you write in your calendar. The months before the notification are the least pressured and most productive block of the entire cycle.",
+        "For Session 1, the city intimation slip is scheduled for 30 December 2026 and the admit card for 13 January 2027. For Session 2, the city slip is scheduled for 12 March 2027 and the admit card for 25 March 2027. The slip names only your city; the admit card names the centre, date and shift.",
     },
     {
-      question: "Do I have to appear in both JEE Main sessions?",
+      question: "When is JEE Main 2027 Session 2?",
       answer:
-        "No, you may appear in one or both. If you appear in both, your final rank is calculated from the better of the two NTA scores, which is why skipping Session 1 without a strong reason usually costs more than it saves. Appearing twice does not penalise you in any way.",
+        "Session 2 is scheduled for 2 to 7 April 2027. Its registration window is expected to run from 5 January to 3 February 2027, which is likely to close before the Session 1 result is out, so register for Session 2 inside that window rather than waiting for your January score.",
+    },
+    {
+      question: "Has the JEE Main 2027 exam pattern changed?",
+      answer:
+        "No change has been reported with the 2027 bulletin. Paper 1 remains 75 compulsory questions, 25 per subject, with 20 multiple-choice and 5 numerical-value questions each, marked plus four and minus one in both sections, for 300 marks in three hours.",
+    },
+    {
+      question: "When is JEE Advanced 2027?",
+      answer:
+        "JEE Advanced 2027 is scheduled for Sunday, 23 May 2027, organised by IIT Delhi. Registration is expected to open after the JEE Main 2027 Session 2 result, around late April, and only candidates in the top 2,50,000 of JEE Main Paper 1 across categories may register.",
     },
   ],
 };

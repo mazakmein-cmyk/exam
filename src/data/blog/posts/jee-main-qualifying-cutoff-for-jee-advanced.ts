@@ -5,13 +5,13 @@ const post: BlogPost = {
   title: "JEE Main Cutoff for JEE Advanced: Reading the Top 2.5 Lakh Correctly",
   metaTitle: "JEE Main Cutoff for JEE Advanced: Top 2.5 Lakh | MockSetu",
   metaDescription:
-    "The JEE Main cutoff for JEE Advanced is a category-wise NTA score attached to a fixed headcount. What it measures, why it drifts, and what to do near the line.",
+    "The JEE Main cutoff for JEE Advanced is a category-wise NTA score attached to a fixed headcount. The 2026 lines (General 93.41), why they drift, and what to do near the line.",
   keywords:
-    "jee main cutoff for jee advanced, jee advanced qualifying cutoff, percentile required for jee advanced, jee main cutoff percentile, top 250000 jee main, jee main qualifying cutoff category wise, nta score for jee advanced eligibility",
+    "jee main cutoff for jee advanced, jee main 2026 cutoff for jee advanced, jee main 2027 expected cutoff for jee advanced, jee advanced cutoff 2027, jee advanced qualifying cutoff, percentile required for jee advanced, jee main cutoff percentile, top 250000 jee main, jee main qualifying cutoff category wise, nta score for jee advanced eligibility",
   excerpt:
     "One number decides who may register for JEE Advanced, and it is not a standard set in advance. It is whatever the last candidate inside a fixed category-wise headcount happened to score, published after the fact.",
   publishedAt: "2026-09-07",
-  updatedAt: "2026-09-07",
+  updatedAt: "2026-12-06",
   readingMinutes: 11,
   category: "Exam Guides",
   tags: ["JEE Main", "JEE Advanced", "Cutoffs", "Eligibility", "NTA Score"],
@@ -113,11 +113,34 @@ const post: BlogPost = {
     },
     {
       type: "h2",
+      text: "The 2026 Cutoffs, Category by Category",
+    },
+    {
+      type: "p",
+      text: "The most recent lines are the best planning band available for 2027. With the final JEE Main 2026 result, NTA reported 2,50,182 candidates qualified for JEE Advanced, and the category-wise qualifying NTA scores were as follows.",
+    },
+    {
+      type: "ul",
+      items: [
+        "General (UR): 93.41, up from 93.10 in 2025.",
+        "GEN-EWS: 82.42.",
+        "OBC-NCL: 80.92.",
+        "SC: 63.92.",
+        "ST: 52.02.",
+        "UR-PwD: 0.0023 — the number that shows the headcount logic most clearly, because the line sits wherever the last candidate inside the quota happened to score.",
+      ],
+    },
+    {
+      type: "p",
+      text: "The quota itself is published by the Joint Admission Board and fixed in advance: of the 2,50,000 places, 40.5 percent are open, 10 percent GEN-EWS, 27 percent OBC-NCL, 15 percent SC and 7.5 percent ST, with 5 percent of each reserved horizontally for PwD candidates. The scores above are what those shares translated to in 2026. They will move in 2027 with the candidate pool and the papers, and the general line has crept upward for several cycles, so a candidate planning against the 2026 figures should carry a buffer of a point or more above their category's line rather than aiming at it. What the Advanced paper itself asks of a qualified candidate is set out in the [JEE Advanced 2027 guide](/blog/jee-advanced-2027-exam-date-eligibility-and-pattern).",
+    },
+    {
+      type: "h2",
       text: "If Your Score Is Sitting Near the Line",
     },
     {
       type: "p",
-      text: "Near the line is the most common place to be and the worst place to guess from. The first move after the Session 1 result is to place your own NTA score against the category-wise cutoffs published in recent cycles and decide honestly which of three situations you are in: safely above the band, genuinely marginal, or short by a distance one session is unlikely to close.",
+      text: "Near the line is the most common place to be and the worst place to guess from. The first move after the Session 1 result is to place your own NTA score against the 2026 category-wise cutoffs listed above and decide honestly which of three situations you are in: safely above the band, genuinely marginal, or short by a distance one session is unlikely to close.",
     },
     {
       type: "p",
@@ -187,6 +210,16 @@ const post: BlogPost = {
     },
   ],
   faqs: [
+    {
+      question: "What was the JEE Main 2026 cutoff for JEE Advanced?",
+      answer:
+        "With the final JEE Main 2026 result, the category-wise qualifying NTA scores were 93.41 for General, 82.42 for GEN-EWS, 80.92 for OBC-NCL, 63.92 for SC and 52.02 for ST, with 2,50,182 candidates qualifying in all. The general line was 93.10 in 2025, continuing a slow upward drift.",
+    },
+    {
+      question: "What is the expected JEE Main 2027 cutoff for JEE Advanced?",
+      answer:
+        "Nobody knows until the final 2027 result, because the line is the score of the last candidate inside a fixed category-wise headcount, not a standard set in advance. The 2026 lines are the best planning band; since the general line has risen for several cycles, plan for a point or more above your category's 2026 figure rather than aiming at it. Any site printing a 2027 cutoff before the final result is guessing.",
+    },
     {
       question: "Can I appear for JEE Advanced without clearing the JEE Main cutoff?",
       answer:

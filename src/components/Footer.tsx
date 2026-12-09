@@ -91,8 +91,10 @@ const Footer = ({ hideCreatorLinks = false }: FooterProps) => {
             <ul className="space-y-3">
               {[
                 { label: "JEE Main Mock Test", to: "/mock-test/jee-main", rel: "Free JEE Main mock test simulator" },
+                { label: "JEE Advanced Mock Test", to: "/mock-test/jee-advanced", rel: "Free JEE Advanced mock test simulator" },
                 { label: "NEET UG Mock Test", to: "/mock-test/neet-ug", rel: "Free NEET UG mock test simulator" },
                 { label: "CAT Mock Test", to: "/mock-test/cat", rel: "Free CAT mock test simulator" },
+                { label: "XAT Mock Test", to: "/mock-test/xat", rel: "Free XAT mock test simulator" },
                 { label: "GATE Mock Test", to: "/mock-test/gate", rel: "Free GATE mock test simulator" },
                 { label: "UPSC Prelims Mock", to: "/mock-test/upsc-prelims", rel: "Free UPSC Prelims mock test simulator" },
               ].map(({ label, to, rel }) => (

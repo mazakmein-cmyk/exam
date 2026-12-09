@@ -78,7 +78,13 @@
 
   <url>
     <loc>https://mocksetu.in/mock-test/jee-main</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://mocksetu.in/mock-test/jee-advanced</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -92,7 +98,13 @@
 
   <url>
     <loc>https://mocksetu.in/mock-test/cat</loc>
-    <lastmod>2026-05-14</lastmod>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://mocksetu.in/mock-test/xat</loc>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -138,7 +150,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-vs-jee-advanced</loc>
-    <lastmod>2026-05-14</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -178,6 +190,139 @@
   </url>
 
   <!-- ============ Blog articles (auto-generated) ============ -->
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-mock-test-strategy</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-decision-making-practice-guide</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-2027-result-score-vs-percentile-and-xlri-cutoff</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-2027-final-four-weeks-plan</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-2027-exam-pattern-and-marking-scheme</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/xat-2027-exam-date-admit-card-and-exam-day-guide</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/mba-colleges-by-cat-2026-percentile-beyond-iims</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-main-2027-session-1-final-six-weeks-plan</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-main-2027-result-date-and-scorecard</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-main-2027-city-intimation-slip</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-advanced-mock-test-strategy</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-advanced-2027-syllabus</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/jee-advanced-2027-exam-date-eligibility-and-pattern</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/iim-shortlist-and-wat-pi-after-cat-2026</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/colleges-accepting-xat-2027-score-and-cutoffs</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/cat-2027-exam-date-and-preparation-timeline</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/cat-2026-score-vs-percentile-and-expected-cutoff</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/cat-2026-result-date-and-scorecard</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <url>
+    <loc>https://mocksetu.in/blog/cat-2026-answer-key-and-response-sheet</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 
   <url>
     <loc>https://mocksetu.in/blog/weekly-test-schedule-template-for-coaching-batches</loc>
@@ -755,7 +900,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-qualifying-cutoff-for-jee-advanced</loc>
-    <lastmod>2026-09-07</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -860,14 +1005,14 @@
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-syllabus-2027</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-session-1-vs-session-2</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -993,7 +1138,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-admit-card-and-exam-day-guide</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1007,14 +1152,14 @@
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-2027-registration-and-application-form</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
 
   <url>
     <loc>https://mocksetu.in/blog/jee-main-2027-exam-date-and-notification</loc>
-    <lastmod>2026-08-19</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1637,7 +1782,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/xat-preparation-strategy</loc>
-    <lastmod>2026-06-08</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1952,7 +2097,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/cat-percentile-for-iim-calls</loc>
-    <lastmod>2026-04-22</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -1987,7 +2132,7 @@
 
   <url>
     <loc>https://mocksetu.in/blog/cat-exam-pattern-and-syllabus</loc>
-    <lastmod>2026-04-17</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

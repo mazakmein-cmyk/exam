@@ -118,6 +118,11 @@ export const HOME_COPY_HI: HomeCopy = {
         titleCategory: (c) => `${c} गाइड और रणनीति`,
         minRead: (m) => `${m} मिनट में पढ़ें`,
         pillarLink: "SSC MTS 2026 की पूरी गाइड",
+        pillarLinksByExam: {
+            "jee-main": "JEE Main 2027 की पूरी गाइड",
+            cat: "CAT मॉक टेस्ट की पूरी गाइड",
+            xat: "XAT 2027 की पूरी गाइड",
+        },
         allGuides: "सभी गाइड",
     },
 };

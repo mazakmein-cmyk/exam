@@ -210,12 +210,14 @@ if (data && groups) {
     }
   });
 
-  await test("the five pages are filed where the plan put them", () => {
+  await test("the seven pages are filed where the plan put them", () => {
     const expected = {
       "jee-main": { slug: "engineering", label: "Engineering" },
+      "jee-advanced": { slug: "engineering", label: "Engineering" },
       gate: { slug: "engineering", label: "Engineering" },
       "neet-ug": { slug: "medical", label: "Medical" },
       cat: { slug: "management", label: "Management" },
+      xat: { slug: "management", label: "Management" },
       "upsc-prelims": { slug: "civil-services", label: "Civil Services" },
     };
     for (const [slug, group] of Object.entries(expected)) {
@@ -274,20 +276,26 @@ if (data && groups) {
 
   const slugsOf = (list) => list.map((e) => e.slug);
 
-  await test("landingPagesInGroup('engineering', 'jee-main') is GATE alone", () => {
-    assertEqual(slugsOf(data.landingPagesInGroup("engineering", "jee-main")), ["gate"]);
+  await test("landingPagesInGroup('engineering', 'jee-main') is JEE Advanced then GATE", () => {
+    assertEqual(slugsOf(data.landingPagesInGroup("engineering", "jee-main")), ["jee-advanced", "gate"]);
   });
 
-  await test("and from GATE it is JEE Main alone", () => {
-    assertEqual(slugsOf(data.landingPagesInGroup("engineering", "gate")), ["jee-main"]);
+  await test("and from GATE it is JEE Main then JEE Advanced", () => {
+    assertEqual(slugsOf(data.landingPagesInGroup("engineering", "gate")), ["jee-main", "jee-advanced"]);
   });
 
   await test("without exceptSlug it is the whole group, in page order", () => {
-    assertEqual(slugsOf(data.landingPagesInGroup("engineering")), ["jee-main", "gate"]);
+    assertEqual(slugsOf(data.landingPagesInGroup("engineering")), ["jee-main", "jee-advanced", "gate"]);
+  });
+
+  await test("Management is CAT then XAT, in page order", () => {
+    assertEqual(slugsOf(data.landingPagesInGroup("management", "cat")), ["xat"]);
+    assertEqual(slugsOf(data.landingPagesInGroup("management", "xat")), ["cat"]);
+    assertEqual(slugsOf(data.landingPagesInGroup("management")), ["cat", "xat"]);
   });
 
   await test("a group with one landing page has no siblings, so its cards are its `related` list", () => {
-    for (const slug of ["neet-ug", "cat", "upsc-prelims"]) {
+    for (const slug of ["neet-ug", "upsc-prelims"]) {
       const exam = data.EXAM_LANDING_PAGES[slug];
       assertEqual(slugsOf(data.landingPagesInGroup(exam.group.slug, exam.slug)), [], slug);
       assert(exam.related.length > 0, `${slug} would have no cross-links at all`);
@@ -422,9 +430,10 @@ await test("landingCrossLinks: siblings first, then every `related` page not alr
     assert(!cards.some((c) => c.slug === exam.slug), `${exam.slug} links to itself`);
     assertEqual(new Set(cards.map((c) => c.slug)).size, cards.length, `${exam.slug}: a page listed twice`);
   }
-  // The concrete case the rule exists for: JEE Main leads with GATE (its
-  // group) and still names NEET UG and CAT, which used to be dropped.
-  assertEqual(data.landingCrossLinks(data.EXAM_LANDING_PAGES["jee-main"]).map((c) => c.slug), ["gate", "neet-ug", "cat"], "jee-main");
+  // The concrete case the rule exists for: JEE Main leads with JEE Advanced
+  // and GATE (its group) and still names NEET UG and CAT, which used to be
+  // dropped.
+  assertEqual(data.landingCrossLinks(data.EXAM_LANDING_PAGES["jee-main"]).map((c) => c.slug), ["jee-advanced", "gate", "neet-ug", "cat"], "jee-main");
 });
 
 await test("ExamLandingPage passes the shared JSON-LD through untouched", () => {

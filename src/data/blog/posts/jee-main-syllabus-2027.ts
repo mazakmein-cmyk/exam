@@ -11,7 +11,7 @@ const post: BlogPost = {
   excerpt:
     "The official syllabus is a list of headings written defensively. Past papers tell you which of those headings actually carry marks — and the difference between the two documents is months of your time.",
   publishedAt: "2026-08-19",
-  updatedAt: "2026-08-19",
+  updatedAt: "2026-12-06",
   readingMinutes: 11,
   category: "Exam Guides",
   tags: ["JEE Main", "Syllabus", "JEE Main 2027", "Physics", "Chemistry", "Mathematics", "Exam Guides"],
@@ -28,11 +28,11 @@ const post: BlogPost = {
     },
     {
       type: "p",
-      text: "NTA has not published the JEE Main 2027 syllabus at the time of writing. It arrives with the information bulletin, expected around late October or early November 2026 — see the [exam date and notification guide](/blog/jee-main-2027-exam-date-and-notification) for the full expected calendar. Until then, the working assumption is that the syllabus continues in the form it has held since the 2024 reduction, because that is what has happened in every cycle since.",
+      text: "NTA published the JEE Main 2027 information bulletin on 24 October 2026, and no syllabus revision has been reported with it: the syllabus continues in the form it has held since the 2024 reduction, as it has in every cycle since. The confirmed list is the one annexed to the bulletin on the official portal, and the full calendar — Session 1 on 20–28 January 2027, Session 2 on 2–7 April — is in the [exam date and notification guide](/blog/jee-main-2027-exam-date-and-notification).",
     },
     {
       type: "p",
-      text: "This is one of the safest assumptions in the entire exam. Syllabus revisions are announced, not sprung, and they arrive with the bulletin months before the paper. Waiting for confirmation before starting Rotational Motion is not caution; it is a way of losing October.",
+      text: "That stability is one of the safest facts in the entire exam. Syllabus revisions are announced, not sprung, and they arrive with the bulletin months before the paper; a change announced now would apply to a later cycle, not to January. Anyone telling you a chapter was added or removed for 2027 should be able to point to the line in the bulletin, and if they cannot, keep studying the list below.",
     },
     {
       type: "h2",
@@ -135,7 +135,7 @@ const post: BlogPost = {
     {
       question: "Has the JEE Main syllabus been reduced for 2027?",
       answer:
-        "No further reduction has been announced. The last substantial change came in the 2024 cycle, when topics including Communication Systems, Environmental Chemistry, Polymers, States of Matter and Mathematical Reasoning were removed to align with the rationalised NCERT curriculum. Those removals have held since, and the confirmed 2027 syllabus arrives with the official bulletin.",
+        "No further reduction has been announced. The last substantial change came in the 2024 cycle, when topics including Communication Systems, Environmental Chemistry, Polymers, States of Matter and Mathematical Reasoning were removed to align with the rationalised NCERT curriculum. Those removals have held since, and the 2027 information bulletin released on 24 October 2026 carries the syllabus unchanged, as reported; the annexure on the official portal is the authoritative list.",
     },
     {
       question: "Which topics were deleted from the JEE Main syllabus?",

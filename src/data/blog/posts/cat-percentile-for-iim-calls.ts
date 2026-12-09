@@ -11,10 +11,10 @@ const post: BlogPost = {
   excerpt:
     "A 99 percentile does not guarantee an IIM call. Sectional cutoffs, academic profile, and old vs new IIM patterns decide who actually gets shortlisted - not just the overall number.",
   publishedAt: "2026-04-22",
-  updatedAt: "2026-04-22",
+  updatedAt: "2026-12-06",
   readingMinutes: 9,
   category: "Exam Guides",
-  tags: ["CAT exam", "IIM calls", "MBA admissions", "CAT percentile", "IIM shortlist", "sectional cutoffs"],
+  tags: ["CAT", "CAT 2026", "CAT exam", "IIM calls", "MBA admissions", "CAT percentile", "IIM shortlist", "sectional cutoffs"],
   hero: {
     eyebrow: "CAT and IIM Selection",
     h1: "CAT Percentile for IIM Calls: What It Takes to Get Shortlisted",
@@ -137,6 +137,11 @@ const post: BlogPost = {
       question: "Can a lower CAT percentile with a strong profile still get an IIM call?",
       answer:
         "Yes, within limits. A candidate with a comparatively lower percentile but a strong academic record, a well-timed work experience band, and category-specific eligibility can outscore a higher-percentile candidate with weaker supporting numbers in the composite formula. This effect is stronger at IIMs that weight academic profile heavily, and weaker at IIMs that lean almost entirely on percentile and sectional cutoffs.",
+    },
+    {
+      question: "When will the CAT 2026 IIM shortlists come out?",
+      answer:
+        "The CAT 2026 result is expected by the first week of January 2027, as reported, and each IIM publishes its own shortlist on its own portal from January onwards, with WAT and PI rounds in February and March and final offers in April and May in recent cycles. The [result date guide](/blog/cat-2026-result-date-and-scorecard) covers the scorecard, and the [IIM shortlist and WAT-PI guide](/blog/iim-shortlist-and-wat-pi-after-cat-2026) covers what to do in the weeks before the calls.",
     },
     {
       question: "How much weight does academic profile carry in IIM shortlisting?",

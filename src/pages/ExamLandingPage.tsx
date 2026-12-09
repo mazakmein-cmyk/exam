@@ -20,6 +20,21 @@ import { cn } from "@/lib/utils";
  */
 const groupLibraryLink = (slug: string) => `/marketplace?group=${encodeURIComponent(slug)}`;
 
+/**
+ * "2026-12-06" → "6 December 2026". Built from the string's parts rather than
+ * a Date so the day never shifts with the reader's time zone (midnight IST is
+ * still the previous evening in the Americas). scripts/prerender.mjs carries
+ * the same function for the static twin.
+ */
+const LANDING_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const formatLandingDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${LANDING_MONTHS[m - 1]} ${y}`;
+};
+
 const FaqItem = ({ q, a, idx }: { q: string; a: string; idx: number }) => {
   const [open, setOpen] = useState(idx === 0);
   return (
@@ -131,6 +146,17 @@ const ExamLandingPage = () => {
             {exam.hero.intro}
           </p>
 
+          {/* Editorial freshness, for readers and crawlers alike: a cycle page
+              that cannot say when its dates were last checked reads as stale
+              the moment one of them passes. Only pages that set updatedAt show
+              it; the prerender twin mirrors it. */}
+          {exam.updatedAt && (
+            <p className="-mt-6 mb-10 text-[12px] text-white/40">
+              Updated <time dateTime={exam.updatedAt}>{formatLandingDate(exam.updatedAt)}</time>
+              {exam.cycle ? ` · ${exam.examShort} ${exam.cycle} cycle` : ""}
+            </p>
+          )}
+
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">
             <Link
@@ -190,6 +216,36 @@ const ExamLandingPage = () => {
           </div>
         </div>
       </section>
+
+      {/* ── Key dates: the current cycle's calendar, dated so a reader sees at
+              a glance what has passed and what is next. Only pages that define
+              keyDates render it; the prerender twin mirrors the heading and
+              rows in this same position, straight after the pattern table. ── */}
+      {exam.keyDates && (
+        <section className="pb-16 sm:pb-24 px-5 bg-background">
+          <div className="container mx-auto max-w-3xl">
+            <h2 className="text-[26px] sm:text-[34px] font-black text-foreground tracking-[-0.025em] mb-3 text-center">
+              {exam.keyDates.heading}
+            </h2>
+            {exam.keyDates.note && (
+              <p className="text-center text-[13.5px] text-muted-foreground mb-8 max-w-2xl mx-auto leading-[1.65]">
+                {exam.keyDates.note}
+              </p>
+            )}
+            <ol className="rounded-2xl border border-border/60 bg-card divide-y divide-border/40 overflow-hidden">
+              {exam.keyDates.rows.map((row) => (
+                <li
+                  key={row.label}
+                  className="grid sm:grid-cols-[42%_1fr] gap-x-5 gap-y-1 px-5 py-3.5 text-[14px]"
+                >
+                  <span className="font-semibold text-foreground/80">{row.label}</span>
+                  <span className="text-muted-foreground">{row.value}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )}
 
       {/* ── Content sections ── */}
       <section className="py-16 sm:py-20 px-5 bg-secondary/20">

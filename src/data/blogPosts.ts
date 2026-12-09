@@ -136,24 +136,24 @@ export const BLOG_POSTS: Record<string, BlogPost> = {
 
   "jee-main-vs-jee-advanced": {
     slug: "jee-main-vs-jee-advanced",
-    title: "JEE Main vs JEE Advanced — What's the Real Difference (2026)",
-    metaTitle: "JEE Main vs JEE Advanced — Complete Comparison 2026 | MockSetu",
+    title: "JEE Main vs JEE Advanced — What's the Real Difference (2027)",
+    metaTitle: "JEE Main vs JEE Advanced — Complete Comparison 2027 | MockSetu",
     metaDescription:
-      "JEE Main vs JEE Advanced compared in full: exam pattern, syllabus, difficulty, marking, eligibility, and how to prepare. Includes 2026 dates and what changes between the two papers.",
+      "JEE Main vs JEE Advanced compared in full: exam pattern, syllabus, difficulty, marking, eligibility, and how to prepare. Includes 2027 dates and what changes between the two papers.",
     keywords:
-      "JEE Main vs JEE Advanced, JEE Main vs Advanced difference, JEE Advanced syllabus, JEE Advanced 2026, JEE Main 2026, JEE Advanced eligibility, JEE comparison",
+      "JEE Main vs JEE Advanced, JEE Main vs Advanced difference, JEE Advanced syllabus, JEE Advanced 2027, JEE Main 2027, JEE Advanced eligibility, JEE comparison, difference between JEE Main and JEE Advanced",
     excerpt:
       "JEE Main gets you into NITs and IIITs. JEE Advanced gets you into IITs. Same syllabus, completely different exams. Here's the full comparison — pattern, difficulty, prep strategy.",
     publishedAt: "2026-05-08",
-    updatedAt: "2026-05-12",
+    updatedAt: "2026-12-06",
     readingMinutes: 8,
     category: "Exam Strategy",
     tags: ["JEE Main", "JEE Advanced", "exam comparison", "IIT", "NIT"],
     hero: {
       eyebrow: "Exam Strategy",
-      h1: "JEE Main vs JEE Advanced — What's the Real Difference (2026)",
+      h1: "JEE Main vs JEE Advanced — What's the Real Difference (2027)",
       lede:
-        "JEE Main gets you into NITs, IIITs, and central institutions. JEE Advanced is the only entry into IIT. Same syllabus, two completely different exams. Here's what every 2026 aspirant needs to know.",
+        "JEE Main gets you into NITs, IIITs, and central institutions. JEE Advanced is the only entry into IIT. Overlapping syllabus, two completely different exams. Here's what every 2027 aspirant needs to know.",
     },
     content: [
       {
@@ -163,7 +163,7 @@ export const BLOG_POSTS: Record<string, BlogPost> = {
       { type: "h2", text: "Who conducts what" },
       {
         type: "p",
-        text: "JEE Main is conducted twice a year by the National Testing Agency (NTA) — typically January and April. Your better attempt counts. JEE Advanced is conducted once a year by one of the seven zonal IITs on rotation, usually three to four weeks after JEE Main results. To appear for JEE Advanced, you must be among the top ~2.5 lakh JEE Main qualifiers.",
+        text: "JEE Main is conducted twice a year by the National Testing Agency (NTA) — in 2027, Session 1 on 20–28 January and Session 2 on 2–7 April. Your better attempt counts. JEE Advanced is conducted once a year by one of the IITs on rotation, about four to five weeks after the final JEE Main result; JEE Advanced 2027 is organised by IIT Delhi on Sunday, 23 May 2027. To appear for JEE Advanced, you must be among the top 2,50,000 JEE Main Paper 1 qualifiers across categories — the full conditions are in the [JEE Advanced 2027 guide](/blog/jee-advanced-2027-exam-date-eligibility-and-pattern).",
       },
       { type: "h2", text: "Exam pattern — the surface difference" },
       {
@@ -208,8 +208,8 @@ export const BLOG_POSTS: Record<string, BlogPost> = {
       {
         type: "ul",
         items: [
-          "JEE Main: passed Class 12 or appearing. No age limit (since 2017). 3 attempts allowed (across consecutive years' Jan + April sessions).",
-          "JEE Advanced: must be in top ~2,50,000 JEE Main qualifiers. Maximum 2 attempts in consecutive years. Class 12 in the current or previous year only. Age limit ~25 years (relaxations for reserved categories).",
+          "JEE Main: passed Class 12 or appearing. No age limit. You may appear in three consecutive years starting with the year of your Class 12 exam — both sessions each year, so six papers in all.",
+          "JEE Advanced: must be in the top 2,50,000 JEE Main Paper 1 qualifiers. Maximum 2 attempts in consecutive years. First Class 12 attempt in the current or previous year only. For 2027, born on or after 1 October 2002 (five years' relaxation for SC, ST and PwD candidates).",
         ],
       },
       { type: "h2", text: "The bottom line" },
@@ -232,7 +232,7 @@ export const BLOG_POSTS: Record<string, BlogPost> = {
       {
         question: "How many attempts do I get?",
         answer:
-          "JEE Main: 3 attempts across consecutive years (counting Jan + April as separate). JEE Advanced: 2 attempts maximum, in consecutive years.",
+          "JEE Main: you may appear in three consecutive years, starting with the year of your Class 12 exam, and in both sessions of each year — six papers in all, with the better score within a year counting. JEE Advanced: a maximum of two attempts, in consecutive years.",
       },
     ],
   },
@@ -240,11 +240,11 @@ export const BLOG_POSTS: Record<string, BlogPost> = {
   "best-mock-test-strategy-for-cat": {
     slug: "best-mock-test-strategy-for-cat",
     title: "The CAT Mock Test Strategy That Builds 99+ Percentile",
-    metaTitle: "CAT Mock Test Strategy 2026 — How 99+ Percentilers Practise | MockSetu",
+    metaTitle: "CAT Mock Test Strategy 2027 — How 99+ Percentilers Practise | MockSetu",
     metaDescription:
       "The CAT mock test strategy 99+ percentilers actually follow. How many mocks, when to start, sectional vs full-length, post-mock analysis, and the percentile plateau fix.",
     keywords:
-      "CAT mock test strategy, CAT 99 percentile strategy, CAT mock test plan, how many CAT mocks, CAT mock analysis, CAT sectional mocks, CAT 2026 strategy",
+      "CAT mock test strategy, CAT 99 percentile strategy, CAT mock test plan, how many CAT mocks, CAT mock analysis, CAT sectional mocks, CAT 2027 strategy, CAT 2027 mock test",
     excerpt:
       "Most CAT aspirants take 20 mocks and stall at 85 percentile. The students who break into 99+ aren't smarter — they run a different mock-test loop. Here's the exact playbook.",
     publishedAt: "2026-05-05",

@@ -367,6 +367,19 @@ const renderBlogPostBody = (p) =>
  * that runs no JavaScript sees the same links a visitor does.
  */
 const renderExamLandingBody = (exam, crossLinks = []) => {
+  // "2026-12-06" → "6 December 2026". Mirrors formatLandingDate in
+  // ExamLandingPage.tsx: built from the string's parts, never a Date, so the
+  // static twin and the mounted page show the same day in every time zone.
+  // Declared inside the function because the landing test lifts this
+  // function out of the file by itself.
+  const formatLandingDate = (iso) => {
+    const months = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ];
+    const [y, m, d] = iso.split("-").map(Number);
+    return `${d} ${months[m - 1]} ${y}`;
+  };
   const cycle = exam.cycle ?? "";
   const groupLink = `/marketplace?group=${encodeURIComponent(exam.group.slug)}`;
   const crossLinkCols = (crossLinks.length + 1) % 3 === 0 ? "sm:grid-cols-3" : "sm:grid-cols-2";
@@ -389,6 +402,14 @@ const renderExamLandingBody = (exam, crossLinks = []) => {
     `<p class="text-[16px] sm:text-[18px] text-white/55 max-w-2xl mx-auto leading-[1.7] mb-10">${escapeHtml(
       exam.hero.intro
     )}</p>` +
+    // Mirrors the "Updated …" line in ExamLandingPage.tsx's hero.
+    (exam.updatedAt
+      ? `<p class="-mt-6 mb-10 text-[12px] text-white/40">Updated <time datetime="${escapeAttr(
+          exam.updatedAt
+        )}">${escapeHtml(formatLandingDate(exam.updatedAt))}</time>${
+          exam.cycle ? escapeHtml(` · ${exam.examShort} ${exam.cycle} cycle`) : ""
+        }</p>`
+      : "") +
     `<div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">` +
     `<a href="/student-auth" class="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white bg-[#6C3EF4]">Start Free ${escapeHtml(
       exam.examShort
@@ -409,6 +430,26 @@ const renderExamLandingBody = (exam, crossLinks = []) => {
           )}</td></tr>`
       )
       .join("")}</tbody></table></div></div></section>` +
+    // Key dates, straight after the pattern table, where ExamLandingPage.tsx
+    // puts them. Only pages that define keyDates get the section, so every
+    // other landing page's static twin is byte-for-byte what it was.
+    (exam.keyDates
+      ? `<section class="pb-16 sm:pb-24 px-5 bg-background"><div class="container mx-auto max-w-3xl">` +
+        `<h2 class="${H2_CLS}">${escapeHtml(exam.keyDates.heading)}</h2>` +
+        (exam.keyDates.note
+          ? `<p class="text-center text-[13.5px] text-muted-foreground mb-8 max-w-2xl mx-auto leading-[1.65]">${escapeHtml(
+              exam.keyDates.note
+            )}</p>`
+          : "") +
+        `<ol class="rounded-2xl border border-border/60 bg-card divide-y divide-border/40 overflow-hidden">${exam.keyDates.rows
+          .map(
+            (r) =>
+              `<li class="grid sm:grid-cols-[42%_1fr] gap-x-5 gap-y-1 px-5 py-3.5 text-[14px]"><span class="font-semibold text-foreground/80">${escapeHtml(
+                r.label
+              )}</span><span class="text-muted-foreground">${escapeHtml(r.value)}</span></li>`
+          )
+          .join("")}</ol></div></section>`
+      : "") +
     `<section class="py-16 sm:py-20 px-5 bg-secondary/20"><div class="container mx-auto max-w-3xl space-y-14">${exam.sections
       .map(
         (s) =>

@@ -82,6 +82,34 @@ const CLUSTER_CTAS = [
     label: "Free JEE Main Mock Test — Start Now",
   },
   /**
+   * JEE Advanced spokes. Listed AFTER JEE Main on purpose: the first match
+   * wins, and the comparison pieces carry both tags, so a post about both exams
+   * funnels to the JEE Main pillar (the page the larger cluster lifts) while a
+   * post tagged "JEE Advanced" alone funnels to the Advanced page.
+   */
+  {
+    tag: "JEE Advanced",
+    to: "/mock-test/jee-advanced",
+    blurb:
+      "Reading diagnoses; attempting improves. Sit a two-paper JEE Advanced mock — free, with partial marking and numerical answers scored the IIT way, on the real CBT screen.",
+    label: "Free JEE Advanced Mock Test — Start Now",
+  },
+  /** MBA spokes: the CAT pillar for anything tagged "CAT", the XAT pillar for the XAT-only posts (their CAT comparisons carry "CAT vs XAT", not the bare tag). */
+  {
+    tag: "CAT",
+    to: "/mock-test/cat",
+    blurb:
+      "Reading diagnoses; attempting improves. Sit a full CAT mock — free, three 40-minute sections with auto-lock, on-screen calculator and percentile analytics.",
+    label: "Free CAT Mock Test — Start Now",
+  },
+  {
+    tag: "XAT",
+    to: "/mock-test/xat",
+    blurb:
+      "Reading diagnoses; attempting improves. Sit a full XAT mock — free, one 170-minute Part 1 clock, Decision Making, +1 / −0.25 scoring, then the GK part.",
+    label: "Free XAT Mock Test — Start Now",
+  },
+  /**
    * The creator cluster. Appended rather than prepended on purpose: the two
    * entries above are STUDENT funnels, and the first match wins, so a post that
    * ever carried both tags would silently route a coaching owner to a student

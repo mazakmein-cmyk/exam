@@ -5,14 +5,14 @@ const post: BlogPost = {
   title: "JEE Main 2027 Registration: Filling the Form Without Losing the Exam",
   metaTitle: "JEE Main 2027 Registration & Application Form Guide | MockSetu",
   metaDescription:
-    "A field-by-field guide to the JEE Main 2027 application form — documents, photo specifications, category details, exam city choices and the correction window.",
+    "JEE Main 2027 registration: Session 1 is closed and Session 2 runs 5 January–3 February 2027. Fees, documents, photo rules, category details, exam cities and corrections.",
   keywords:
-    "JEE Main 2027 registration, JEE Main 2027 application form, JEE Main application form date, JEE Main registration fee, JEE Main form correction window, jeemain.nta.nic.in registration, JEE Main 2027 apply online, JEE Main photo specification",
+    "JEE Main 2027 registration, JEE Main 2027 application form, JEE Main 2027 session 2 registration, JEE Main 2027 application fee, JEE Main 2027 last date, JEE Main application form date, JEE Main registration fee, JEE Main form correction window, jeemain.nta.nic.in registration, JEE Main 2027 apply online, JEE Main photo specification",
   excerpt:
     "Nobody prepares for the application form, which is precisely why it removes candidates every single cycle. An hour of care here protects a year of study.",
   publishedAt: "2026-08-19",
-  updatedAt: "2026-08-19",
-  readingMinutes: 9,
+  updatedAt: "2026-12-06",
+  readingMinutes: 10,
   category: "Exam Guides",
   tags: ["JEE Main", "JEE Main 2027", "Registration", "Application Form", "Exam Guides"],
   hero: {
@@ -36,15 +36,28 @@ const post: BlogPost = {
     },
     {
       type: "h2",
-      text: "When Registration Is Expected to Open",
+      text: "The 2027 Windows: Session 1 Closed, Session 2 From 5 January",
     },
     {
       type: "p",
-      text: "For the 2027 cycle, Session 1 registration is expected to open around late October or early November 2026, with the window running roughly four weeks. Session 2 registration typically opens around the time Session 1 results are declared, in February 2027. Both are expectations based on previous cycles — the confirmed dates arrive only with the official information bulletin, as covered in the [exam date and notification guide](/blog/jee-main-2027-exam-date-and-notification).",
+      text: "For the 2027 cycle, NTA opened Session 1 registration on 24 October 2026 alongside the information bulletin and closed it on 22 November 2026, with a late-fee window to 26 November and a correction window on 27–29 November. All of that has passed: if you did not register for Session 1, there is no further route into the January paper. Session 2 registration is reported to run from 5 January to 3 February 2027, and it is likely to close before the Session 1 result is declared, so register for April inside that window rather than waiting for a scorecard. The full calendar, including the exam days, is in the [exam date and notification guide](/blog/jee-main-2027-exam-date-and-notification).",
     },
     {
       type: "p",
       text: "One consequence of the two-session structure worth knowing before you start: you register separately for each session, but the second registration reuses your existing application number and credentials. Losing those credentials between January and February is a genuine and common problem, so store them somewhere that survives a lost phone.",
+    },
+    {
+      type: "p",
+      text: "The application fee is charged per session and depends on category, gender and how many papers you apply for. The figures below are as reported from the 2027 bulletin for centres in India; the amount shown on the payment page is the one that counts.",
+    },
+    {
+      type: "ul",
+      items: [
+        "One paper (Paper 1, or Paper 2A or 2B): General candidates ₹1,000 (male) and ₹800 (female); OBC-NCL and EWS candidates ₹900 (male) and ₹800 (female), as reported; SC, ST, PwD and transgender candidates ₹500.",
+        "Both Paper 1 and Paper 2: General, OBC-NCL and EWS candidates ₹2,000 (male) and ₹1,600 (female); SC, ST, PwD and transgender candidates ₹1,000.",
+        "Late-fee window: an additional ₹500 over the regular fee in the few days after the regular deadline, when NTA opens one.",
+        "Centres outside India carry a higher fee, listed separately in the bulletin.",
+      ],
     },
     {
       type: "h2",
@@ -135,9 +148,14 @@ const post: BlogPost = {
   ],
   faqs: [
     {
-      question: "When will the JEE Main 2027 application form be released?",
+      question: "Is JEE Main 2027 registration still open?",
       answer:
-        "Session 1 registration is expected to open around late October or early November 2026, alongside the information bulletin, with Session 2 registration expected in February 2027. These are projections from previous cycles; the confirmed dates appear only in the official NTA bulletin.",
+        "Session 1 registration ran from 24 October to 22 November 2026, with a late-fee window to 26 November and corrections on 27–29 November; it is closed. Session 2 registration is reported to run from 5 January to 3 February 2027 — the only window still ahead — and it is likely to close before the Session 1 result, so do not wait for the scorecard to register for April.",
+    },
+    {
+      question: "What is the JEE Main 2027 application fee?",
+      answer:
+        "For one paper at a centre in India, as reported from the bulletin: ₹1,000 for General male candidates and ₹800 for General female candidates, ₹900 and ₹800 for OBC-NCL and EWS, and ₹500 for SC, ST, PwD and transgender candidates. Both papers together cost ₹2,000, ₹1,600 and ₹1,000 respectively, and a late-fee window adds ₹500. The payment page shows the final amount.",
     },
     {
       question: "Can I change my category after submitting the JEE Main form?",
