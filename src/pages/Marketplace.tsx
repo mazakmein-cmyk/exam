@@ -1,12 +1,12 @@
 import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { FileText, BookOpen, Search, ArrowLeft, Share2, MoreVertical, Radio, Plus } from "lucide-react";
+import { FileText, BookOpen, Search, Share2, MoreVertical, Radio, Plus } from "lucide-react";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { getVerificationTier } from "@/lib/verification";
 import Navbar from "@/components/Navbar";
@@ -68,6 +68,14 @@ type Exam = PublishedExam;
 
 import { useUserRole } from "@/hooks/use-user-role";
 import { fileExpiredAttempts } from "@/services/attemptFiling";
+// By file, not the custom-test kit's index: the index also re-exports the
+// question pieces and with them the maths renderer (katex), which the library
+// tab row has no use for.
+import LibraryTabs from "@/components/customTests/kit/LibraryTabs";
+import LibraryHeader, { LIBRARY_MAIN } from "@/components/customTests/hub/LibraryHeader";
+import type { LibraryTab } from "@/components/customTests/kit/LibraryTabs";
+import { useCustomTestsGate } from "@/hooks/use-custom-tests";
+import { ctRoutes } from "@/lib/customTests/routes";
 
 /**
  * How many cards to put in the DOM before the reader asks for more by scrolling.
@@ -343,7 +351,10 @@ const Marketplace = () => {
             : []
     );
     const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-    const [activeTab, setActiveTab] = useState<"mock" | "live">("mock");
+    // ?tab=live opens the live tab: the custom-test hub's tab row links here.
+    const [activeTab, setActiveTab] = useState<"mock" | "live">(() =>
+        searchParams.get("tab") === "live" ? "live" : "mock"
+    );
     const [joinOpen, setJoinOpen] = useState(false);
 
     // Joining by code is a student action. Creators are bounced off this page by
@@ -431,7 +442,7 @@ const Marketplace = () => {
     // Every visitor pays for a mount-time fetch; almost none of them open this
     // tab, and for a signed-out visitor the request cannot succeed at all. Same
     // approach the creator dashboard already takes with its own live tab.
-    const [liveRequested, setLiveRequested] = useState(false);
+    const [liveRequested, setLiveRequested] = useState(() => searchParams.get("tab") === "live");
     const { data: liveExams = [], isPending: livePendingRaw, error: liveError } = useQuery({
         queryKey: ["marketplace", "my-live-exams"],
         queryFn: fetchMyParticipatedLiveExams,
@@ -672,10 +683,19 @@ const Marketplace = () => {
         sentinelRef: liveSentinelRef,
     } = useInfiniteList(liveExams, CARD_PAGE_SIZE);
 
-    const handleTabChange = useCallback((tab: "mock" | "live") => {
+    // The third tab is its own page. It shows only once the custom-test
+    // settings row is known to exist and be on (one memoised read a session);
+    // until then the row is exactly the two tabs it has always been.
+    const navigate = useNavigate();
+    const customTestsGate = useCustomTestsGate();
+    const handleTabChange = useCallback((tab: LibraryTab) => {
+        if (tab === "custom") {
+            navigate(ctRoutes.hub());
+            return;
+        }
         setActiveTab(tab);
         if (tab === "live") setLiveRequested(true);
-    }, []);
+    }, [navigate]);
 
     const hasActiveFilters =
         selectedCategories.length > 0 ||
@@ -705,64 +725,21 @@ const Marketplace = () => {
                 <JoinLiveExamDialog open={joinOpen} onOpenChange={setJoinOpen} />
             </LazyDialogHost>
 
-            <main className="container mx-auto max-w-7xl px-6 py-8">
-                {/* Back Button. `w-fit` is the one class this gained on its way
-                    from <button> to <Link>: a button shrink-wraps its content
-                    even at display:flex, while a block-level anchor would stretch
-                    the full container and turn the whole empty line into a hit
-                    target. Same pixels drawn, same area clickable. */}
-                <Link
-                    to="/"
-                    className="mb-6 flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Home
-                </Link>
-
-                <div className="flex items-center justify-between mb-8">
-                    <div>
-                        <div className="flex items-center gap-2 mb-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#6C3EF4]/10 border border-[#6C3EF4]/20 text-[11px] font-semibold text-[#A855F7] uppercase tracking-wider">Public Library</span>
-                        </div>
-                        <h1 className="text-3xl font-bold tracking-tight text-foreground">Exam Library</h1>
-                        <p className="text-muted-foreground text-sm mt-1">
-                            Browse and take free MockSetu mock tests shared by the community — the same Mockset exam simulator,
-                            now with thousands of timed JEE, NEET, CAT, GATE &amp; UPSC papers.
-                        </p>
-                    </div>
-                </div>
+            <main className={LIBRARY_MAIN}>
+                {/* Back to Home, the pill, the h1 and its line: one component
+                    shared with the custom-test hub, so the tab row below sits on
+                    the same pixel on every tab. */}
+                <LibraryHeader />
 
                 {/* Tabs and the join action share one line. The join button is
                     NOT scoped to the live tab: a student arriving while a room is
                     already waiting for them shouldn't have to discover a tab
                     first, and it is the one time-critical action on this page. */}
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                    <div className="flex items-center gap-1 p-1 bg-muted/50 rounded-xl w-fit border border-border/50">
-                        <button
-                            onClick={() => handleTabChange("mock")}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                                activeTab === "mock"
-                                    ? "bg-background text-foreground shadow-sm border border-border/60"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            <FileText className="h-4 w-4" />
-                            Mock Exams
-                        </button>
-                        <button
-                            onClick={() => handleTabChange("live")}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                                activeTab === "live"
-                                    ? "bg-background text-foreground shadow-sm border border-border/60"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            <Radio className="h-4 w-4" />
-                            My Live Exams
-                        </button>
-                    </div>
-
-                    {canJoinLive && (
+                <LibraryTabs
+                    active={activeTab}
+                    onSelect={handleTabChange}
+                    showCustom={customTestsGate.state === "on"}
+                    joinSlot={canJoinLive && (
                         <Button
                             onClick={() => setJoinOpen(true)}
                             className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 hover:-translate-y-px transition-all duration-200"
@@ -771,7 +748,7 @@ const Marketplace = () => {
                             Join with code
                         </Button>
                     )}
-                </div>
+                />
 
                 {activeTab === "mock" && (
                     <>

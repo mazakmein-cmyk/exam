@@ -44,6 +44,8 @@ Disallow: /analytics
 Disallow: /exam/*/section/*/edit
 Disallow: /exam/*/section/*/simulator
 Disallow: /exam/review/
+# Custom tests are one student's own practice (built, taken, shared by link).
+Disallow: /custom-tests
 # Admin console. Written as a wildcard on purpose — see the note below.
 Disallow: /*/admin
 
@@ -114,6 +116,8 @@ Disallow: /analytics
 Disallow: /exam/*/section/*/edit
 Disallow: /exam/*/section/*/simulator
 Disallow: /exam/review/
+# Custom tests are one student's own practice (built, taken, shared by link).
+Disallow: /custom-tests
 # Admin console. Written as a wildcard on purpose — see the note below.
 Disallow: /*/admin
 

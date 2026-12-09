@@ -8,6 +8,7 @@ import GoogleAnalytics from "./components/GoogleAnalytics";
 import MicrosoftClarity from "./components/MicrosoftClarity";
 import SetPasswordPrompt from "./components/SetPasswordPrompt";
 import { isAdminPath } from "./lib/adminRoute";
+import { CT_ROUTE_PATTERNS } from "./lib/customTests/routes";
 
 // Eager: tiny + likely first hit
 import Index from "./pages/Index";
@@ -46,6 +47,12 @@ const LiveExamControl = lazy(() => import("./pages/LiveExamControl"));
 const LiveExamStudent = lazy(() => import("./pages/LiveExamStudent"));
 const LiveExamPresent = lazy(() => import("./pages/LiveExamPresent"));
 const LiveExamReport = lazy(() => import("./pages/LiveExamReport"));
+const CustomTests = lazy(() => import("./pages/CustomTests"));
+const CustomTestBuilder = lazy(() => import("./pages/CustomTestBuilder"));
+const CustomTestShare = lazy(() => import("./pages/CustomTestShare"));
+const CustomTestResult = lazy(() => import("./pages/CustomTestResult"));
+const CustomTestRunner = lazy(() => import("./pages/CustomTestRunner"));
+const CustomTestPage = lazy(() => import("./pages/CustomTestPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -240,6 +247,16 @@ const router = createBrowserRouter([
       // one: a report is read on a laptop, and a copy-confirmation toast is
       // welcome there in a way it never is on a projector.
       { path: "/live-report/:token", element: <LiveExamReport /> },
+      // Custom tests: the student-built third exam type. The patterns come from
+      // src/lib/customTests/routes.ts, which every link is built from, in its
+      // order: the fixed paths before "/custom-tests/:testId", so "new", "s"
+      // and "result" read as the screens they are and never as a test id.
+      { path: CT_ROUTE_PATTERNS.hub, element: <CustomTests /> },
+      { path: CT_ROUTE_PATTERNS.builder, element: <CustomTestBuilder /> },
+      { path: CT_ROUTE_PATTERNS.share, element: <CustomTestShare /> },
+      { path: CT_ROUTE_PATTERNS.result, element: <CustomTestResult /> },
+      { path: CT_ROUTE_PATTERNS.attempt, element: <CustomTestRunner /> },
+      { path: CT_ROUTE_PATTERNS.test, element: <CustomTestPage /> },
       { path: "*", element: <UnmatchedRoute /> },
     ],
   },
