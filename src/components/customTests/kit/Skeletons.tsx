@@ -4,8 +4,8 @@
  * "coming" rather than "broken". No spinners: the spec keeps those for the
  * Start and Check buttons only.
  *
- *   HubSkeleton     fact card + Build button + 5 Start fast rows + 2 test cards
- *   TreeSkeleton    search + filters row + Everything + 4 subject rows with count pills
+ *   HubSkeleton     heading + its line + the fact + Build button + 5 ready-made rows + 2 test cards
+ *   TreeSkeleton    search and Filters on one row + Everything + 4 subject rows with count pills
  *   ListSkeleton    5 question rows of 3 lines (the screen keeps its real pager)
  *   RunnerSkeleton  question block + 4 option bars
  *   ResultSkeleton  three tiles, the two summary lines, the actions, topic bars
@@ -30,13 +30,12 @@ const Frame = ({ className, children }: { className?: string; children: ReactNod
 export const HubSkeleton = ({ className }: SkeletonProps) => (
     <Frame className={className}>
         <div className="space-y-4">
-            <Skeleton className="h-5 w-28 rounded-full" />
-            <Skeleton className="h-7 w-4/5 max-w-sm" />
-            <div className="space-y-2">
-                <Skeleton className="h-4 w-full max-w-md" />
+            {/* The start block as it is drawn: a heading, its line, the bank's fact, the button. */}
+            <div className="space-y-2.5">
+                <Skeleton className="h-7 w-3/5 max-w-[14rem]" />
+                <Skeleton className="h-4 w-full max-w-sm" />
                 <Skeleton className="h-4 w-2/3 max-w-xs" />
             </div>
-            <Skeleton className="h-14 w-full rounded-xl" />
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="mt-2 h-3.5 w-40" />
             <div className="divide-y divide-border/60 rounded-xl border border-border/60 bg-card">
@@ -71,8 +70,11 @@ export const HubSkeleton = ({ className }: SkeletonProps) => (
 export const TreeSkeleton = ({ className }: SkeletonProps) => (
     <Frame className={className}>
         <div className="space-y-3">
-            <Skeleton className="h-11 w-full rounded-xl" />
-            <Skeleton className="h-11 w-44 rounded-xl" />
+            {/* Search and Filters share one row. */}
+            <div className="flex gap-2">
+                <Skeleton className="h-11 min-w-0 flex-1 rounded-xl" />
+                <Skeleton className="h-11 w-28 shrink-0 rounded-xl" />
+            </div>
             <div className="divide-y divide-border/60">
                 {Array.from({ length: 5 }, (_, i) => (
                     <div key={i} className="flex min-h-14 items-center gap-3 py-2">

@@ -3,12 +3,17 @@
  * 3.5, 3.6, 4.2–4.5).
  *
  *   What do you want to practise?
- *   Tick a subject, or open it to pick chapters and topics.
- *   ┌ 🔍 Search topics, e.g. Percentage ┐     sticky at the top of the body
- *   (⚙ Filters · none ›)
+ *   Tick what you want, or keep Everything.
+ *   ┌ 🔍 Search topics ┐ (⚙ Filters · 2)      one row, sticky at the top of the body
+ *   (2024 ✕) (Not seen before ✕)             a filter that is on, with its own way off
  *   Questions in (●English)(○Hindi)          only when the exam step was skipped
  *   ☑ Everything in SSC MTS            630   the tree (SyllabusTree)
  *   Everything includes 18 questions that have no topic yet.
+ *
+ * Search and Filters share one row: they are the two ways to narrow what is on
+ * screen. A filter that is on is shown as a chip right under them — what is
+ * narrowing the counts is always in sight, and one tap takes it off (with
+ * Undo), without opening the panel.
  *
  * Nothing is ticked to begin with and the purple button works at once: no
  * ticks is the whole exam. Searching swaps the tree for a flat list of
@@ -23,31 +28,33 @@
  * our own 44 px clear button, and a placeholder that fits a 320 px phone.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Notice, SlowHint, TreeSkeleton, UndoStub } from "@/components/customTests/kit";
 import { ThinNotice, ZeroNotice } from "@/components/customTests/builder/BodyNotices";
 import { useBuilder } from "@/components/customTests/builder/BuilderProvider";
 import SyllabusTree, { TopicSearchResults } from "@/components/customTests/builder/SyllabusTree";
 import FilterPanel from "@/components/customTests/builder/FilterPanel";
 import { LanguageControl } from "@/components/customTests/builder/StepExam";
-import { activeFacets, activeFilterCount } from "@/lib/customTests/draft";
+import { activeFacets } from "@/lib/customTests/draft";
+import type { CtFacetKey } from "@/lib/customTests/draft";
 import { filterLabel } from "@/lib/customTests/setup";
 import { bankCategories, findCategory, nodeInfoFor, searchTree, sharedLanguages } from "@/lib/customTests/tree";
 import { languageLabel } from "@/lib/customTests/names";
 import { plural } from "@/lib/customTests/format";
 
-/** The step's one line under its heading. */
-const CHOOSE_LINE = "Leave Everything ticked, or tick what you want. Tap a name to see its chapters and topics.";
+/** The step's one line under its heading: the default already works, and what a tick does. */
+const CHOOSE_LINE = "Tick what you want, or keep Everything.";
 const SEARCH_DEBOUNCE_MS = 150;
 const HINT_MS = 3000;
 /** The sticky search strip: 44 px field + 8 px above and below. Open subjects stick under it. */
 const SEARCH_STRIP = 60;
 
-type Stub = { text: string; label: string };
+/** `foot`: shown under the tree (where the row it is about was), not above it. */
+type Stub = { text: string; label: string; foot?: boolean };
 
-/** "Search topics, e.g. Percentage" is cut at 320 px: below 360 the short form. */
+/** "Search topics, e.g. Percentage" needs room beside the Filters button: below 520 px the short form. */
 function useWideEnoughForHint(): boolean {
-    const query = "(min-width: 360px)";
+    const query = "(min-width: 520px)";
     const read = () => typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia(query).matches;
     const [on, setOn] = useState(read);
     useEffect(() => {
@@ -86,18 +93,24 @@ const StepChoose = () => {
     }, [hint]);
 
     const search = useMemo(() => searchTree(index, settled), [index, settled]);
-    const filtersOn = activeFilterCount(draft.filters);
-    // Says what the filters are before they are opened, and what is on once one is (UX 12 rules 5, 9).
-    const onFacets = activeFacets(draft.filters);
-    const filtersWord =
-        filtersOn === 0
-            ? "Filter by year, paper and more"
-            : filtersOn === 1 && onFacets.length === 1
-              ? `Filters · ${filterLabel(onFacets[0], draft.filters, tree?.facets ?? null)}`
-              : `Filters · ${filtersOn} on`;
+    // Each kind of filter that is on, as its chip names it ("Year 2024", "Not seen before").
+    const onFacets = activeFacets(draft.filters).map((facet) => ({ facet, label: filterLabel(facet, draft.filters, tree?.facets ?? null) }));
+    // One count everywhere: the chips here, "Filters · 2" on the button, "· 2 filters" on the bar.
+    const filtersOn = onFacets.length;
     const multiExam = bankCategories(bank).length > 1;
     const languages = sharedLanguages(bank, draft.categories);
     const liveStub = stub && draft.lastChange?.label === stub.label ? stub : null;
+    const undoStub = liveStub && (
+        <UndoStub
+            key={liveStub.text}
+            label={liveStub.text}
+            onUndo={() => {
+                b.undo();
+                setStub(null);
+            }}
+            onExpire={() => setStub(null)}
+        />
+    );
 
     const everything = () => {
         const r = b.tickEverything();
@@ -107,9 +120,16 @@ const StepChoose = () => {
         } else setHint(r.message);
     };
 
+    // A topic a filter has emptied has no row to tick again once it is taken out
+    // (the filter hides it), so its way back is an Undo, in the place the row was.
     const untickEmptied = (mkey: string) => {
-        const keep = draft.nodes.filter((id) => (nodeInfoFor(id, index) ?? draft.nodeInfo[id])?.mkey !== mkey);
-        b.dispatch({ type: "setNodes", nodes: keep, nodeInfo: draft.nodeInfo });
+        const infoOf = (id: string) => nodeInfoFor(id, index) ?? draft.nodeInfo[id];
+        const gone = draft.nodes.filter((id) => infoOf(id)?.mkey === mkey);
+        const keep = draft.nodes.filter((id) => !gone.includes(id));
+        const name = gone.length > 0 ? infoOf(gone[0])?.name ?? "" : "";
+        b.dispatch({ type: "setNodes", nodes: keep, nodeInfo: draft.nodeInfo, label: name || undefined });
+        setHint(null);
+        setStub(name ? { text: `Removed ${name}`, label: name, foot: true } : null);
     };
 
     const changeLanguage = (code: string) => {
@@ -118,13 +138,21 @@ const StepChoose = () => {
         setStub(r.message ? { text: r.message, label } : null);
     };
 
+    const takeOffFilter = (facet: CtFacetKey, label: string) => {
+        b.dropFilter(facet);
+        setHint(null);
+        setStub({ text: `Removed ${label}`, label });
+        // The chip that held focus is gone: the Filters button is the nearest thing still there.
+        filtersButton.current?.focus({ preventScroll: true });
+    };
+
     return (
         <div className="space-y-4">
             <div className="space-y-1.5">
                 <h1 data-step-heading tabIndex={-1} className="font-display text-[22px] font-bold leading-7 text-foreground [text-wrap:balance] focus:outline-none">
                     What do you want to practise?
                 </h1>
-                {/* One line (UX 12 rule 8): the default already works, and the row's two targets — the box ticks, the name opens. */}
+                {/* One short line (UX 12 rule 8): the default already works. Rows need no instructions — a tap ticks. */}
                 <p className="text-sm text-muted-foreground [text-wrap:pretty]">{CHOOSE_LINE}</p>
             </div>
 
@@ -139,8 +167,8 @@ const StepChoose = () => {
             ) : (
                 <>
                     {/* Solid to its bottom edge, and a hair over it, so rows scrolling under it never show through. */}
-                    <div className="sticky top-0 z-20 -mx-4 bg-card px-4 py-2 shadow-[0_1px_0_0_hsl(var(--card))]" style={{ height: SEARCH_STRIP }}>
-                        <div className="relative">
+                    <div className="sticky top-0 z-20 -mx-4 flex gap-2 bg-card px-4 py-2 shadow-[0_1px_0_0_hsl(var(--card))]" style={{ height: SEARCH_STRIP }}>
+                        <div className="relative min-w-0 flex-1">
                             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <input
                                 ref={searchField}
@@ -170,34 +198,45 @@ const StepChoose = () => {
                                 </button>
                             )}
                         </div>
+                        <button
+                            ref={filtersButton}
+                            type="button"
+                            onClick={() => setFiltersOpen(true)}
+                            aria-haspopup="dialog"
+                            aria-expanded={filtersOpen}
+                            aria-label={filtersOn > 0 ? `Filters, ${filtersOn} on` : "Filters: year, paper and more"}
+                            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                filtersOn > 0
+                                    ? "border-[#6C3EF4] bg-[#6C3EF4]/[0.08] text-[#5B2FE3]"
+                                    : "border-border bg-card text-foreground [@media(hover:hover)]:hover:border-[#6C3EF4]/40"
+                            }`}
+                        >
+                            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />
+                            <span className="tabular-nums">{filtersOn > 0 ? `Filters · ${filtersOn}` : "Filters"}</span>
+                        </button>
                     </div>
 
-                    <button
-                        ref={filtersButton}
-                        type="button"
-                        onClick={() => setFiltersOpen(true)}
-                        aria-haspopup="dialog"
-                        aria-expanded={filtersOpen}
-                        className="-mt-2 inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:border-[#6C3EF4]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <SlidersHorizontal aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-                        <span className="tabular-nums">{filtersWord}</span>
-                        <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-                    </button>
+                    {onFacets.length > 0 && (
+                        <ul aria-label="Filters that are on" className="-mt-2 flex flex-wrap gap-2">
+                            {onFacets.map(({ facet, label }) => (
+                                <li key={facet}>
+                                    <button
+                                        type="button"
+                                        onClick={() => takeOffFilter(facet, label)}
+                                        aria-label={`Remove filter: ${label}`}
+                                        className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-[#6C3EF4]/30 bg-[#6C3EF4]/[0.06] py-1 pl-3.5 pr-2.5 text-left text-sm font-medium text-[#5B2FE3] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:bg-[#6C3EF4]/[0.12]"
+                                    >
+                                        <span className="min-w-0 break-words tabular-nums">{label}</span>
+                                        <X aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
 
                     {!multiExam && languages.length > 1 && <LanguageControl languages={languages} value={draft.language} onChange={changeLanguage} />}
 
-                    {liveStub && (
-                        <UndoStub
-                            key={liveStub.text}
-                            label={liveStub.text}
-                            onUndo={() => {
-                                b.undo();
-                                setStub(null);
-                            }}
-                            onExpire={() => setStub(null)}
-                        />
-                    )}
+                    {!liveStub?.foot && undoStub}
                     {hint && (
                         <p role="status" className="text-sm font-medium text-muted-foreground">
                             {hint}
@@ -226,6 +265,8 @@ const StepChoose = () => {
                             stickyTop={SEARCH_STRIP}
                         />
                     </div>
+                    {/* An emptied topic sat at the foot of the tree: its Undo takes that place. */}
+                    {liveStub?.foot && !search && undoStub}
 
                     {index.untagged > 0 && !search && (
                         <p className="text-sm text-muted-foreground [text-wrap:pretty]">

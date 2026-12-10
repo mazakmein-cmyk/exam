@@ -162,7 +162,7 @@ export type CtBuilderValue = {
     bar: CtBar;
     widenings: CtWidening[];
     zeroNotice: { text: string; canUndo: boolean };
-    /** "Picked up where you left off: Reasoning, 25 Q." while a restored draft is untouched. */
+    /** "Picked up where you left off: Reasoning." while a restored draft is untouched. */
     restoredLine: string | null;
     dismissRestored: () => void;
     messages: CtBuilderMessage[];
@@ -193,7 +193,7 @@ export type CtBuilderValue = {
     putBack: (id: string) => void;
     putAllBack: () => void;
 
-    // Step 3
+    // Your test (step 2)
     setCount: (raw: number | string) => CtActionResult;
     setTimeKind: (kind: CtTimeChoice["kind"]) => void;
     setOwnMinutes: (raw: number | string) => CtActionResult;
@@ -207,7 +207,7 @@ export type CtBuilderValue = {
     setSectionMinutes: (key: string, raw: number | string) => CtActionResult;
     setName: (raw: string) => void;
 
-    // Step 3, sections shaped by hand (UX 11): one verb, Move. Everything the
+    // Your test, sections shaped by hand (UX 11): one verb, Move. Everything the
     // student picked is always in exactly one section; none of these makes a
     // request. What to draw is in derived.sections (one card each, with its
     // lines, their "Move to" choices and the Remove targets) and
@@ -299,7 +299,7 @@ function providerReducer(draft: CtDraft, action: ProviderAction): CtDraft {
 
 type Props = {
     children: ReactNode;
-    /** The step in the URL: messages that belong to step 3 only show there. */
+    /** The step in the URL: messages that belong to Your test only show there. */
     step?: CtBuilderStep;
     /** Injected for tests; the browser's localStorage by default. */
     storage?: CtStorage | null;
@@ -403,7 +403,7 @@ export function BuilderProvider({ children, step = "choose", storage, initialDra
         [draft, derived, index, altIndex, tree],
     );
 
-    // ── Step 1 changed: re-check the ticks and step 3 once the tree is in ───
+    // ── Step 1 changed: re-check the ticks and Your test once the tree is in ───
     const reconciledFor = useRef<string>("");
     // What the cards and the bar last showed for the current choices (R1): a
     // change of picks keeps that size, not counts stored before questions were
@@ -829,7 +829,7 @@ export function BuilderProvider({ children, step = "choose", storage, initialDra
         [step, derived, tree, ready, bank, parts, draft.categories, draft.language, draft.filters, draft.pins.length, draft.removed.length, draft.mode, today, counting, creating, slow],
     );
 
-    const restored = restoredShown && hasChanges(draft) ? restoredLine(parts, derived.categoryLabel, derived.n) : null;
+    const restored = restoredShown && hasChanges(draft) ? restoredLine(parts, derived.categoryLabel) : null;
     const zero = useMemo(() => zeroNotice(draft), [draft]);
     const dismissRestored = useCallback(() => setRestoredShown(false), []);
     const bankLoading = bankQuery.isLoading;

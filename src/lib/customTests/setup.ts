@@ -1,7 +1,7 @@
 /**
  * setup.ts — everything the builder works out from the draft: what can be
  * drawn, how many questions and how long, the sections, the thin and empty
- * states and what to offer instead, and what happens to step 3 when step 1
+ * states and what to offer instead, and what happens to Your test when step 1
  * changes (docs/custom-tests-ux.md 4.2, 4.5–4.8, 4.10).
  *
  * `deriveBuilder` is the one place the numbers come from: the receipt, the
@@ -865,7 +865,7 @@ export function createPlan(draft: CtDraft, d: CtDerived): CtCreatePlan {
     return skipped ? { name: d.name, timing, sections, nodes: [...new Set(held.flatMap((s) => s.nodes))] } : { name: d.name, timing, sections };
 }
 
-// ── Step 1 changed: what step 3 keeps (UX 4.8) ───────────────────────────────
+// ── Step 1 changed: what Your test keeps (UX 4.8) ───────────────────────────────
 
 export type CtReconciled = { draft: CtDraft; messages: string[] };
 
@@ -886,7 +886,7 @@ export function shownSizes(draft: CtDraft, d: CtDerived): CtShownSizes {
 
 /**
  * Run after categories, language, ticks or filters change and the tree for
- * them has arrived. N is re-clamped (and says so on step 3); the suggested
+ * them has arrived. N is re-clamped (and says so on Your test); the suggested
  * time follows N on its own; sections keep what survives by key, take in new
  * keys and drop the rest, or are rebuilt or switched off; pins never drop.
  * `shown`: the sizes the cards showed before the change (R1) — kept when

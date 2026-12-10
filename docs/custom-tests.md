@@ -30,7 +30,7 @@ hub with the bank's numbers and "Log in to build a test".
 | Address | What |
 |---|---|
 | `/custom-tests` | The hub: Build a test, ready-made tests (Quick 10, or one subject), My custom tests, Continue, Your mistakes |
-| `/custom-tests/new?step=exam\|choose\|questions\|setup` | The builder: **Choose → Questions → Set up** |
+| `/custom-tests/new?step=exam\|choose\|questions\|setup` | The builder, two steps: **Topics → Your test** (`exam` and `choose` are step 1, `setup` is step 2, and `questions` is the question list, a side trip from step 2) |
 | `/custom-tests/:testId` | One saved test: start or resume, past results, share |
 | `/custom-tests/:testId/attempt/:attemptId` | Taking it, in the mock simulator's look |
 | `/custom-tests/result/:attemptId` | The result and the question-by-question review |
@@ -125,7 +125,7 @@ and with a PostgREST schema reload, so the functions answer at once.
 the same project **after** the file above (before it, it stops with "paste
 20261204000000_custom_tests.sql first" and changes nothing).
 
-What it is for. On step 3 the builder says "of n available". With "Not seen
+What it is for. On Your test (its last step) the builder says "of n available". With "Not seen
 before" or "Got wrong before" on **and** questions the student always includes
 or leaves out, the website could not tell which of those questions the filter
 already covers, so the number could be a few low (rarely one high) against what
@@ -422,7 +422,7 @@ and one per screen, each mounting the real page against the real SQL:
 `custom-tests-hub`, `custom-tests-builder-choose`, `custom-tests-builder-setup`,
 `custom-tests-testpage`, `custom-tests-result`, … — plus
 `custom-tests-journey`, one continuous day through all six pages under their
-real routes (a ready-made test, practise the mistakes, the full wizard, share, a
+real routes (a ready-made test, practise the mistakes, the full builder, share, a
 friend takes the copy, sections shaped by hand from the tree to "By section"),
 ending with what the database holds. All of them:
 

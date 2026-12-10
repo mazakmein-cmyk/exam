@@ -322,7 +322,7 @@ export type CtDraftAction =
     | { type: "setName"; name: string }
     /** Undo the last undoable change. */
     | { type: "undo" }
-    /** "Start fresh" / "Start over": everything goes but the exam and language. Undoable. */
+    /** "Start over" (the restored-draft notice and the link under the step): everything goes but the exam and language. Undoable. */
     | { type: "startOver"; token: string }
     /** A whole new draft (Start fast, "same recipe", invalidation, restore). */
     | { type: "replace"; draft: CtDraft }

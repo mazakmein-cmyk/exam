@@ -1,5 +1,5 @@
 /**
- * StepSetup — step 3, "Your test is ready" (docs/custom-tests-ux.md 3.9, under 12).
+ * StepSetup — step 2, "Your test is ready" (docs/custom-tests-ux.md 3.9, under 12).
  *
  * The body of the step only: the builder page draws the frame, the test bar
  * and the purple Start button (which runs useStartFlow from ./StartButton).
@@ -7,32 +7,37 @@
  * suggested time at the real exam's pace, Exam mode, no sections, an auto name
  * — so Start works the moment the screen opens; each block refines one choice.
  *
- *   What          the picks in words, with Change and "See the n questions"
+ *   Topics        the picks in words, with Change; under them the way to the
+ *                 question list ("See the 28 questions") and what the student
+ *                 has done there (2 always included · 1 left out)
  *   How many      a number field clamped with its reason, chips inside the
  *                 bounds; with sections on it is their total, read-only
- *   Time          suggested / Set my own / No timer
- *   Mode          Exam or Practice
- *   Sections      the switch (or why it is off) and the sections editor
- *                 (SectionsBlock: cards, Move, Add, Remove — UX 11)
- *   Name          the auto name, editable, 1–80 characters
+ *   Time          suggested / Set my own / No timer, one row
+ *   Mode          Exam or Practice, side by side
+ *   More options  closed until asked for (or already used): Split into
+ *                 sections with its editor (SectionsBlock, UX 11) and the name
+ *
+ * What everyone decides — how many, how long, which mode — is on the screen;
+ * what few change (sections, the name) is one tap away under "More options",
+ * which opens by itself when the test already has sections or a name of the
+ * student's own. The step is about one phone screen long.
  *
  * The builder's messages (what step 1 changed here: "Only 31 questions now —
  * set to 31.", "Sections were rebuilt for your new picks.") sit at the top
  * until dismissed; a thin bank's notice sits under the heading (BodyNotices).
  *
- * One heading style for every block (How many questions, Time, Mode, Split into
- * sections, What, Name): Plus Jakarta 14 px semibold, as the kit's legends.
- * An exam's name never splits across lines ("the real SSC / MTS."): its spaces
- * are no-break spaces wherever it appears in a sentence here.
+ * One heading style for every block: Plus Jakarta 14 px semibold, as the kit's
+ * legends. An exam's name never splits across lines ("the real SSC / MTS."):
+ * its spaces are no-break spaces wherever it appears in a sentence here.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { ModeCards, Notice, NumberField, SlowHint, TimeControl, TreeSkeleton } from "@/components/customTests/kit";
 import { activeFacets } from "@/lib/customTests/draft";
 import type { CtTimeChoice } from "@/components/customTests/kit";
-import { fmtInt, holdPhrase, keepTogether, plural } from "@/lib/customTests/format";
+import { NBSP, fmtInt, holdPhrase, keepTogether, plural } from "@/lib/customTests/format";
 import { avoidLine, displayName, freshLine, TEST_NAME_MAX } from "@/lib/customTests/names";
 import { ctRoutes } from "@/lib/customTests/routes";
 import { clampCount, filterLabel } from "@/lib/customTests/setup";
@@ -57,8 +62,9 @@ const Block = ({ title, children, className }: { title?: string; children: React
     const id = useId();
     return (
         <section aria-labelledby={title ? id : undefined} className={cn("min-w-0 space-y-2", className)}>
+            {/* The same air under the heading as under the kit's legends (Time, Mode): padding, since margins here collapse. */}
             {title && (
-                <h2 id={id} className={HEADING}>
+                <h2 id={id} className={cn(HEADING, "pb-2")}>
                     {title}
                 </h2>
             )}
@@ -92,6 +98,11 @@ export function StepSetup() {
     const nameField = useRef<HTMLInputElement>(null);
     const namePencil = useRef<HTMLButtonElement>(null);
     const nameId = useId();
+    const topicsId = useId();
+    const moreId = useId();
+    // "More options": what the student last chose (null until they tap it), and whether it has opened by itself.
+    const [moreChosen, setMoreChosen] = useState<boolean | null>(null);
+    const [moreLatched, setMoreLatched] = useState(false);
 
     useEffect(() => {
         if (editingName) nameField.current?.select();
@@ -127,11 +138,11 @@ export function StepSetup() {
                       if (part.full) return part.name;
                       if (part.picks.length === 1) return part.picks[0].name;
                       const noun = part.picks.every((p) => p.level === 3) ? "chapters" : "topics";
-                      return `${part.name} (${part.picks.length}\u00a0${noun})`;
+                      return `${part.name} (${part.picks.length}${NBSP}${noun})`;
                   })
                   .join(", ");
     // Every line one tap from its control (UX principle 4): a filter a shortcut
-    // turned on (Quick 10's "Not seen before") is named here, not only on the rail.
+    // turned on (Quick 10's "Not seen before") is named here, not only in the bar's count.
     const filterWords = activeFacets(draft.filters)
         .map((facet) => filterLabel(facet, draft.filters, b.tree?.facets ?? null))
         .filter(Boolean);
@@ -169,6 +180,30 @@ export function StepSetup() {
     const fresh = derived.fresh !== null && derived.fresh < derived.n ? freshLine(derived.fresh, derived.n, derived.sections ? null : derived.drawable) : null;
     const avoid = draft.fromTest && draft.preferNot.length > 0 ? (fresh ?? avoidLine(draft.preferNot.length)) : null;
 
+    // "of 28 available": what the number above is out of. How many of them are always included is said once, on
+    // the Topics card right above ("2 always included · 1 left out"); a number typed under it is refused with its reason.
+    const available = `of ${fmtInt(derived.drawable)} available`;
+    // Under "See the 28 questions": what the list is for, or — once used — what was done there.
+    const removedCount = draft.removed.length;
+    const listLine =
+        pins > 0 || removedCount > 0
+            ? [pins > 0 ? `${fmtInt(pins)} always included` : "", removedCount > 0 ? `${fmtInt(removedCount)} left out` : ""].filter(Boolean).join(" · ")
+            : "Always include or leave out any question.";
+    // Until the tree for these picks is in, every pin reads as outside them: say nothing rather than something false.
+    const pinsOut = b.ready ? derived.pinsOut.length : 0;
+
+    // Open by itself when it holds something of the student's (sections, a name of their own), and then it stays
+    // open until they close it: sections that switch themselves off (one section left) must not fold the block
+    // away together with the sentence that says so and its Undo.
+    const holdsSomething = sectionsOn || draft.nameTouched;
+    if (holdsSomething && !moreLatched) setMoreLatched(true);
+    const moreOpen = moreChosen ?? (moreLatched || holdsSomething);
+    // The bar's count, not the cards': a section with every question left out is skipped, and is not one of them.
+    const moreLine =
+        sectionsOn && derived.sentSections >= 2
+            ? `Split into ${plural(derived.sentSections, "section", "sections")} · Name your test`
+            : "Split into sections · Name your test";
+
     return (
         <div className="space-y-6">
             {b.messages.length > 0 && (
@@ -192,26 +227,56 @@ export function StepSetup() {
                 <h1 tabIndex={-1} data-step-heading className="font-display text-[22px] font-bold leading-7 text-foreground [text-wrap:balance] focus:outline-none">
                     Your test is ready
                 </h1>
-                <p className="text-sm text-muted-foreground [text-wrap:pretty]">We&apos;ve set everything up for you. Change anything you like.</p>
+                <p className="text-sm text-muted-foreground [text-wrap:pretty]">Start now, or change anything first.</p>
             </div>
 
             <ThinNotice />
 
-            {/* What */}
-            <Block className="space-y-1">
-                <div className="flex items-start gap-3">
-                    <h2 className={cn(HEADING, "w-14 shrink-0 pt-3")}>What</h2>
-                    <p className="min-w-0 flex-1 break-words pt-3 text-sm leading-snug text-foreground [text-wrap:pretty]">{what}</p>
-                    <Link to={ctRoutes.builder({ step: "choose" })} className={cn(LINK, "shrink-0")}>
+            {/* Topics: what was picked, the way back to change it, and the way to the questions themselves. */}
+            <section aria-labelledby={topicsId} data-block="topics" className="overflow-hidden rounded-xl border border-border/60 bg-card">
+                <div className="flex items-start gap-1 py-1 pl-4 pr-1">
+                    <div className="min-w-0 flex-1 py-2.5">
+                        <h2 id={topicsId} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Topics
+                        </h2>
+                        <p className="mt-0.5 break-words text-[15px] font-medium leading-snug text-foreground [text-wrap:pretty]">{what}</p>
+                        {avoid && <p className="mt-1 text-[13px] leading-snug text-muted-foreground [text-wrap:pretty]">{avoid}</p>}
+                    </div>
+                    <Link to={ctRoutes.builder({ step: "choose" })} state={{ ctFrom: "setup" }} className={cn(LINK, "shrink-0")}>
                         Change
                     </Link>
                 </div>
-                {avoid && <p className="pl-[4.25rem] text-[13px] leading-snug text-muted-foreground [text-wrap:pretty]">{avoid}</p>}
-                <Link to={ctRoutes.builder({ step: "questions" })} className={cn(LINK, "-ml-3 w-fit")}>
-                    See the <span className="tabular-nums">{fmtInt(derived.drawable)}</span> {derived.drawable === 1 ? "question" : "questions"}
-                    <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                <Link
+                    to={ctRoutes.builder({ step: "questions" })}
+                    state={{ ctFrom: "setup" }}
+                    className="flex min-h-14 items-center justify-between gap-3 border-t border-border/60 px-4 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(hover:hover)]:hover:bg-muted/40"
+                >
+                    <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-[#5B2FE3]">
+                            See the <span className="tabular-nums">{fmtInt(derived.drawable)}</span> {derived.drawable === 1 ? "question" : "questions"}
+                        </span>
+                        {/* What the list is for, until the student has used it; then what they did there. */}
+                        <span className="mt-0.5 block text-[13px] tabular-nums leading-snug text-muted-foreground [text-wrap:pretty]">{listLine}</span>
+                    </span>
+                    <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[#5B2FE3]" />
                 </Link>
-            </Block>
+                {pinsOut > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-[hsl(38_92%_30%/0.15)] bg-[hsl(38_92%_95%)] py-1 pl-4 pr-1 text-[13px] font-medium text-[hsl(38_92%_30%)]">
+                        <p className="min-w-0 flex-1 py-1.5 [text-wrap:pretty]">
+                            {pinsOut === 1
+                                ? "1 question you chose to always include is outside your topics. It's still in your test."
+                                : `${fmtInt(pinsOut)} questions you chose to always include are outside your topics. They're still in your test.`}
+                        </p>
+                        <Link
+                            to={ctRoutes.builder({ step: "questions", view: "pinned" })}
+                            state={{ ctFrom: "setup" }}
+                            className="inline-flex h-11 shrink-0 items-center rounded-xl px-3 text-[13px] font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            See them
+                        </Link>
+                    </div>
+                )}
+            </section>
 
             <div className="grid gap-6 md:grid-cols-2 md:gap-8">
                 {/* How many */}
@@ -222,15 +287,24 @@ export function StepSetup() {
                         </p>
                     ) : (
                         <>
-                            <NumberField
-                                value={derived.n}
-                                min={bounds.min}
-                                max={bounds.max}
-                                label="How many questions"
-                                overMessage={overMessage}
-                                underMessage={underMessage}
-                                onChange={(v) => b.setCount(v)}
-                            />
+                            {/* The number and what it is out of on one line: "25 of 28 available". */}
+                            <div className="flex flex-wrap items-start gap-x-3">
+                                <NumberField
+                                    value={derived.n}
+                                    min={bounds.min}
+                                    max={bounds.max}
+                                    label="How many questions"
+                                    overMessage={overMessage}
+                                    underMessage={underMessage}
+                                    // No empty line held under the field: its message shows while the thumb
+                                    // is on the field or its − / +, which are above it and do not move.
+                                    reserveMessage={false}
+                                    onChange={(v) => b.setCount(v)}
+                                />
+                                <p data-count-of="" className="flex min-h-12 items-center text-[13px] tabular-nums text-muted-foreground">
+                                    {keepTogether(available)}
+                                </p>
+                            </div>
                             {derived.chips.length > 0 && (
                                 <div role="group" aria-label="Quick sizes" className="flex flex-wrap gap-2">
                                     {derived.chips.map((chip) => {
@@ -257,9 +331,11 @@ export function StepSetup() {
                             )}
                         </>
                     )}
-                    <p className="text-[13px] tabular-nums text-muted-foreground">
-                        {keepTogether(`of ${fmtInt(derived.drawable)} available${pins > 0 ? ` · ${fmtInt(pins)} always included` : ""}`)}
-                    </p>
+                    {sectionsOn && (
+                        <p data-count-of="" className="text-[13px] tabular-nums text-muted-foreground">
+                            {keepTogether(available)}
+                        </p>
+                    )}
                 </Block>
 
                 {/* Time */}
@@ -273,7 +349,7 @@ export function StepSetup() {
                         maxMinutes={limits.max_minutes}
                         sectionTotalMinutes={sectionalMinutes}
                         // From the draft, not the control's own memory: the "Use N min"
-                        // offer must still be there after a visit to step 1 or 2.
+                        // offer must still be there after a visit to step 1 or the list.
                         hint={derived.ownHint}
                     />
                 </Block>
@@ -281,67 +357,90 @@ export function StepSetup() {
 
             {/* Mode */}
             <Block>
-                <ModeCards value={draft.mode} onChange={b.setMode} />
+                <ModeCards value={draft.mode} onChange={b.setMode} twoUp />
             </Block>
 
-            {/* Sections: the switch, its helper line and the editor (SectionsEditor.tsx) */}
-            <Block>
-                <SectionsBlock />
-            </Block>
+            {/* More options: what few students change. Open when it already holds something of theirs. */}
+            <section data-block="more" className="border-t border-border/60 pt-1">
+                <button
+                    type="button"
+                    aria-expanded={moreOpen}
+                    aria-controls={moreId}
+                    onClick={() => setMoreChosen(!moreOpen)}
+                    className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:bg-muted/40"
+                >
+                    <span className="min-w-0">
+                        <span className={cn(HEADING, "block")}>More options</span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground [text-wrap:pretty]">{moreLine}</span>
+                    </span>
+                    {/* A word on the opener, not a bare chevron (UX 12 rule 4). */}
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[#5B2FE3]">
+                        {moreOpen ? "Hide" : "Show"}
+                        <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform duration-200 motion-reduce:transition-none", moreOpen && "rotate-180")} />
+                    </span>
+                </button>
 
-            {/* Name */}
-            <Block>
-                {editingName ? (
-                    // The field and its hint stay clear of the bar while typing (BuilderFrame).
-                    <div className="space-y-1" data-keep-visible>
-                        <label htmlFor={nameId} className={HEADING}>
-                            Name
-                        </label>
-                        <input
-                            ref={nameField}
-                            id={nameId}
-                            value={typedName}
-                            // Room for 80 emoji (two UTF-16 units each); trimName holds it to 80 characters.
-                            maxLength={TEST_NAME_MAX * 2}
-                            autoFocus
-                            onChange={(e) => setTypedName(e.target.value)}
-                            onBlur={() => commitName(false)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    commitName(true);
-                                }
-                                if (e.key === "Escape") {
-                                    e.preventDefault();
-                                    setEditingName(false);
-                                    backToRename();
-                                }
-                            }}
-                            className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                        />
-                        <p className="text-xs text-muted-foreground [text-wrap:pretty]">
-                            Up to {TEST_NAME_MAX} characters. Leave it empty for {derived.autoName}.
-                        </p>
-                    </div>
-                ) : (
-                    <div className="flex items-start gap-3">
-                        <h2 className={cn(HEADING, "w-14 shrink-0 pt-3")}>Name</h2>
-                        <p className="min-w-0 flex-1 break-words pt-3 text-sm leading-snug text-foreground [text-wrap:pretty]">{displayName(derived.name, [derived.categoryLabel])}</p>
-                        <button
-                            ref={namePencil}
-                            type="button"
-                            aria-label={`Rename test, ${derived.name}`}
-                            onClick={() => {
-                                setTypedName(draft.nameTouched ? draft.name : derived.name);
-                                setEditingName(true);
-                            }}
-                            className={cn(LINK, "shrink-0")}
-                        >
-                            Rename
-                        </button>
-                    </div>
-                )}
-            </Block>
+                <div id={moreId} hidden={!moreOpen} className="space-y-6 pb-1 pt-3">
+                    {/* Sections: the switch, its helper line and the editor (SectionsEditor.tsx) */}
+                    <Block>
+                        <SectionsBlock />
+                    </Block>
+
+                    {/* Name */}
+                    <Block>
+                        {editingName ? (
+                            // The field and its hint stay clear of the bar while typing (BuilderFrame).
+                            <div className="space-y-1" data-keep-visible>
+                                <label htmlFor={nameId} className={HEADING}>
+                                    Name
+                                </label>
+                                <input
+                                    ref={nameField}
+                                    id={nameId}
+                                    value={typedName}
+                                    // Room for 80 emoji (two UTF-16 units each); trimName holds it to 80 characters.
+                                    maxLength={TEST_NAME_MAX * 2}
+                                    autoFocus
+                                    onChange={(e) => setTypedName(e.target.value)}
+                                    onBlur={() => commitName(false)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            commitName(true);
+                                        }
+                                        if (e.key === "Escape") {
+                                            e.preventDefault();
+                                            setEditingName(false);
+                                            backToRename();
+                                        }
+                                    }}
+                                    className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                />
+                                <p className="text-xs text-muted-foreground [text-wrap:pretty]">
+                                    Up to {TEST_NAME_MAX} characters. Leave it empty for {derived.autoName}.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="flex items-start gap-3">
+                                <h2 className={cn(HEADING, "w-14 shrink-0 pt-3")}>Name</h2>
+                                <p className="min-w-0 flex-1 break-words pt-3 text-sm leading-snug text-foreground [text-wrap:pretty]">{displayName(derived.name, [derived.categoryLabel])}</p>
+                                <button
+                                    ref={namePencil}
+                                    type="button"
+                                    aria-label={`Rename test, ${derived.name}`}
+                                    onClick={() => {
+                                        setTypedName(draft.nameTouched ? draft.name : derived.name);
+                                        setEditingName(true);
+                                    }}
+                                    className={cn(LINK, "shrink-0")}
+                                >
+                                    Rename
+                                </button>
+                            </div>
+                        )}
+                    </Block>
+                </div>
+            </section>
         </div>
     );
 }

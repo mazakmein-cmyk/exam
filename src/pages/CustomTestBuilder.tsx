@@ -2,10 +2,13 @@
  * CustomTestBuilder — /custom-tests/new?step=exam|choose|questions|setup
  * (docs/custom-tests-ux.md 3.3–3.9, 4.9, 4.12).
  *
- * The student builds a test in three numbered steps — Choose → Questions →
- * Set up — inside one frame with one pinned bar. The draft lives in
- * BuilderProvider (kept on the phone for the day); this page decides which
- * step is on screen, wires the bar's primary button to what it says, and
+ * The student builds a test in two numbered steps — Topics → Your test —
+ * inside one frame with one pinned bar. The question list ("questions") is no
+ * longer a step everyone walks through: it is a side trip from Your test, for
+ * the student who wants to look, always include a question or leave one out,
+ * and its button ("Done") goes back to where it was opened from. The draft
+ * lives in BuilderProvider (kept on the phone for the day); this page decides
+ * which screen is up, wires the bar's primary button to what it says, and
  * turns the hub's shortcuts into a filled-in draft.
  *
  *   ?step=…            the step. A step that is not allowed yet (no exam,
@@ -21,16 +24,28 @@
  * a second time. When the draft they replace had choices in it, a toast says
  * so and offers Undo.
  *
- * Steps 2 and 3 belong to the other half of the builder (StepQuestions,
- * StepSetup, StartButton); they take no props and read the same draft.
+ * The steps take no props and read the same draft. Everything the old "Your
+ * test" drawer and rail did has a home on the steps themselves: topics are
+ * unticked where they were ticked, a filter is taken off by its chip, the
+ * always-included and left-out questions are counted on Your test, and "Start
+ * over" sits under the step.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import SEO from "@/components/SEO";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/hooks/use-toast";
@@ -39,8 +54,7 @@ import { Notice, SlowHint, StudentOnly, TreeSkeleton, UndoStub } from "@/compone
 import { BuilderProvider, useBuilder } from "@/components/customTests/builder/BuilderProvider";
 import type { CtBuilderMessage } from "@/components/customTests/builder/BuilderProvider";
 import BuilderFrame from "@/components/customTests/builder/BuilderFrame";
-import TestBar, { BarButtons } from "@/components/customTests/builder/TestBar";
-import RecipeList from "@/components/customTests/builder/RecipeList";
+import TestBar from "@/components/customTests/builder/TestBar";
 import StepExam from "@/components/customTests/builder/StepExam";
 import StepChoose from "@/components/customTests/builder/StepChoose";
 import { StepQuestions } from "@/components/customTests/builder/StepQuestions";
@@ -48,7 +62,7 @@ import { StepSetup } from "@/components/customTests/builder/StepSetup";
 import { useStartFlow } from "@/components/customTests/builder/StartButton";
 import { ctKeys, useCustomTestsGate } from "@/hooks/use-custom-tests";
 import { ctGet, ctQuestions, ctTree, isRefused } from "@/lib/customTests/api";
-import { hasChanges, makeClientToken, PREFER_NOT_MAX } from "@/lib/customTests/draft";
+import { hasChanges, isPristine, makeClientToken, PREFER_NOT_MAX } from "@/lib/customTests/draft";
 import { quickDraft, recipeDraft } from "@/lib/customTests/quick";
 import { bankCategories, defaultLanguage, findCategory } from "@/lib/customTests/tree";
 import type { CtBankCategoryRef } from "@/lib/customTests/tree";
@@ -56,8 +70,10 @@ import { ctRoutes, isCtId, isCtStep } from "@/lib/customTests/routes";
 import type { CtStep } from "@/lib/customTests/routes";
 import type { CtBank, CtQuestion, CtRole, CtScope, CtTestDetail } from "@/lib/customTests/types";
 
-const ORDER: Record<CtStep, number> = { exam: 0, choose: 1, questions: 2, setup: 3 };
-const NEXT: Record<CtStep, CtStep | null> = { exam: "choose", choose: "questions", questions: "setup", setup: null };
+/** Left to right, for the slide: the question list opens "forward" from Your test and closes "back". */
+const ORDER: Record<CtStep, number> = { exam: 0, choose: 1, setup: 2, questions: 3 };
+/** Where the primary leads. The question list is not on the way: its "Done" goes back (see onPrimary). */
+const NEXT: Record<CtStep, CtStep | null> = { exam: "choose", choose: "setup", questions: "setup", setup: null };
 /** The hub's chip remembers the exam it last showed (UX 3.1). */
 const HUB_CATEGORY_KEY = "ct-hub-cat";
 const MESSAGE_MS = 10_000;
@@ -105,26 +121,20 @@ async function cardsOf(scope: CtScope, ids: string[]): Promise<CtQuestion[] | nu
     return out;
 }
 
-function useMinWidth(px: number): boolean {
-    const query = `(min-width: ${px}px)`;
-    const read = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(query).matches;
-    const [on, setOn] = useState(read);
-    useEffect(() => {
-        if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-        const mql = window.matchMedia(query);
-        const change = () => setOn(mql.matches);
-        change();
-        mql.addEventListener?.("change", change);
-        return () => mql.removeEventListener?.("change", change);
-    }, [query]);
-    return on;
-}
-
 function hubCategory(): string | null {
     try {
         return window.localStorage.getItem(HUB_CATEGORY_KEY);
     } catch {
         return null;
+    }
+}
+
+/** The exam screen's answer, kept for the hub: its chip shows it and "Build a test" skips the question next time. */
+function rememberHubCategory(key: string): void {
+    try {
+        window.localStorage.setItem(HUB_CATEGORY_KEY, key);
+    } catch {
+        // Private mode: the exam screen is simply asked again next time.
     }
 }
 
@@ -157,15 +167,11 @@ const MessageNotice = ({ message, onDone }: { message: CtBuilderMessage; onDone:
 
 const BarSkeleton = () => (
     <div className="shrink-0 border-t border-border/60 bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2" aria-hidden="true">
-        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-2">
-            <div className="flex h-11 items-center gap-2 px-1">
+        <div className="mx-auto flex w-full max-w-[688px] flex-col gap-2">
+            <div className="flex h-8 items-center px-1">
                 <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-4 w-10" />
             </div>
-            <div className="flex items-center gap-3">
-                <div className="h-12 w-12 shrink-0" />
-                <Skeleton className="h-12 flex-1 rounded-xl" />
-            </div>
+            <Skeleton className="h-12 w-full rounded-xl" />
         </div>
     </div>
 );
@@ -180,9 +186,7 @@ const LoadingFrame = ({ onRetry, loading = true }: { onRetry?: () => void; loadi
             examChip={{ label: "", onChange: null }}
             dirty={false}
             onLeave={() => navigate(ctRoutes.hub())}
-            wide={false}
             footer={<BarSkeleton />}
-            rail={null}
             receipt=""
         >
             <div className="space-y-4">
@@ -203,7 +207,6 @@ const BuilderScreen = () => {
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const startFlow = useStartFlow();
-    const wide = useMinWidth(1280);
 
     const raw = params.get("step");
     const quick = params.get("quick");
@@ -214,11 +217,9 @@ const BuilderScreen = () => {
     const multiExam = categories.length > 1;
     const validCats = draft.categories.filter((k) => categories.some((c) => c.key === k));
 
-    const [recipeOpen, setRecipeOpen] = useState(false);
-    // Where focus goes when the recipe drawer closes: the control that opened it.
-    // The drawer has no Radix trigger, so without this focus falls to the page body.
-    const recipeOpener = useRef<HTMLElement | null>(null);
     const [restartStub, setRestartStub] = useState(false);
+    const [askStartOver, setAskStartOver] = useState(false);
+    const startOverButton = useRef<HTMLButtonElement>(null);
 
     // ── The shortcuts: ?quick=, ?from=, ?category= (read once, then removed) ──
     const [booting, setBooting] = useState(() => !!(quick || from || categoryParam));
@@ -356,13 +357,14 @@ const BuilderScreen = () => {
         setMotion({ step, direction: motion.step && ORDER[step] < ORDER[motion.step] ? "back" : "forward" });
     }
 
-    // A step entry remembers the step it was opened from. The bar's ‹ then steps
+    // A step entry remembers the step it was opened from. The bar's Back then steps
     // back through history when the entry behind is that step, instead of pushing
-    // it again: otherwise ‹ on Set up followed by the phone's own back would land
-    // on Set up once more — "back" walking the student forward.
+    // it again: otherwise Back on Your test followed by the phone's own back would
+    // land on Your test once more — "back" walking the student forward.
+    const cameFrom = (location.state as { ctFrom?: unknown } | null)?.ctFrom;
     const go = (next: CtStep) => navigate(ctRoutes.builder({ step: next }), { state: { ctFrom: step } });
     const goBack = (to: CtStep) => {
-        if ((location.state as { ctFrom?: unknown } | null)?.ctFrom === to) navigate(-1);
+        if (cameFrom === to) navigate(-1);
         else go(to);
     };
 
@@ -375,9 +377,7 @@ const BuilderScreen = () => {
                     examChip={{ label: "", onChange: null }}
                     dirty={false}
                     onLeave={() => navigate(ctRoutes.hub())}
-                    wide={false}
                     footer={<BarSkeleton />}
-                    rail={null}
                     receipt=""
                 >
                     <Notice tone="error" text="Something went wrong. Your choices are kept." actions={[{ label: "Try again", onClick: b.retry }]} />
@@ -387,7 +387,10 @@ const BuilderScreen = () => {
         return <LoadingFrame onRetry={b.retry} loading={!bank || booting} />;
     }
 
-    const back: CtStep | null = step === "setup" ? "questions" : step === "questions" ? "choose" : step === "choose" && multiExam ? "exam" : null;
+    // The question list has no Back of its own: its one button, "Done", is the way back.
+    const back: CtStep | null = step === "setup" ? "choose" : step === "choose" && multiExam ? "exam" : null;
+    /** Where the question list was opened from, and so where "Done" returns to. */
+    const listReturn: CtStep = cameFrom === "choose" ? "choose" : "setup";
 
     // While the create is in flight the bar says so, whatever the provider has caught up with.
     const bar =
@@ -398,6 +401,12 @@ const BuilderScreen = () => {
     const onPrimary = () => {
         switch (bar.primary.action) {
             case "next": {
+                if (step === "questions") {
+                    goBack(listReturn);
+                    break;
+                }
+                // One exam ticked on the exam screen: that is the student's exam, here and on the hub.
+                if (step === "exam" && validCats.length === 1) rememberHubCategory(validCats[0]);
                 const next = NEXT[step];
                 if (next) go(next);
                 break;
@@ -415,16 +424,6 @@ const BuilderScreen = () => {
                 startFlow.start();
                 break;
         }
-    };
-
-    // "(View)" and "(Review pins)" open step 2 on that list (?view=pinned|removed);
-    // on step 2 already, they switch its list without adding a history entry.
-    const fromRecipe = (target: CtStep, view?: "pinned" | "removed") => {
-        // Leaving for another step: the new step's heading takes focus, not the receipt.
-        recipeOpener.current = null;
-        setRecipeOpen(false);
-        if (target !== step) navigate(ctRoutes.builder({ step: target, view }), { state: { ctFrom: step } });
-        else if (view) navigate(ctRoutes.builder({ step: target, view }), { replace: true, state: location.state });
     };
 
     // Thin and zero (UX 4.5) are the steps' own: in the body, at the top of what
@@ -455,7 +454,8 @@ const BuilderScreen = () => {
                     text={b.restoredLine}
                     actions={[
                         {
-                            label: "Start fresh",
+                            // One verb for it (UX 12 rule 2): the link at the foot of the step says the same.
+                            label: "Start over",
                             onClick: () => {
                                 b.startOver();
                                 setRestartStub(true);
@@ -481,62 +481,27 @@ const BuilderScreen = () => {
 
     const hasTop = bootFailed || missingTest || !!b.restoredLine || restartStub || (step !== "setup" && b.messages.length > 0);
 
-    // Before the first tree, every count is a 0 the bank does not hold ("See 0
-    // questions →"): the bar shimmers in its place (UX 5, Loading) — unless it has
-    // something to say about the wait itself (slow, or failed with Try again).
+    // Before the first tree, every count is a 0 the bank does not hold ("Everything
+    // in SSC MTS · 0 questions"): the bar shimmers in its place (UX 5, Loading) — unless
+    // it has something to say about the wait itself (slow, or failed with Try again).
     const firstTree = step !== "exam" && !b.tree && !b.slow && b.error == null && !startFlow.pending;
     const footer = firstTree ? (
         <BarSkeleton />
     ) : (
-        <>
-            <TestBar
-                bar={bar}
-                showBack={!!back}
-                onBack={() => back && goBack(back)}
-                onPrimary={onPrimary}
-                onOpenRecipe={() => {
-                    recipeOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                    setRecipeOpen(true);
-                }}
-                recipeOpen={recipeOpen}
-                errorLine={startFlow.errorLine}
-                onRetryError={startFlow.retry}
-            />
-        </>
+        <TestBar
+            bar={bar}
+            showBack={!!back}
+            onBack={() => back && goBack(back)}
+            onPrimary={onPrimary}
+            errorLine={startFlow.errorLine}
+            onRetryError={startFlow.retry}
+        />
     );
 
-    const rail = (
-        <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-5">
-                <h2 className="font-display text-lg font-bold text-foreground">Your test</h2>
-                <p className={`mt-1 text-sm font-medium tabular-nums ${bar.tone === "thin" ? "text-[hsl(38_92%_30%)]" : "text-muted-foreground"} ${bar.tone === "counting" ? "opacity-50" : ""}`}>
-                    {firstTree ? <span aria-hidden="true" className="mt-1 block h-4 w-40 animate-pulse rounded-md bg-muted" /> : bar.receipt}
-                </p>
-                {/* "3 new tests left today" qualifies the receipt: it sits with it, not with the buttons. */}
-                {!firstTree && bar.extraLine && <p className="mt-0.5 text-xs font-medium tabular-nums text-muted-foreground">{bar.extraLine}</p>}
-                <RecipeList step={step} multiExam={multiExam} onNavigate={fromRecipe} className="mt-3" />
-            </div>
-            <div className="shrink-0 space-y-3 border-t border-border/60 bg-card px-5 py-4">
-                {firstTree ? (
-                    <Skeleton aria-hidden="true" className="h-12 w-full rounded-xl" />
-                ) : (
-                    <BarButtons primary={bar.primary} showBack={!!back} onBack={() => back && goBack(back)} onPrimary={onPrimary} />
-                )}
-                {startFlow.errorLine && (
-                    <div role="alert" className="flex items-center justify-between gap-3">
-                        <p className="min-w-0 text-xs font-medium text-[hsl(0_72%_38%)]">{startFlow.errorLine}</p>
-                        <button
-                            type="button"
-                            onClick={startFlow.retry}
-                            className="h-11 shrink-0 rounded-xl border border-input px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                            Try again
-                        </button>
-                    </div>
-                )}
-            </div>
-        </>
-    );
+    // "Start over" lives under the two steps a student edits (it used to hide in
+    // the bar's drawer): only when there is something to start over from — a tick,
+    // a filter, a question always included or left out, or a setting.
+    const canStartOver = (step === "choose" || step === "setup") && !isPristine(draft);
 
     return (
         <>
@@ -549,48 +514,61 @@ const BuilderScreen = () => {
                 }}
                 dirty={hasChanges(draft)}
                 onLeave={() => navigate(ctRoutes.hub())}
-                wide={wide}
                 top={hasTop ? top : null}
                 footer={footer}
-                rail={rail}
                 receipt={bar.receipt}
             >
                 {step === "exam" && <StepExam />}
                 {step === "choose" && <StepChoose />}
                 {step === "questions" && <StepQuestions />}
                 {step === "setup" && <StepSetup />}
+                {canStartOver && (
+                    <div className="mt-6 border-t border-border/60 pt-2">
+                        <button
+                            ref={startOverButton}
+                            type="button"
+                            onClick={() => setAskStartOver(true)}
+                            className="-ml-3 inline-flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:hover:bg-muted [@media(hover:hover)]:hover:text-foreground"
+                        >
+                            <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                            Start over
+                        </button>
+                    </div>
+                )}
             </BuilderFrame>
 
-            {/* The recipe below 1280 px. From 1280 it is the rail, never both. */}
-            {!wide && (
-                // autoFocus: vaul leaves focus behind the overlay unless asked, and a
-                // keyboard user would be stranded on a hidden page (UX 8: drawers trap focus).
-                <Drawer open={recipeOpen} onOpenChange={setRecipeOpen} shouldScaleBackground={false} autoFocus>
-                    <DrawerContent
-                        className="flex max-h-[88vh] flex-col bg-card"
-                        onCloseAutoFocus={(e) => {
-                            e.preventDefault();
-                            recipeOpener.current?.focus({ preventScroll: true });
-                        }}
-                    >
-                        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-                            <DrawerTitle className="font-display text-lg font-bold text-foreground">Your test</DrawerTitle>
-                            <button
-                                type="button"
-                                onClick={() => setRecipeOpen(false)}
-                                aria-label="Close"
-                                className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                                <X aria-hidden="true" className="h-5 w-5" />
-                            </button>
-                        </div>
-                        <DrawerDescription className="sr-only">{bar.receipt}</DrawerDescription>
-                        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1">
-                            <RecipeList step={step} multiExam={multiExam} onNavigate={fromRecipe} />
-                        </div>
-                    </DrawerContent>
-                </Drawer>
-            )}
+            <AlertDialog open={askStartOver} onOpenChange={setAskStartOver}>
+                <AlertDialogContent
+                    className="w-[calc(100%-2rem)] rounded-2xl"
+                    onCloseAutoFocus={(e) => {
+                        // Opened by a plain button, not a Radix trigger: hand focus back to it —
+                        // or, once everything is cleared and the button has gone, to the step's heading.
+                        e.preventDefault();
+                        const target = startOverButton.current ?? document.querySelector<HTMLElement>("[data-step-heading]");
+                        target?.focus({ preventScroll: true });
+                    }}
+                >
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Start over?</AlertDialogTitle>
+                        <AlertDialogDescription>Everything you picked and set for this test will be cleared.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="h-11 rounded-xl hover:bg-background hover:text-foreground [@media(hover:hover)]:hover:bg-muted">Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="h-11 rounded-xl bg-[#6C3EF4] text-white hover:bg-[#5B2FE3]"
+                            onClick={() => {
+                                // The button sits at the foot of the step; its Undo appears at the top.
+                                const body = startOverButton.current?.closest<HTMLElement>("[data-builder-body]");
+                                b.startOver();
+                                setRestartStub(true);
+                                if (body) requestAnimationFrame(() => (body.scrollTop = 0));
+                            }}
+                        >
+                            Start over
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             {startFlow.overlays}
         </>
@@ -614,7 +592,7 @@ function serverSaysOff(queryClient: QueryClient): boolean {
  * student is building shows first as the server refusing a read (the tree after
  * a filter change, the next page of questions). Any such answer turns the whole
  * builder into the paused screen (UX 5, "Feature off"), as a fresh visit would,
- * instead of an empty tree over "See 0 questions". It latches: the steps that
+ * instead of an empty tree over "0 questions". It latches: the steps that
  * asked unmount with it, and the screen must not flicker back. The draft stays on
  * the phone. A refused create is the start flow's own dialog (choices kept).
  */

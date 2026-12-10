@@ -10,15 +10,17 @@
  *   Papers                           All papers ⌄   inline, never a 2nd drawer
  *   Question type
  *   Your history   (●Any)(○Not seen before · 412)
- *   [              Show 137 questions             ]
+ *   [             Done · 137 questions            ]
  *
  * A vaul drawer from the bottom below 768 px, a 400 px sheet from the right
  * above. Every value shows how many questions it yields under the other
  * filters (the tree's facet counts), a value that yields nothing is not
  * offered, and a facet with a single value is said as a sentence rather than
  * offered as a choice that changes nothing. Taps apply at once; the provider
- * refetches the tree 300 ms after they settle. The button only closes, and
- * reads the exact count of what is ticked (UX 0.3).
+ * refetches the tree 300 ms after they settle. The button only closes, so it
+ * says "Done" (it used to say "Show 137 questions", but what it shows is the
+ * topics again; "See the 137 questions" on Your test is the one that lists
+ * them), and reads the exact count of what is ticked (UX 0.3).
  */
 import { useEffect, useId, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -317,7 +319,7 @@ const FilterPanel = ({ open, onOpenChange, facets, filters, drawable, onChange, 
                 onClick={() => onOpenChange(false)}
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-[#6C3EF4] text-base font-semibold tabular-nums text-white shadow-lg shadow-[#6C3EF4]/30 transition-colors hover:bg-[#5B2FE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-                Show {plural(drawable, "question", "questions")}
+                Done · {plural(drawable, "question", "questions")}
             </button>
         </div>
     );

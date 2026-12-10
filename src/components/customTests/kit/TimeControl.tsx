@@ -2,6 +2,17 @@
  * TimeControl — how long the test runs (UX 3.9, 4.6): the suggested time with
  * the reason for it, a time of the student's own, or no timer.
  *
+ *   Time
+ *   ┌──────────┬────────────┬──────────┐
+ *   │  25 min  │ Set my own │ No timer │     one row: three radios drawn as a switch
+ *   │ suggested│            │          │
+ *   └──────────┴────────────┴──────────┘
+ *   About 1 min a question, the pace of the real SSC MTS.      what the choice means
+ *
+ * One row instead of a list of radios: the three choices are seen at once and
+ * only the one that is on explains itself under the row (the reason for the
+ * suggestion, or the minutes field for a time of the student's own).
+ *
  * It computes nothing about pace: the screen passes the suggested minutes and
  * the sentence that justifies them ("About 1 min a question, the pace of the
  * real SSC MTS."), both pure functions of the draft.
@@ -12,12 +23,11 @@
  *   "At 50 questions the suggested time is 50 min. (Use 50 min)". Use goes
  *   back to the suggestion, which then follows the count again.
  * - With a clock per section (`sectionTotalMinutes`) the suggested / own pair
- *   becomes the one line "40 min total · each section has its own clock.";
- *   No timer stays. That line emits kind "suggested".
+ *   becomes the one choice "40 min · in total", with "Each section has its own
+ *   timer." under the row; No timer stays. That choice emits kind "suggested".
  */
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import ChoiceMark from "./ChoiceMark";
 import NumberField from "./NumberField";
 import { formatCount } from "./helpers";
 
@@ -48,30 +58,40 @@ export type TimeControlProps = {
     className?: string;
 };
 
+/**
+ * One choice of the row: a native radio under a segment. The one that is on is
+ * a raised white tile with a purple edge and heavier type — shape and weight,
+ * never colour alone (UX 8). `sub` is the small second line ("suggested").
+ */
 const Choice = ({
     name,
     checked,
     onSelect,
     children,
+    sub,
     describedBy,
-    className,
+    disabled,
 }: {
     name: string;
     checked: boolean;
     onSelect: () => void;
     children: ReactNode;
+    sub?: string;
     describedBy?: string;
-    className?: string;
+    disabled?: boolean;
 }) => (
     <label
+        data-on={checked ? "" : undefined}
         className={cn(
-            "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg pr-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
-            className,
+            "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center rounded-lg border px-1.5 py-1 text-center text-sm leading-tight transition-[background-color,border-color,box-shadow,color] duration-150 motion-reduce:transition-none",
+            "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-1",
+            checked ? "border-[#6C3EF4] bg-background font-semibold text-[#5B2FE3] shadow-sm" : "border-transparent font-medium text-foreground/80",
+            disabled ? "cursor-not-allowed" : !checked && "cursor-pointer [@media(hover:hover)]:hover:bg-background/70 [@media(hover:hover)]:hover:text-foreground",
         )}
     >
         <input type="radio" name={name} checked={checked} onChange={onSelect} aria-describedby={describedBy} className="sr-only" />
-        <ChoiceMark kind="radio" checked={checked} />
-        <span className="text-sm font-medium text-foreground">{children}</span>
+        <span className="whitespace-nowrap">{children}</span>
+        {sub && <span className={cn("text-[11px] font-medium leading-tight", checked ? "text-[#5B2FE3]/80" : "text-muted-foreground")}>{sub}</span>}
     </label>
 );
 
@@ -113,42 +133,55 @@ const TimeControl = ({
               : null;
     const shownHint = !sectional && value.kind === "own" ? ownHint : null;
 
+    // The line under the row belongs to the choice that is on; the radio it explains points at it.
+    const reason = sectional ? (value.kind !== "none" ? "Each section has its own timer." : null) : value.kind === "suggested" ? paceText : null;
+
     return (
-        <fieldset className={cn("min-w-0 space-y-1", className)} disabled={disabled}>
-            <legend className="mb-1 font-display text-sm font-semibold text-foreground">{legend}</legend>
+        <fieldset className={cn("min-w-0 space-y-2", className)} disabled={disabled}>
+            <legend className="mb-2 font-display text-sm font-semibold text-foreground">{legend}</legend>
 
-            {sectional ? (
-                <Choice
-                    name={name}
-                    checked={value.kind !== "none"}
-                    onSelect={() => onChange({ kind: "suggested", minutes: sectionTotalMinutes ?? 0 })}
-                >
-                    <span className="tabular-nums">{sectionTotalMinutes}</span>&nbsp;min total · each section has its own timer.
-                </Choice>
-            ) : (
-                <div>
-                    <Choice name={name} checked={value.kind === "suggested"} onSelect={takeSuggestion} describedBy={reasonId}>
-                        <span className="tabular-nums">{suggestedMinutes}</span>&nbsp;min · suggested
+            <div data-time-choices="" className={cn("flex gap-1 rounded-xl border border-border/50 bg-muted/50 p-1", disabled && "opacity-60")}>
+                {sectional ? (
+                    <Choice
+                        name={name}
+                        checked={value.kind !== "none"}
+                        onSelect={() => onChange({ kind: "suggested", minutes: sectionTotalMinutes ?? 0 })}
+                        sub="in total"
+                        describedBy={reason ? reasonId : undefined}
+                        disabled={disabled}
+                    >
+                        <span className="tabular-nums">{sectionTotalMinutes}</span>&nbsp;min
                     </Choice>
-                    <p id={reasonId} className="-mt-1 pb-1 pl-[30px] text-[13px] leading-snug text-muted-foreground [text-wrap:pretty]">
-                        {paceText}
-                    </p>
-                </div>
-            )}
-
-            <div className="flex flex-wrap gap-x-6">
-                {!sectional && (
-                    <Choice name={name} checked={value.kind === "own"} onSelect={chooseOwn}>
-                        Set my own
-                    </Choice>
+                ) : (
+                    <>
+                        <Choice
+                            name={name}
+                            checked={value.kind === "suggested"}
+                            onSelect={takeSuggestion}
+                            sub="suggested"
+                            describedBy={reason ? reasonId : undefined}
+                            disabled={disabled}
+                        >
+                            <span className="tabular-nums">{suggestedMinutes}</span>&nbsp;min
+                        </Choice>
+                        <Choice name={name} checked={value.kind === "own"} onSelect={chooseOwn} disabled={disabled}>
+                            Set my own
+                        </Choice>
+                    </>
                 )}
-                <Choice name={name} checked={value.kind === "none"} onSelect={() => onChange({ kind: "none", minutes: value.minutes })}>
+                <Choice name={name} checked={value.kind === "none"} onSelect={() => onChange({ kind: "none", minutes: value.minutes })} disabled={disabled}>
                     No timer
                 </Choice>
             </div>
 
+            {reason && (
+                <p id={reasonId} className="text-[13px] leading-snug text-muted-foreground [text-wrap:pretty]">
+                    {reason}
+                </p>
+            )}
+
             {!sectional && value.kind === "own" && (
-                <div className="space-y-2 pl-[30px] pt-1">
+                <div className="space-y-2">
                     <NumberField
                         value={value.minutes}
                         min={1}

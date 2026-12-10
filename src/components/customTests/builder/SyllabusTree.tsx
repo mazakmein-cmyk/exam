@@ -3,11 +3,18 @@
  * (docs/custom-tests-ux.md 3.5, 4.2, 8). The heart of the builder.
  *
  *   ☑ Everything in SSC MTS               630   whole row ticks
- *   ▣ Reasoning Ability and   48 of 137    ⌃     [48 px tick][the rest opens]
- *     Problem Solving         3 chapters          sticky while open
- *       ▣ Verbal Reasoning     48 of 74    ⌃
+ *   ▣ Reasoning Ability and      48 of 137 Q     the whole line ticks, as on every row
+ *     Problem Solving
+ *     Hide chapters ⌃                             its own button, under the name; sticky while open
+ *       ▣ Verbal Reasoning        48 of 74 Q
+ *         Hide topics ⌃
  *          ☑ Analogy                       14   leaf: whole row ticks
- *       ☐ Non-verbal Reasoning      31    ⌄
+ *       ☐ Non-verbal Reasoning          31 Q
+ *         Show 3 topics ⌄
+ *
+ * One rule for every row: tapping the row ticks it. A row with something
+ * inside carries a second, separate button under its name that says what it
+ * does ("Show 2 chapters" / "Hide chapters"), so no row needs explaining.
  *
  * One tree component at every width, in plain DOM: a closed subtree is not
  * rendered at all, and only one subject is open at a time, which keeps the
@@ -253,25 +260,14 @@ const SyllabusTree = ({
         const hidden = isParent ? Math.max(0, Number(row.hiddenN) || 0) : 0;
         const item: Item = { key: mkey, level, parent: row.parent, kind: isParent ? "parent" : "leaf", name: row.name };
 
-        // A parent says what tapping its name does, in the words the sections
-        // editor uses ("Show 2 chapters" / "Hide chapters", UX 12 rules 2 and 4):
-        // the box ticks, the rest of the row opens.
+        // A parent's opener says what it does, in the words the sections editor
+        // uses ("Show 2 chapters" / "Hide chapters", UX 12 rules 2 and 4). It is a
+        // button of its own under the name: the line above it ticks, like every row.
         const kids = level === 1 ? "chapters" : "topics";
-        const opener = isParent && (
-            <span className="inline-flex items-center gap-0.5 font-medium text-[#5B2FE3]">
-                {open ? `Hide ${kids}` : `Show ${plural(row.children.length, level === 1 ? "chapter" : "topic", kids)}`}
-                <ChevronDown aria-hidden="true" className={cn("h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
-            </span>
-        );
         const label = (
-            <span className="min-w-0 flex-1 py-2.5">
+            <span className={cn("min-w-0 flex-1", isParent ? "pb-0.5 pt-2.5" : "py-2.5")}>
                 <span className={cn("block text-[15px] leading-snug text-foreground", level === 1 ? "font-semibold" : "font-medium")}>{row.name}</span>
-                {(isParent || only) && (
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                        {opener}
-                        {only && <span>{`${categoryName(only)} only`}</span>}
-                    </span>
-                )}
+                {only && <span className="mt-0.5 block text-xs text-muted-foreground">{`${categoryName(only)} only`}</span>}
             </span>
         );
 
@@ -289,24 +285,34 @@ const SyllabusTree = ({
                 {isParent ? (
                     <div
                         className={cn(
-                            "flex min-h-14 items-center bg-card pr-2 transition-colors",
+                            "bg-card transition-colors",
                             open && level === 1 && "sticky z-10 border-b border-border/60 shadow-[0_6px_12px_-10px_rgba(15,23,42,0.25)]",
                         )}
-                        style={{ paddingLeft: indent, ...(open && level === 1 ? { top: stickyTop } : null) }}
+                        style={open && level === 1 ? { top: stickyTop } : undefined}
                     >
-                        <span
+                        <div
                             data-part="tick"
-                            onClick={(e: MouseEvent) => {
-                                e.stopPropagation();
-                                onToggle(mkey);
-                            }}
-                            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-lg [@media(hover:hover)]:hover:bg-[#6C3EF4]/[0.06]"
+                            onClick={() => onToggle(mkey)}
+                            className="flex min-h-11 cursor-pointer items-center gap-3 pr-2 transition-colors [@media(hover:hover)]:hover:bg-muted/40"
+                            style={{ paddingLeft: indent + 14 }}
                         >
                             <ChoiceMark kind="check" checked={checkedAttr(state)} />
-                        </span>
-                        <div data-part="open" onClick={() => setOpen(item, !open)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                             {label}
                             <Count state={state} ticked={ticked} n={row.n} />
+                        </div>
+                        {/* Under the name, level with it: the box's 20 px and the 12 px gap. */}
+                        <div className="-mt-1 flex pb-1.5 pr-2" style={{ paddingLeft: indent + 14 + 32 - 8 }}>
+                            <span
+                                data-part="open"
+                                onClick={(e: MouseEvent) => {
+                                    e.stopPropagation();
+                                    setOpen(item, !open);
+                                }}
+                                className="inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-lg px-2 text-[13px] font-semibold text-[#5B2FE3] transition-colors [@media(hover:hover)]:hover:bg-[#6C3EF4]/10"
+                            >
+                                {open ? `Hide ${kids}` : `Show ${plural(row.children.length, level === 1 ? "chapter" : "topic", kids)}`}
+                                <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+                            </span>
                         </div>
                     </div>
                 ) : (

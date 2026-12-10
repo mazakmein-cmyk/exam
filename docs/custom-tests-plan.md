@@ -139,12 +139,13 @@ questions (a topic may hold four); the same screens must still work at 22 catego
 
 ## 5. The design, in one paragraph
 
-Three numbered steps — **Choose → Questions → Set up** — in the ExamIntro frame, each asking one
-question with a sensible answer already filled in, and one purple button in the thumb zone that
-names the next step and its number. Above the button a **test bar** works as a receipt of what is
-being built. Depth (chapters, topics, filters, pins, sections, section clocks) sits one level below
+Two numbered steps — **Topics → Your test** (three, Choose → Questions → Set up, until the
+2026-12-10 simplification: the question list became a side trip from Your test) — in the ExamIntro
+frame, each asking one question with a sensible answer already filled in, and one purple button in
+the thumb zone that moves on. Above the button a **test bar** is a receipt, one line that says what
+is being built. Depth (chapters, topics, filters, pins, sections, section clocks) sits one level below
 the simple choice it refines. For speed, the hub's **Start fast** rows (Quick 10, or one subject)
-fill the same builder and open it on Set up, so a first test is three taps away. Taking the test is
+fill the same builder and open it on Your test, so a first test is three taps away. Taking the test is
 the mock simulator's CBT screen; the result leads with correct, wrong and skipped. Everything else
 is in `docs/custom-tests-ux.md`.
 
@@ -187,7 +188,7 @@ Every file below is new unless marked **(edit)**. Nobody edits `src/pages/ExamSi
 | Slice | Files |
 |-------|-------|
 | **Hub and entry** | `src/pages/CustomTests.tsx` · `src/components/customTests/hub/*` · **(edit)** `src/App.tsx` (the six lazy routes) · **(edit)** `src/pages/Marketplace.tsx` (the tab row becomes `LibraryTabs`; `?tab=live` opens the live tab) · **(edit)** `public/robots.txt` |
-| **Builder, part 1** | `src/pages/CustomTestBuilder.tsx` · `builder/BuilderFrame.tsx`, `TestBar.tsx`, `RecipeList.tsx`, `StepExam.tsx`, `StepChoose.tsx`, `SyllabusTree.tsx`, `FilterPanel.tsx` |
+| **Builder, part 1** | `src/pages/CustomTestBuilder.tsx` · `builder/BuilderFrame.tsx`, `TestBar.tsx`, `StepExam.tsx`, `StepChoose.tsx`, `SyllabusTree.tsx`, `FilterPanel.tsx` |
 | **Builder, part 2** | `builder/StepQuestions.tsx`, `QuestionRow.tsx`, `StepSetup.tsx`, `SectionsEditor.tsx`, `StartButton.tsx`, `SavedLimitDialog.tsx` |
 | **Test page and sharing** | `src/pages/CustomTestPage.tsx` · `src/pages/CustomTestShare.tsx` · `src/components/customTests/test/*` |
 | **Runner** | `src/pages/CustomTestRunner.tsx` · `src/components/customTests/runner/*` |

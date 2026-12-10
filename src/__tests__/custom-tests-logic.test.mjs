@@ -728,19 +728,19 @@ await test("every receipt line of the 4.12 table", () => {
   const rows = [
     [{ step: "exam", categoryLabel: "" }, "Tick an exam to begin", "Choose topics →", true],
     [{ step: "exam" }, "SSC MTS · 630 questions", "Choose topics →", false],
-    [{}, "Everything in SSC MTS · 630 questions", "See 630 questions →", false],
-    [{ parts: ["Reasoning"], drawable: 137 }, "Reasoning · 137 questions", "See 137 questions →", false],
-    [{ parts: ["Reasoning (3 topics)", "Maths"], drawable: 186 }, "Reasoning (3 topics), Maths · 186 questions", "See 186 questions →", false],
-    [{ parts: ["Reasoning", "Maths", "GA", "English", "Polity"], drawable: 412 }, "Reasoning, Maths +3 more · 412 questions", "See 412 questions →", false],
-    [{ parts: ["Reasoning"], drawable: 137, filters: 2 }, "Reasoning · 137 questions · 2 filters", "See 137 questions →", false],
-    [{ parts: ["Mirror Images"], drawable: 4, thin: true }, "Mirror Images · only 4 questions", "See 4 questions →", false],
+    [{}, "Everything in SSC MTS · 630 questions", "Continue →", false],
+    [{ parts: ["Reasoning"], drawable: 137 }, "Reasoning · 137 questions", "Continue →", false],
+    [{ parts: ["Reasoning (3 topics)", "Maths"], drawable: 186 }, "Reasoning (3 topics), Maths · 186 questions", "Continue →", false],
+    [{ parts: ["Reasoning", "Maths", "GA", "English", "Polity"], drawable: 412 }, "Reasoning, Maths +3 more · 412 questions", "Continue →", false],
+    [{ parts: ["Reasoning"], drawable: 137, filters: 2 }, "Reasoning · 137 questions · 2 filters", "Continue →", false],
+    [{ parts: ["Mirror Images"], drawable: 4, thin: true }, "Mirror Images · only 4 questions", "Continue →", false],
     [{ zero: true, drawable: 0 }, "No questions match these filters", "Clear filters", false],
-    [{ step: "questions", drawable: 136, pins: 2, removed: 1 }, "136 questions · 2 always included · 1 left out", "Set up 25 questions →", false],
+    [{ step: "questions", drawable: 136, pins: 2, removed: 1 }, "136 questions · 2 always included · 1 left out", "Done", false],
     [{ step: "setup", drawable: 136 }, "25 questions · 25 min · Exam mode", "Start test", false],
     [{ step: "setup", drawable: 136, sections: 2, mode: "practice", minutes: null }, "25 questions · No timer · Practice mode · 2 sections", "Start test", false],
     // Quick 10 takes "Not seen before" by itself: the receipt says so on every step, not only on Choose.
     [{ step: "setup", drawable: 120, n: 10, mode: "practice", minutes: null, filters: 1 }, "10 questions · No timer · Practice mode · 1 filter", "Start test", false],
-    [{ step: "questions", drawable: 120, filters: 1 }, "120 questions · 1 filter", "Set up 25 questions →", false],
+    [{ step: "questions", drawable: 120, filters: 1 }, "120 questions · 1 filter", "Done", false],
     [{ step: "setup", drawable: 136, today: { created: 20, left: 0 } }, "You've built 20 tests today", "Go to my tests", false],
     [{ creating: true }, "Building your test…", "Start test", true],
     [{ slow: true }, "Still loading — your connection seems slow.", "Try again", false],
@@ -814,7 +814,10 @@ await test("the share text, and the restored and avoid lines", () => {
     "Try this SSC MTS test I made on MockSetu: 25 questions, 25 min. https://mocksetu.in/custom-tests/s/ABCDEFGHJK",
   );
   assert.equal(M.shareText({ category: "SSC MTS", n: 10, minutes: null, link: "L" }), "Try this SSC MTS test I made on MockSetu: 10 questions. L");
-  assert.equal(M.restoredLine(["Reasoning"], "SSC MTS", 25), "Picked up where you left off: Reasoning, 25 Q.");
+  // What was picked, and no number: the bar under it does the counting (a "25 Q" here sat beside "28 questions" there).
+  assert.equal(M.restoredLine(["Reasoning"], "SSC MTS"), "Picked up where you left off: Reasoning.");
+  assert.equal(M.restoredLine(["Reasoning", "Maths", "English", "GA"], "SSC MTS"), "Picked up where you left off: Reasoning, Maths +2 more.");
+  assert.equal(M.restoredLine([], "SSC MTS"), "Picked up where you left off: SSC MTS.");
   assert.equal(M.avoidLine(25), "We'll avoid the 25 questions you have had before where we can.");
 });
 

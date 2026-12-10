@@ -1,20 +1,26 @@
 /**
  * TestBar — the builder's pinned thumb bar (docs/custom-tests-ux.md 3.3, 4.12).
  *
- *   ▓ Reasoning · 137 questions         Details ⌃ ▓   receipt row, 44 px → "Your test"
+ *   ▓ Reasoning · 137 questions                   ▓   the receipt: what the test is so far
  *   ▓ 3 new tests left today                      ▓   only when there is one
- *   ▓ [ ‹ ]  [ See 137 questions  →            ]  ▓   Back 48 × 48, primary flex-1
+ *   ▓ [ ‹ Back ]  [ Continue  →                ]  ▓   Back with its word, primary flex-1
  *
  * What it says comes ready-made from useBuilder().bar (names.ts testBar), so
  * the receipt and the button can never disagree with the step's own numbers.
  * The bar holds the receipt and the buttons, nothing else (notices live in the
- * body, where the student is looking). The primary keeps its width while busy;
- * where there is no Back (the first screen) it takes the whole row rather than
- * sitting beside an empty hole. The receipt wraps to two balanced lines rather
- * than being cut (at 360 px "… Practice mode · 1 filter" lost its end to an
- * ellipsis), its counts held to their units; a second line ("3 new tests left today") belongs to the receipt
- * it qualifies, under it, never in the buttons' column. From 768 px the ⌃ sits
- * right after the receipt's text, not adrift in the middle of the bar.
+ * body, where the student is looking). The receipt is a line to read, not a
+ * button: everything it names is changed on the step itself, so there is no
+ * second place ("Details") that edits the same choices. The primary keeps its
+ * width while busy; where there is no Back (the first screen) it takes the
+ * whole row rather than sitting beside an empty hole. The receipt wraps to two
+ * balanced lines rather than being cut (at 360 px "… Practice mode · 1 filter"
+ * lost its end to an ellipsis), its counts held to their units; a second line
+ * ("3 new tests left today") belongs to the receipt it qualifies, under it,
+ * never in the buttons' column.
+ *
+ * The bar's row is 688 px at most: the step's column is 720 px with a 16 px
+ * gutter each side, so the receipt and the buttons start and end exactly where
+ * the step's own content does at every width.
  *
  * A label that ends in "→" draws lucide's ArrowRight instead of the typed
  * glyph: the house arrow (the hub's Build a test uses the same icon).
@@ -22,11 +28,9 @@
  * The receipt is not itself a live region: a tick changes it at once, and a
  * reader would hear every intermediate number. ReceiptAnnouncer says it once,
  * 600 ms after the last change (UX 8); the frame mounts exactly one.
- *
- * At 1280 px the bar gives way to the rail, which reuses BarButtons.
  */
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronUp, Loader2 } from "lucide-react";
+import { ArrowRight, ChevronLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { holdPhrase, keepTogether } from "@/lib/customTests/format";
 import type { CtBar } from "@/lib/customTests/names";
@@ -43,26 +47,28 @@ export type BarButtonsProps = {
     className?: string;
 };
 
-/** "See 28 questions →" → the words, and whether the house arrow follows them. */
+/** "Continue →" → the words, and whether the house arrow follows them. */
 function splitArrow(label: string): { text: string; arrow: boolean } {
     const m = /^(.*?)\s*(?:→|⟶|->)\s*$/.exec(label);
     return m ? { text: m[1], arrow: true } : { text: label, arrow: false };
 }
 
-/** Back and the purple primary, as one row. Shared by the bar and the 1280 rail. */
+/** Back and the purple primary, as one row. */
 export const BarButtons = ({ primary, showBack, onBack, onPrimary, className }: BarButtonsProps) => {
     const { text, arrow } = splitArrow(primary.label);
     return (
     <div className={cn("flex items-center gap-3", className)}>
         {/* No Back on the first screen: the primary takes the whole row, no empty hole beside it. */}
         {showBack && (
+            // The arrow carries its word (UX 12 rule 4): never a bare chevron.
             <button
                 type="button"
                 onClick={onBack}
                 aria-label="Back"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-input bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="flex h-12 shrink-0 items-center justify-center gap-1 rounded-xl border border-input bg-background pl-2.5 pr-4 text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [@media(hover:hover)]:hover:bg-muted"
             >
                 <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+                Back
             </button>
         )}
         <button
@@ -116,15 +122,13 @@ export type TestBarProps = {
     showBack: boolean;
     onBack: () => void;
     onPrimary: () => void;
-    onOpenRecipe: () => void;
-    recipeOpen?: boolean;
     /** The failed create's line, under the buttons, with its own Try again. */
     errorLine?: string | null;
     onRetryError?: () => void;
     className?: string;
 };
 
-const TestBar = ({ bar, showBack, onBack, onPrimary, onOpenRecipe, recipeOpen = false, errorLine, onRetryError, className }: TestBarProps) => (
+const TestBar = ({ bar, showBack, onBack, onPrimary, errorLine, onRetryError, className }: TestBarProps) => (
     <div
         className={cn(
             "shrink-0 border-t border-border/60 bg-card px-4 pt-2 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.18)]",
@@ -132,46 +136,30 @@ const TestBar = ({ bar, showBack, onBack, onPrimary, onOpenRecipe, recipeOpen = 
             className,
         )}
     >
-        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-2 md:flex-row md:items-center md:gap-4">
-            <div className="flex min-w-0 md:flex-1">
-                <button
-                    type="button"
-                    onClick={onOpenRecipe}
-                    aria-haspopup="dialog"
-                    aria-expanded={recipeOpen}
-                    aria-label={`Your test: ${bar.receipt}${bar.extraLine ? `. ${bar.extraLine}` : ""}. Details`}
-                    className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-auto md:max-w-full [@media(hover:hover)]:hover:bg-muted/60"
+        <div className="mx-auto flex w-full max-w-[688px] flex-col gap-2 md:flex-row md:items-center md:gap-4">
+            <p className="flex min-h-8 min-w-0 flex-col justify-center px-1 md:min-h-11 md:flex-1">
+                <span
+                    data-testid="receipt"
+                    data-tone={bar.tone}
+                    className={cn(
+                        "break-words text-sm font-medium leading-5 tabular-nums transition-[color,opacity] duration-150 [text-wrap:balance]",
+                        bar.tone === "thin" ? THIN_TEXT : "text-foreground",
+                        bar.tone === "counting" && "opacity-50",
+                    )}
                 >
-                    <span className="flex min-w-0 flex-1 flex-col md:flex-none">
-                        <span
-                            data-testid="receipt"
-                            data-tone={bar.tone}
-                            className={cn(
-                                "break-words text-sm font-medium leading-5 tabular-nums transition-[color,opacity] duration-150 [text-wrap:balance]",
-                                bar.tone === "thin" ? THIN_TEXT : "text-foreground",
-                                bar.tone === "counting" && "opacity-50",
-                            )}
-                        >
-                            {/* "always included" is one phrase: never "1 always / included" across the wrap. */}
-                            {holdPhrase(keepTogether(bar.receipt), "always included")}
-                        </span>
-                        {bar.extraLine && (
-                            <span data-testid="receipt-extra" className="break-words text-xs font-medium tabular-nums text-muted-foreground [text-wrap:balance]">
-                                {keepTogether(bar.extraLine)}
-                            </span>
-                        )}
+                    {/* "always included" is one phrase: never "1 always / included" across the wrap. */}
+                    {holdPhrase(keepTogether(bar.receipt), "always included")}
+                </span>
+                {bar.extraLine && (
+                    <span data-testid="receipt-extra" className="break-words text-xs font-medium tabular-nums text-muted-foreground [text-wrap:balance]">
+                        {keepTogether(bar.extraLine)}
                     </span>
-                    {/* A word on the opener, not a bare chevron (UX 12 rule 4, "Details"). */}
-                    <span className="inline-flex shrink-0 items-center gap-0.5 self-center text-[13px] font-semibold text-[#5B2FE3]">
-                        Details
-                        <ChevronUp aria-hidden="true" className="h-4 w-4" />
-                    </span>
-                </button>
-            </div>
+                )}
+            </p>
             <BarButtons primary={bar.primary} showBack={showBack} onBack={onBack} onPrimary={onPrimary} className="w-full md:w-auto md:min-w-[360px]" />
         </div>
         {errorLine && (
-            <div role="alert" className="mx-auto mt-2 flex w-full max-w-[720px] items-center justify-between gap-3">
+            <div role="alert" className="mx-auto mt-2 flex w-full max-w-[688px] items-center justify-between gap-3">
                 <p className="min-w-0 text-xs font-medium text-[hsl(0_72%_38%)]">{errorLine}</p>
                 {onRetryError && (
                     <button

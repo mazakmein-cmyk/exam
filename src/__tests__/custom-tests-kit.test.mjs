@@ -1450,30 +1450,57 @@ await step("TimeControl: Set my own opens minutes at the suggestion; a later cha
     initial: { kind: "suggested", minutes: 25 },
     props: { n: 25, suggestedMinutes: 25, paceText: "About 1 min a question, the pace of the real SSC MTS.", maxMinutes: 300 },
   });
-  await waitFor(() => body().includes("25 min · suggested"), "the suggestion");
-  assert(body().includes("About 1 min a question, the pace of the real SSC MTS."), "the reason line");
+  // One row, three choices seen at once; the one that is on carries data-on.
+  const choices = () => $$("[data-time-choices] label");
+  const radios = () => $$('[data-time-choices] input[type="radio"]');
+  await waitFor(() => choices().length === 3, "the row of choices");
+  eq(choices().map(text), ["25 minsuggested", "Set my own", "No timer"], "the suggestion, a time of my own, no timer");
+  eq(choices().map((l) => l.hasAttribute("data-on")), [true, false, false], "the suggestion is on");
+  eq(radios().map((r) => r.checked), [true, false, false], "and it is the checked radio");
+  eq(new Set(radios().map((r) => r.name)).size, 1, "one radio group: one Tab stop, arrows move the choice");
+  // Only the choice that is on explains itself, and its radio points at that line.
+  const reason = document.getElementById(radios()[0].getAttribute("aria-describedby"));
+  eq(text(reason), "About 1 min a question, the pace of the real SSC MTS.", "the reason line, tied to the suggestion");
   $$("label").find((l) => text(l) === "Set my own").click();
   await waitFor(() => changes.length === 1, "own");
   eq(changes[0], { kind: "own", minutes: 25 });
   await waitFor(() => button("Increase Minutes"), "the minute field");
+  eq(choices().map((l) => l.hasAttribute("data-on")), [false, true, false], "Set my own is on");
+  assert(!body().includes("the pace of the real SSC MTS"), "the suggestion's reason goes with the suggestion");
   assert(!body().includes("suggested time is"), "no hint for a time just chosen");
   api.set({ n: 50, suggestedMinutes: 50 });
   await waitFor(() => body().includes("At 50 questions the suggested time is 50 min."), "the hint");
   button("Use 50 min").click();
   await waitFor(() => changes.length === 2, "use");
   eq(changes[1], { kind: "suggested", minutes: 50 });
+  await waitFor(() => text(choices()[0]) === "50 minsuggested", "the row shows the new suggestion");
+  assert(!button("Increase Minutes"), "the minute field closes with the choice");
   $$("label").find((l) => text(l) === "No timer").click();
   await waitFor(() => changes.length === 3, "none");
   eq(changes[2].kind, "none");
+  await waitFor(() => choices()[2].hasAttribute("data-on"), "No timer is on");
+  assert(!body().includes("the pace of the real SSC MTS") && !button("Increase Minutes"), "no timer: nothing under the row");
 });
 
 await step("TimeControl with a clock per section: one line for the total, No timer still there, no Set my own", async () => {
-  controlled(K.TimeControl, {
+  const { changes } = controlled(K.TimeControl, {
     initial: { kind: "suggested", minutes: 40 },
     props: { n: 40, suggestedMinutes: 40, paceText: "x", maxMinutes: 300, sectionTotalMinutes: 40 },
   });
-  await waitFor(() => body().includes("40 min total · each section has its own timer."), "the sectional line");
-  assert(body().includes("No timer") && !body().includes("Set my own"), body());
+  const choices = () => $$("[data-time-choices] label");
+  await waitFor(() => choices().length === 2, "the two choices");
+  eq(choices().map(text), ["40 minin total", "No timer"], "the total of the section clocks, or no timer");
+  eq(choices().map((l) => l.hasAttribute("data-on")), [true, false], "the total is on");
+  const line = document.getElementById($('[data-time-choices] input[type="radio"]').getAttribute("aria-describedby"));
+  eq(text(line), "Each section has its own timer.", "the sectional line, tied to the total");
+  assert(!body().includes("Set my own"), body());
+  choices()[1].click();
+  await waitFor(() => changes.length === 1, "no timer");
+  eq(changes[0].kind, "none");
+  await waitFor(() => !body().includes("Each section has its own timer."), "no timer: the sectional line goes");
+  choices()[0].click();
+  await waitFor(() => changes.length === 2, "back to the section clocks");
+  eq(changes[1], { kind: "suggested", minutes: 40 });
 });
 
 await step("ModeCards: two radio cards at least 88 px with the exact words; a tap or a key picks", async () => {
@@ -1862,10 +1889,21 @@ await step("ModeCards one column below 400 px (\"Exam / mode\" wrapped at 360); 
   assert(/grid-cols-1/.test(grid.className) && /min-\[400px\]:grid-cols-2/.test(grid.className), grid.className);
   assert($$("label span").filter((s) => s.children.length === 0 && /^(Exam|Practice) mode$/.test(text(s))).every((s) => /whitespace-nowrap/.test(s.className)), "titles never wrap");
   await afterStep();
+  // The builder's "Your test" step shows the pair side by side from 340 px (a full-width
+  // column there, measured at 360): both modes are read in one glance. Still one column below it.
+  mount(h(K.ModeCards, { value: "exam", onChange: () => {}, twoUp: true }));
+  const twoUp = await waitFor(() => $("fieldset > div"), "the cards, two up");
+  assert(/\bgrid-cols-1\b/.test(twoUp.className) && /min-\[340px\]:grid-cols-2/.test(twoUp.className), twoUp.className);
+  assert(!/min-\[400px\]:grid-cols-2/.test(twoUp.className), "one breakpoint, not two: " + twoUp.className);
+  eq($$("label").map(text), ["Exam modeAnswers at the end, like the real exam.", "Practice modeSee the answer right after each question."], "the same words");
+  assert($$("label span").filter((s) => s.children.length === 0 && /^(Exam|Practice) mode$/.test(text(s))).every((s) => /whitespace-nowrap/.test(s.className)), "titles never wrap, two up");
+  await afterStep();
   mount(h(K.TimeControl, { value: { kind: "suggested", minutes: 12 }, onChange: () => {}, n: 12, suggestedMinutes: 12, paceText: "About 1 min a question.", maxMinutes: 300 }));
-  await waitFor(() => body().includes("min · suggested"), "the time");
+  await waitFor(() => $("[data-time-choices]"), "the time");
+  assert(/tabular-nums/.test($("[data-time-choices] label span span").className), "the minutes keep their width");
+  assert($$("[data-time-choices] label > span:first-of-type").every((s) => /whitespace-nowrap/.test(s.className)), "no choice wraps inside its segment");
   assert(!/font-mono/.test(document.body.innerHTML), "no code font in a sentence");
-  assert(document.body.textContent.includes("12\u00A0min · suggested"), "12 and min stay together");
+  assert(document.body.textContent.includes("12\u00A0min"), "12 and min stay together");
 });
 
 finish();

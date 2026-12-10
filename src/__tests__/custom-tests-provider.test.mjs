@@ -285,7 +285,7 @@ await step("[4] the draft is kept on the phone for the day; yesterday's is disca
   mountHost({ client: c, storage: { "ct-draft-v1": saved } });
   await ready();
   eq(b().draft.nodes.length, 1, "restored");
-  assert(/^Picked up where you left off: GA, \d+ Q\.$/.test(b().restoredLine ?? ""), `the restored line: ${b().restoredLine}`);
+  eq(b().restoredLine, "Picked up where you left off: GA.", "the restored line names what was picked, with no count of its own");
   ui.unmount();
   // Yesterday's: gone, and removed.
   mountHost({ client: c, storage: { "ct-draft-v1": { ...saved, day: "2020-01-01" } } });
@@ -730,7 +730,7 @@ await step("[17] a notice a change raised goes when Undo takes that change back"
   await waitSections((s) => s.length === 2, "two sections");
   await settle();
   const said = b().messages.length;
-  // Your test's Remove: an undoable change of picks, as RecipeList sends it.
+  // Unticking a topic: an undoable change of picks, as the topic list sends it.
   const next = Tree.toggleRow(b().index, rowNamed(REASONING_NAME), b().draft.nodes, b().draft.nodeInfo);
   b().dispatch({ type: "setNodes", nodes: next.nodes, nodeInfo: next.nodeInfo, label: REASONING_NAME });
   await ui.waitFor(() => b().messages.length > said, { label: "a notice for the picks change" });

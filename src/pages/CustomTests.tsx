@@ -5,7 +5,7 @@
  *   Exam Library · Mock Exams | Live Exams | Custom
  *   CONTINUE        (an open sitting)              ┐ only when there is one,
  *   YOUR MISTAKES   (a recent result with wrongs)  ┘ always above the rest
- *   Build your own · fact card · Build a test · Ready-made tests (StartFast)
+ *   Start a new test · Build a test · Ready-made tests (StartFast)
  *   My custom tests · n
  *
  * The order of those blocks never changes, and the starting points never move
@@ -212,7 +212,11 @@ const CustomTests = () => {
     const subjectsLoading = isStudent && !!scope && treeQuery.isPending;
 
     const quickLink = category ? ctRoutes.builder({ step: "setup", quick: "quick10", category: category.key }) : null;
-    const buildLink = ctRoutes.builder({ step: several ? "exam" : "choose", category: category?.key });
+    // "Which exam?" is asked once. A student who has already said (the chip below,
+    // or the builder's own exam screen, which remembers its answer for the hub)
+    // goes straight to topics for that exam; the builder's header chip changes it.
+    const examKnown = !several || [chosen, stored].some((key) => !!key && categories.some((c) => c.key === key));
+    const buildLink = ctRoutes.builder({ step: examKnown ? "choose" : "exam", category: category?.key });
 
     const startFast = category && (
         <StartFast
@@ -281,7 +285,6 @@ const CustomTests = () => {
                     emphasis={continuing ? "outline" : "filled"}
                     blockedLine={blockedLine}
                     onBlockedAction={list && list.tests.length > 0 ? goToMyTests : null}
-                    firstVisit={role === "guest" || (!!list && list.count === 0)}
                     startFast={startFast}
                 />
 

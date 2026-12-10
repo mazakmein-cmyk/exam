@@ -1,7 +1,13 @@
 /**
- * custom-tests-builder-setup.test.mjs — the builder's steps 2 and 3 and its
- * Start, mounted for real against the real SQL (docs/custom-tests-ux.md 3.7,
- * 3.9, 4.6, 4.7, 4.10 and the state table).
+ * custom-tests-builder-setup.test.mjs — the builder's second step, "Your test"
+ * (with its question list, a side trip from it) and its Start, mounted for real
+ * against the real SQL (docs/custom-tests-ux.md 3.7, 3.9, 4.6, 4.7, 4.10 and
+ * the state table).
+ *
+ * Your test shows what everyone decides — the topics, how many, how long, which
+ * mode. What few change (Split into sections, the name) is under "More options":
+ * closed until asked for, open by itself once it holds something of the
+ * student's, and then open until they close it.
  *
  * The two step components run inside the REAL BuilderProvider, in a small
  * frame of this test's own (the builder page is another slice's): a receipt
@@ -53,15 +59,12 @@ import { useSearchParams } from "react-router-dom";
 import { BuilderProvider, useBuilder } from "@/components/customTests/builder/BuilderProvider";
 import { StepQuestions } from "@/components/customTests/builder/StepQuestions";
 import { StepSetup } from "@/components/customTests/builder/StepSetup";
-import RecipeList from "@/components/customTests/builder/RecipeList";
 import { useStartFlow } from "@/components/customTests/builder/StartButton";
 import { makeClientToken, newDraft } from "@/lib/customTests/draft";
 
 function Bar() {
     const b = useBuilder();
     const flow = useStartFlow();
-    // "Your test" as the bar's Details opens it on step 3 (the real bar is not drawn here).
-    const [recipe, setRecipe] = useState(false);
     // What the tree's subject row does when ticked, found by the subject's name.
     const tick = (name: string) => {
         const mkey = b.index.subjects.find((k) => b.index.rows.get(k)?.name === name);
@@ -93,12 +96,6 @@ function Bar() {
                 </p>
             )}
             {flow.overlays}
-            <button type="button" onClick={() => setRecipe((x) => !x)}>Open Your test</button>
-            {recipe && (
-                <div data-recipe="">
-                    <RecipeList step="setup" multiExam={false} onNavigate={() => {}} />
-                </div>
-            )}
         </div>
     );
 }
@@ -180,6 +177,19 @@ async function commit(field, value) {
   field.blur();
 }
 const spin = (name) => ui.getByRole("spinbutton", { name });
+// "More options" on Your test: Split into sections, and the name. Role queries here also find what a closed
+// block holds (jsdom lays nothing out), so every step opens it first, as a student must.
+const moreButton = () => ui.document.querySelector('[data-block="more"] button[aria-expanded]');
+const moreBody = () => ui.document.getElementById(moreButton()?.getAttribute("aria-controls") ?? "-");
+const moreOpen = () => moreButton()?.getAttribute("aria-expanded") === "true" && moreBody()?.hidden === false;
+const moreWords = () => (moreButton()?.textContent ?? "").replace(/\s+/g, " ").trim();
+async function openMore() {
+  await ui.waitFor(() => moreButton(), { label: "More options" });
+  if (!moreOpen()) ui.click(moreButton());
+  await ui.waitFor(() => moreOpen(), { label: "More options open" });
+}
+/** The Time control's one row of choices, as words. */
+const timeRow = () => [...ui.document.querySelectorAll("[data-time-choices] label")].map((l) => l.textContent.replace(/\s+/g, " ").trim());
 
 const serverPage = async (page) =>
   (await world.call("studentA", "custom_test_questions", { p_scope: world.scope(), p_page: page, p_page_size: 20 })).questions;
@@ -343,7 +353,10 @@ const drawableShown = () => Number(ui.text().match(/of ([\d,]+)\savailable/)?.[1
 await step("[4] 500 clamps to the limit with its reason; the chips stay inside what can be drawn", async () => {
   ui.navigate("/custom-tests/new?step=setup");
   await ui.waitFor(() => /Your test is ready/.test(ui.text()), { label: "step 3" });
-  assert(/of 119\savailable · 2\salways included/.test(ui.text()), "of 119 available · 2 always included");
+  // Said once: the size says what it is out of, the Topics card right above says what was done in the list.
+  eq(ui.document.querySelector("[data-count-of]").textContent.replace(/\s+/g, " ").trim(), "of 119 available", "the size says what it is out of, and nothing twice");
+  const topicsCard = ui.document.querySelector('[data-block="topics"]').textContent.replace(/\s+/g, " ");
+  assert(/See the 119 questions\s?2 always included · 1 left out/.test(topicsCard), `the Topics card says what was done in the list: ${topicsCard}`);
   await commit(spin("How many questions"), "500");
   await ui.waitFor(() => spin("How many questions").value === "100", { label: "clamped to 100" });
   assert(/100 is the most in one test\./.test(ui.text()), "the reason");
@@ -365,13 +378,13 @@ await step("[4] 12 minutes under Set my own sticks", async () => {
 // ─── [5] Sections ───────────────────────────────────────────────────────────
 await step("[5] two subjects: N re-clamps; sections share N; a count clamps at its availability; Each section shows minutes", async () => {
   ui.click(ui.getByRole("button", { name: "Tick Maths" }));
-  await ui.waitFor(() => /What Numerical and Mathematical Ability Change/.test(ui.text()), { label: "Maths ticked" });
+  await ui.waitFor(() => /Topics Numerical and Mathematical Ability Change/.test(ui.text()), { label: "Maths ticked" });
   // Maths alone can draw fewer than the 100 asked: N follows, and step 3 says so.
   const mathsOnly = drawableShown();
   await ui.waitFor(() => new RegExp(`Only ${mathsOnly} questions now — set to ${mathsOnly}\\.`).test(ui.text()), { label: "the re-clamp notice" });
   eq(spin("How many questions").value, String(mathsOnly), "N re-clamped");
   ui.click(ui.getByRole("button", { name: "Tick Reasoning" }));
-  await ui.waitFor(() => /What Numerical and Mathematical Ability, Reasoning Ability and Problem Solving Change/.test(ui.text()), { label: "both ticked" });
+  await ui.waitFor(() => /Topics Numerical and Mathematical Ability, Reasoning Ability and Problem Solving Change/.test(ui.text()), { label: "both ticked" });
   const drawable = drawableShown();
   assert(drawable > mathsOnly && drawable < 100, `drawable for two subjects: ${drawable}`);
   const chips = chipValues();
@@ -381,7 +394,15 @@ await step("[5] two subjects: N re-clamps; sections share N; a count clamps at i
   await commit(spin("How many questions"), "20");
   await ui.waitFor(() => spin("How many questions").value === "20", { label: "N = 20" });
 
+  // Sections and the name are under "More options": closed, and saying what is inside, until asked for.
+  eq(moreButton().getAttribute("aria-expanded"), "false", "More options starts closed");
+  assert(moreBody().hidden, "what it holds is not on screen");
+  eq(moreWords(), "More optionsSplit into sections · Name your testShow", "the row says what is inside, and what a tap does");
+  assert(!/Like the real exam: each section has its own questions\./.test(ui.text()) && !/\bRename\b/.test(ui.text()), "neither the sections switch nor the name is shown yet");
+  await openMore();
+  assert(moreWords().endsWith("Hide"), `open, it offers to hide: ${moreWords()}`);
   const toggle = ui.getByRole("switch");
+  assert(moreBody().contains(toggle) && moreBody().contains(ui.getByRole("button", { name: /^Rename test, / })), "it holds the sections switch and the name");
   assert(!toggle.disabled, "the switch is offered for two subjects");
   // Off, the line says what sections are; Move is named only once there is a Move on screen (UX 12 rule 8).
   assert(/Like the real exam: each section has its own questions\./.test(ui.text()) && !/Tap Move/.test(ui.text()), "the off line under the switch");
@@ -390,6 +411,7 @@ await step("[5] two subjects: N re-clamps; sections share N; a count clamps at i
   await ui.waitFor(() => ui.getAllByRole("spinbutton").filter((s) => /^Questions in /.test(s.getAttribute("aria-label"))).length === 2, { label: "two section cards" });
   const counts = ui.getAllByRole("spinbutton").filter((s) => /^Questions in /.test(s.getAttribute("aria-label")));
   eq(counts.map((s) => s.value), ["10", "10"], "N shared evenly");
+  assert(moreWords().startsWith("More optionsSplit into 2 sections · Name your test"), `the row now counts the sections: ${moreWords()}`);
   assert(/20 · set by your sections/.test(ui.text()), "How many is set by the sections");
   assert(!ui.queryByRole("spinbutton", { name: "How many questions" }), "and read-only");
 
@@ -404,7 +426,10 @@ await step("[5] two subjects: N re-clamps; sections share N; a count clamps at i
   ui.click(ui.getByRole("radio", { name: "One for each section" }));
   await ui.waitFor(() => ui.getAllByRole("spinbutton").filter((s) => /^Minutes for /.test(s.getAttribute("aria-label"))).length === 2, { label: "minute fields" });
   assert(/Sections run in order\. You can't go back to a finished section\./.test(ui.text()), "the in-order line");
-  assert(/min total · each section has its own timer\./.test(ui.text()), "the Time block follows");
+  // The Time block follows: the total of the section clocks, or no timer — and no time of the student's own.
+  await ui.waitFor(() => timeRow().length === 2, { label: `the Time row for section clocks (${timeRow()})` });
+  assert(/^\d+ minin total$/.test(timeRow()[0]) && timeRow()[1] === "No timer", `the Time row: ${timeRow()}`);
+  assert(/Each section has its own timer\./.test(ui.text()), "and it says why");
 });
 
 // ─── [6] Start ──────────────────────────────────────────────────────────────
@@ -543,7 +568,7 @@ await step("[11] one question gone since the choice: built at once with the rest
   mount("/custom-tests/new?step=setup");
   await ui.waitFor(() => /Your test is ready/.test(ui.text()), { label: "step 3" });
   ui.click(ui.getByRole("button", { name: "Tick Reasoning" }));
-  await ui.waitFor(() => /What Reasoning Ability and Problem Solving Change/.test(ui.text()), { label: "Reasoning ticked" });
+  await ui.waitFor(() => /Topics Reasoning Ability and Problem Solving Change/.test(ui.text()), { label: "Reasoning ticked" });
   const all = drawableShown();
   ui.click(ui.getByRole("button", { name: `All ${all}` }));
   await ui.waitFor(() => spin("How many questions").value === String(all), { label: `N = ${all}` });
@@ -568,6 +593,7 @@ await step("[12] sections at their bounds: a section of 1 says 'Only 1 question 
   // Numeric and multiple-choice only: Maths 2, Reasoning 1, English 1 (the seed's families).
   mount("/custom-tests/new?step=setup", { answerTypes: ["numeric", "multi"] });
   await ui.waitFor(() => /Your test is ready/.test(ui.text()) && /of 4\savailable/.test(ui.text()), { label: `step 3, 4 questions (${ui.text().slice(0, 200)})` });
+  await openMore();
   ui.click(ui.getByRole("switch"));
   const REASONING_COUNT = /^Questions in Section \d, Reasoning Ability and Problem Solving$/;
   const one = await ui.waitFor(() => ui.queryByRole("spinbutton", { name: REASONING_COUNT }), { label: "Reasoning's count" });
@@ -581,8 +607,8 @@ await step("[12] one question to draw: 'See the 1 question', 'of 1 available'", 
   mount("/custom-tests/new?step=setup", { answerTypes: ["multi"] });
   await ui.waitFor(() => /Your test is ready/.test(ui.text()), { label: "step 3" });
   ui.click(ui.getByRole("button", { name: "Tick Reasoning" }));
-  // What names the filter too (UX principle 4: every line one tap from its control).
-  await ui.waitFor(() => /What Reasoning Ability and Problem Solving · Multiple choice Change/.test(ui.text()), { label: "Reasoning ticked, the filter named" });
+  // Topics names the filter too (UX principle 4: every line one tap from its control).
+  await ui.waitFor(() => /Topics Reasoning Ability and Problem Solving · Multiple choice Change/.test(ui.text()), { label: "Reasoning ticked, the filter named" });
   await ui.waitFor(() => ui.text().includes("See the 1 question") && /of 1\savailable/.test(ui.text()), { label: `singular words (${ui.text().match(/See the \d+ \w+|of \d+\s\w+/g)})` });
   assert(!/\b1 questions\b/.test(ui.text()), `never '1 questions': ${ui.text()}`);
 });
@@ -720,6 +746,7 @@ async function setupWith(names, { n = 30, width } = {}) {
   await ui.waitFor(() => /Your test is ready/.test(ui.text()) && /of [\d,]+\savailable/.test(ui.text()) && ui.window.__tickRow, { label: "step 3 with its tree" });
   // One tick at a time, as fingers do: each waits for the page to show it.
   for (const name of names) await tickAndWait(name);
+  await openMore();
   await ui.waitFor(() => !ui.getByRole("switch").disabled, { label: "the switch is offered" });
   ui.click(ui.getByRole("switch"));
   await ui.waitFor(() => cards().length >= 2, { label: "the sections" });
@@ -961,6 +988,7 @@ await step("[23] the eight-section limit: Add a section disabled with its senten
   client.calls.length = 0;
   ui = mountScreen(bundle, { supabase: client, url: "/custom-tests/new?step=setup", routes: { "/custom-tests/new": { entry: "Frame", props: { category: world.ids.categories.mts, n: 40 } } } });
   await ui.waitFor(() => /of [\d,]+\savailable/.test(ui.text()), { label: "step 3, Everything" });
+  await openMore();
   ui.click(ui.getByRole("switch"));
   await ui.waitFor(() => cards().length === 4, { label: "one per subject" });
   // A chapter of each subject to a new section: open the subject's line, Move the chapter.
@@ -994,6 +1022,38 @@ await step("[24] a reload on step 3 keeps the sections as the student shaped the
   });
   await ui.waitFor(() => cards().length === 8, { label: "eight sections after the reload" });
   eq(cardNames(), names, "the same sections, in the same order");
+  // Nobody tapped "More options" on this visit: a test that already has sections shows them.
+  assert(moreOpen(), "More options is open by itself when the test has sections");
+  assert(moreWords().startsWith("More optionsSplit into 8 sections · Name your test"), `and its row counts them: ${moreWords()}`);
+});
+
+await step("[24b] More options that opened by itself stays open when sections switch themselves off: the sentence that says so, and its Undo, stay on screen", async () => {
+  await setupWith([MATHS_N, REASONING_N]);
+  const saved = await ui.waitFor(() => { const v = ui.window.localStorage.getItem("ct-draft-v1"); return v && JSON.parse(v).draft.sections?.list?.length === 2 ? v : null; }, { label: "the draft on the phone" });
+  ui.unmount();
+  ui = mountScreen(bundle, {
+    supabase: client,
+    url: "/custom-tests/new?step=setup",
+    routes: { "/custom-tests/new": { entry: "Frame", props: { category: world.ids.categories.mts, reload: true } } },
+    storage: { "ct-draft-v1": saved },
+  });
+  await ui.waitFor(() => cards().length === 2, { label: "two sections after the reload" });
+  assert(moreOpen(), "open by itself: nobody tapped it");
+  // One section left: sections switch themselves off (UX 11). The block must not fold away under the thumb.
+  await moveTo(REASONING_N, `Section 1 · ${MATHS_N}`);
+  await ui.waitFor(() => ui.getByRole("switch").getAttribute("aria-checked") === "false", { label: "sections off" });
+  assert(moreOpen(), "More options is still open");
+  assert(ui.text().includes("Everything is in one test again, so sections are off"), `the sentence is on screen: ${ui.text().slice(-300)}`);
+  eq(moreWords(), "More optionsSplit into sections · Name your testHide", "the row no longer counts sections");
+  // Closing it is the student's choice, and it holds: the row still says what is inside.
+  ui.click(moreButton());
+  await ui.waitFor(() => !moreOpen() && moreBody().hidden, { label: "closed by hand" });
+  assert(!ui.text().includes("Everything is in one test again"), "what it holds is off screen");
+  eq(moreWords(), "More optionsSplit into sections · Name your testShow", "and the row offers to show it");
+  await openMore();
+  await ui.sleep(SETTLED); // a deliberate tap: a stub's Undo ignores one within 400 ms of it appearing (R3)
+  ui.click(stubUndo());
+  await ui.waitFor(() => cards().length === 2 && ui.getByRole("switch").getAttribute("aria-checked") === "true", { label: "Undo: two sections again" });
 });
 
 await step("[25] picks changed in step 1 under the student's own sections: each change said (UX 11.5)", async () => {
@@ -1054,15 +1114,11 @@ await step("[28] every question of a section left out: the card says it is skipp
   // The bar counts the sections that will be sent (R2): two, not the three cards.
   const bar = ui.document.querySelector("[data-receipt]")?.textContent ?? "";
   assert(/ · 2 sections/.test(bar) && !/3 sections/.test(bar), `the bar: ${bar}`);
-  // "Your test" says the same (R2): its Size line counts the sections that will be sent.
-  ui.click(ui.getByRole("button", { name: "Open Your test" }));
-  const size = await ui.waitFor(
-    () => [...ui.document.querySelectorAll("[data-recipe] p")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).find((t) => /questions? · .*(Exam|Practice) mode/.test(t)),
-    { label: "Your test's Size line" },
-  );
-  assert(/ · 2 sections$/.test(size), `Your test: ${size}`);
-  ui.click(ui.getByRole("button", { name: "Open Your test" }));
-  await ui.waitFor(() => !ui.document.querySelector("[data-recipe]"), { label: "Your test closed" });
+  // "More options" says the same (R2): its line counts the sections that will be sent, as the bar does.
+  const more = ui.document.querySelector('[data-block="more"] button[aria-expanded]');
+  eq(more.getAttribute("aria-expanded"), "true", "More options is open: it holds the sections");
+  const moreLine = more.textContent.replace(/\s+/g, " ");
+  assert(/Split into 2 sections · Name your test/.test(moreLine) && !/3 sections/.test(moreLine), `More options: ${moreLine}`);
   const sent = await startAndRead();
   eq(sent.length, 2, "two sections built");
   assert(inside(sent[0], ["Percentage"]) && inside(sent[1], ["Mirror Images"]), `each from its own topics: ${sent.map((s) => s.qs.map((q) => q.topic))}`);
@@ -1220,6 +1276,35 @@ await step("[37] the test's name: Escape puts focus back on Rename and keeps the
   await ui.waitFor(() => rename()?.getAttribute("aria-label") === "Rename test, My drill", { label: "the name kept on Tab" });
   await ui.sleep(80);
   assert(focused() === next, `focus stays where Tab took it (is ${focused()?.tagName} "${focused()?.textContent.trim().slice(0, 30)}")`);
+});
+
+await step("[38] the name lives under More options: closed, the screen does not show it; a name of the student's own opens the block by itself on the next visit", async () => {
+  mount("/custom-tests/new?step=setup");
+  await ui.waitFor(() => /Your test is ready/.test(ui.text()) && /of 120\savailable/.test(ui.text()), { label: "Your test" });
+  assert(!moreOpen() && moreBody().hidden, "More options starts closed for a test with no sections and the app's name");
+  assert(!/\bRename\b/.test(ui.text()), "the name is not on screen");
+  await openMore();
+  const rename = () => ui.getByRole("button", { name: /^Rename test, / });
+  const auto = rename().getAttribute("aria-label");
+  assert(/^Rename test, SSC MTS · /.test(auto), `the app's name: ${auto}`);
+  ui.click(rename());
+  const field = await ui.waitFor(() => ui.getByLabel("Name"), { label: "the name field" });
+  ui.type(field, "Sunday drill");
+  // React renders the typed name before Enter reads it, as between two real keystrokes.
+  await ui.waitFor(() => field.value === "Sunday drill", { label: "the typed name" });
+  ui.press("Enter", field);
+  await ui.waitFor(() => rename()?.getAttribute("aria-label") === "Rename test, Sunday drill", { label: "the name kept" });
+  const saved = await ui.waitFor(() => { const v = ui.window.localStorage.getItem("ct-draft-v1"); return v && JSON.parse(v).draft.name === "Sunday drill" ? v : null; }, { label: "the draft on the phone" });
+  ui.unmount();
+  ui = mountScreen(bundle, {
+    supabase: client,
+    url: "/custom-tests/new?step=setup",
+    routes: { "/custom-tests/new": { entry: "Frame", props: { category: world.ids.categories.mts, reload: true } } },
+    storage: { "ct-draft-v1": saved },
+  });
+  await ui.waitFor(() => /Your test is ready/.test(ui.text()) && moreButton(), { label: "Your test again" });
+  assert(moreOpen(), "a name of the student's own: More options is open by itself");
+  assert(ui.text().includes("Sunday drill"), "and the name is on screen");
 });
 
 ui?.unmount();

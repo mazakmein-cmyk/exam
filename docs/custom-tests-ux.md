@@ -14,7 +14,7 @@ it. Read with `docs/custom-tests-plan.md` (decisions, constraints) and
    order the test was drawn in.
 3. **Filter counts are for the chosen exams, not the ticked topics.** The tree is never fetched
    again on a tick, so "(2024 · 90)" means 90 questions in SSC MTS under the other filters. The
-   drawer's button ("Show 137 questions") and the test bar always use the exact ticked count.
+   drawer's button ("Done · 137 questions") and the test bar always use the exact ticked count.
 4. **Hub cards show "23 of 25 available" only for the 30 most recently active tests** (`missing`
    is null on older ones); the test page always knows.
 5. **The runner calls `custom_test_start(p_test_id, p_attempt_id)`.** With the attempt id from the
@@ -69,11 +69,34 @@ it. Read with `docs/custom-tests-plan.md` (decisions, constraints) and
     exams' merged rows, a card that only gave something away keeps its name) and in 12's table
     (the same count is "correct" on every screen, "Try 2", "a timer for each section"). The
     wireframes and the copy deck (section 7) were brought to the code as built.
+19. **Two steps, not three (2026-12-10).** The owner asked for the whole flow to be made "as simple
+    as possible", with the least to think about, and with everything that was possible still
+    possible. Only screens changed: nothing sent to or read from the server is different. The
+    builder is now **Topics → Your test**.
+    - **The question list is a side trip, not a step.** Nobody has to walk through it. It opens
+      from Your test ("See the 137 questions"), its one bar button is "Done", and it goes back to
+      where it was opened from.
+    - **The receipt is a line to read, not a button.** "Details ⌃", the "Your test" drawer and the
+      1280 px rail are gone (`RecipeList.tsx` is deleted): they were a second place to edit the
+      same choices. Everything they did has one home on the steps (3.8 is the table).
+    - **Step 1's button is "Continue →" at every moment.** The count is in the receipt above it,
+      and the next screen is the test itself, already set up.
+    - **Your test shows what everyone decides** — Topics, How many, Time, Mode. What few change
+      (Split into sections, Name) is under **More options**, which opens by itself when the test
+      already has sections or a name of the student's own, and then stays open until closed.
+    - **Time is one row** of three choices ("25 min suggested" · "Set my own" · "No timer");
+      **Mode is two cards side by side** from 340 px.
+    - **The hub's start block** is one heading ("Start a new test"), one line, the bank's fact as
+      a plain line, the button and the ready-made tests: no badge, no boxed fact, no ①②③. "Build
+      a test" skips the exam screen once the student's exam is known.
+    Sections 1, 2, 3.1–3.9, 4.9, 4.12, 5, 6, 7 and 12 below were brought to the code the same day.
+    Where older text further down still says "Set up" it means Your test (the screen's name in
+    the URL and the code is still `setup`), and "Start fast" means the ready-made tests.
 
 ---
 
 Skeleton: **Wizard** (ranked first by the craft and builder judges, a close second by the first-time-student judge). From
-**Coach**: two "Start fast" shortcuts that fill the builder and open it on Set up, the visible "Everything" row, "Undo that",
+**Coach**: two "Start fast" shortcuts that fill the builder and open it on its last step (Your test), the visible "Everything" row, "Undo that",
 Share on the result, the slow-network line, create + start in one call. From **Composer**: idempotent create, pins that survive
 scope changes, the honest section clock, stable list order, draft restore, the all-gone state, AA amber. Read with
 `docs/custom-tests-plan.md` sections 1–6.
@@ -83,20 +106,22 @@ Examples: today's bank (SSC MTS, 7 papers, 630 Q: Maths 138, Reasoning 137, GA 1
 
 ## 1. The design, and the principles
 
-The builder is the owner's three movements as three numbered steps: **Choose → Questions → Set up**. Each screen asks one
-question in its heading with a sensible answer already filled in, and one purple button in the thumb zone names the next step
-and its number ("See 137 questions →", "Set up 25 questions →", "Start test"). Above it the **test bar** is a receipt: it always
-says what is being built, in the student's words, and its "Details" opens "Your test" with a Remove on each part. Depth (chapters, topics, filters,
-pins, sections, section clocks) sits one level below the simple choice it refines. For speed, the hub's **Start fast** rows
-(Quick 10, or one subject) fill the same builder and open it on Set up: a first test is three taps away, and the full path is
-one "Change" or "See the questions" away. Taking the test is the mock simulator's CBT screen with the palette in the bottom bar;
-the result leads with correct, wrong and skipped.
+The builder is two numbered steps: **Topics → Your test** (amendment 19; it was three, Choose → Questions → Set up, until
+2026-12-10). Each screen asks one question in its heading with a sensible answer already filled in, and one purple button in
+the thumb zone moves on ("Continue →", then "Start test"). Above it the **test bar** is a receipt: one line that always says
+what is being built, in the student's words ("Reasoning · 137 questions"). It is read, not tapped: every part of it is changed
+on the step where it was chosen. The questions themselves are one tap from Your test ("See the 137 questions"), for the student
+who wants to look, always include one or leave one out. Depth (chapters, topics, filters, the question list, sections, section
+timers, the name) sits one level below the simple choice it refines. For speed, the hub's **ready-made tests** (Quick 10, or one
+subject) fill the same builder and open it on Your test: a first test is three taps away, and the full path is one "Change" or
+"See the questions" away. Taking the test is the mock simulator's CBT screen with the palette in the bottom bar; the result
+leads with correct, wrong and skipped.
 
 1. **One question per screen, already answered.** A default is always selected; the primary works at once.
-2. **The button names the next step and its number.** Never a bare "Next"; the number is the one the next screen opens with.
-3. **The bar is a receipt, not a control panel.** It shows the test and opens the recipe; it holds no setting that lives nowhere
-   else.
-4. **Shortcuts fill the builder; they never replace it.** A Start fast row is a filled-in draft on step 3: same URL, same
+2. **The button says what happens; the receipt above it carries the number.** "Continue →" under "Reasoning · 137 questions",
+   "Start test" under "25 questions · 25 min · Exam mode". Never a bare "Next" with nothing beside it.
+3. **The bar is a receipt, not a control panel.** It shows the test; it holds no setting, and opens nothing.
+4. **Shortcuts fill the builder; they never replace it.** A ready-made row is a filled-in draft on Your test: same URL, same
    screens, every line one tap from its control.
 5. **Never offer a zero, never lose a choice.** Every option shows its yield; zero is not shown; a thin bank names its cause and
    the nearest wider choice. Pins, ticks and drafts survive Back, reloads, scope changes and dropped connections.
@@ -110,7 +135,7 @@ the result leads with correct, wrong and skipped.
 | Route | Screen |
 |---|---|
 | `/custom-tests` | Hub (library header and tab row, Custom selected) |
-| `/custom-tests/new?step=exam\|choose\|questions\|setup` | Builder; step in the URL, draft in localStorage |
+| `/custom-tests/new?step=exam\|choose\|questions\|setup` | Builder; screen in the URL, draft in localStorage. `exam` and `choose` are step 1 (Topics); `setup` is step 2 (Your test) and `questions` is its side trip, the question list |
 | `…/new?step=setup&quick=quick10` / `&quick=subject:<key>` | Builder prefilled by Start fast (`quick` removed with `replace`) |
 | `…/new?step=setup&from=<testId>` | Builder prefilled from a saved test's topics and settings ("New questions") |
 | `/custom-tests/:testId` | Test page |
@@ -121,18 +146,19 @@ the result leads with correct, wrong and skipped.
 All lazy, `noindex`, `/custom-tests` disallowed in `public/robots.txt`. The library tab row gains "Custom Tests" (≥ 400 px) /
 "Custom" (< 400 px).
 
-**Journey.** Hub → build (wizard or Start fast) → CBT runner → result ("Practise my N wrong") → back to the hub, where Continue
-and Your mistakes sit *above* the unchanged starting points. Share: test page or result → WhatsApp.
+**Journey.** Hub → build (the two steps, or a ready-made test) → CBT runner → result ("Practise my N wrong") → back to the
+hub, where Continue and Your mistakes sit *above* the unchanged starting points. Share: test page or result → WhatsApp.
 
 | Path from the library tab to question 1 | Taps | Sequence |
 |---|---|---|
-| Start fast, one subject | **3** | Custom tab → "Reasoning Ability and Problem Solving" (25 questions · 25 min) → Start test |
-| Start fast, Quick 10 | **3** | Custom tab → "Quick 10" → Start test |
-| Full wizard, one subject | 6 | Custom tab → Build a test → tick Reasoning → See 137 questions → Set up 25 questions → Start test |
-| Full wizard, whole syllabus | 5 | as above, no tick |
+| Ready-made, one subject | **3** | Custom tab → "Reasoning Ability and Problem Solving" (25 questions · 25 min) → Start test |
+| Ready-made, Quick 10 | **3** | Custom tab → "Quick 10" → Start test |
+| Build, one subject | **5** | Custom tab → Build a test → tick Reasoning → Continue → Start test |
+| Build, whole syllabus | **4** | as above, no tick |
 | Day 2, new questions for a saved test | 3 | Custom tab → "New questions" → Start test |
 
-With several categories, the hub's exam chip is chosen once and remembered (+1 tap the first time).
+With several categories the exam is asked once and remembered (+1 tap the first time): the answer on the exam screen (one exam
+ticked) or on the hub's chip is kept on the phone (`ct-hub-cat`), and "Build a test" then opens straight on the topics.
 
 ## 3. Screens
 
@@ -149,18 +175,11 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 ││Mock Exams │Live Exams │▌Custom   ▐│ │
 │└───────────┴───────────┴───────────┘ │
 │                     (Join with code) │ own line < 400 px
-│ BUILD YOUR OWN                       │ pill #6C3EF4/10
-│ Practise exactly what you need       │ Jakarta 22/28 bold
-│ Pick topics from real exam papers,   │
-│ choose how many and how long.        │
-│ ┌──────────────────────────────────┐ │
-│ │ 630 questions from 7 SSC MTS     │ │ muted card, tabular digits
-│ │ papers                           │ │
-│ └──────────────────────────────────┘ │
+│ Start a new test                     │ Jakarta 22/28 bold
+│ Pick the topics, how many questions  │ one muted line
+│ and how long.                        │
+│ 630 questions from 7 SSC MTS papers  │ a plain line, tabular digits
 │ [         Build a test  →          ] │
-│  ① Choose what to practise           │ first visit only
-│  ② See the questions                 │
-│  ③ Set it up and start               │
 │ READY-MADE TESTS · SSC MTS           │
 │ ┌──────────────────────────────────┐ │ each row one target,
 │ │ Quick 10                       › │ │ min-h 56, divided
@@ -178,9 +197,13 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 - **Tab row.** < 400 px: "Mock Exams" | "Live Exams" | "Custom", equal widths, h-11, and "Join with code" on its own
   right-aligned line. ≥ 400 px: "Mock Exams" | "My Live Exams" | "Custom Tests", Join on the same line as today. One
   `LibraryTabs` component in the library and the hub; Mock/Live navigate to the library tab.
-- **Fact card.** One category: "{q} questions from {p} {category} papers". Several: "{q} questions from {p} papers in {e} exams"
-  ("12,480 questions from 140 papers in 22 exams"). **Build a test** → `/custom-tests/new`, step `exam` if the bank has > 1
-  category, else `choose`, with the hub chip's category preselected.
+- **The start block is the same on every visit**: the heading "Start a new test", the line "Pick the topics, how many
+  questions and how long.", the fact, the button, the ready-made tests. No badge above the heading, no box round the fact and
+  no numbered ①②③ to read first (amendment 19): the builder is two screens and explains itself.
+- **The fact** is one plain line. One category: "{q} questions from {p} {category} papers". Several: "{q} questions from {p}
+  papers in {e} exams" ("12,480 questions from 140 papers in 22 exams"). **Build a test** → `/custom-tests/new` with the hub
+  chip's category: step `choose` when the bank has one category or the student's exam is known (the chip was used, or the
+  builder's exam screen remembered one exam — both write `ct-hub-cat`), else step `exam`.
 - **Start fast** (on screen "READY-MADE TESTS", UX 12). One category: label "READY-MADE TESTS · {category}". Several: "READY-MADE
   TESTS IN" + chip "(SSC MTS ▾)" opening the exam
   picker drawer (single select, grouped by exam group, "Search exams" field when > 12 categories). Default: last used
@@ -190,8 +213,8 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
     a fifth row "Choose from all {n} subjects ›" → `?step=choose`. Each → `?step=setup&quick=subject:<key>` and says the test it
     makes: "{N} questions · {m} min" (25, or all there are, at the exam's pace). Hidden for guests. Same query
     key as the builder's tree, so going on to build costs no extra call.
-- **768:** ①②③ become three small cards in a row; Start fast rows a 2-column grid. **1280:** left 5/12 (pill to steps), right
-  7/12 (Start fast card).
+- **768:** the ready-made rows a 2-column grid. **From 1024:** left 5/12 (heading to button), right 7/12 (the ready-made
+  tests).
 
 ### 3.2 Hub — returning
 
@@ -206,7 +229,7 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 │ │ 25 Q (3 Dec)                     │ │
 │ │           ( Practise my 5 wrong )│ │
 │ └──────────────────────────────────┘ │
-│ (Start block as 3.1, without ①②③)    │
+│ (Start block, exactly as 3.1)        │
 │ My custom tests · 6                  │
 │ ┌──────────────────────────────────┐ │
 │ │ SSC MTS · Percentage, Ratio ·    │ │ name, 2 lines max
@@ -231,17 +254,27 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 ### 3.3 Builder frame
 
 ```
-│ ✕  (SSC MTS ▾)      Step 1 of 3      │ h-14; ✕ asks (4.9)
-│ ▬▬▬▬▬▬▬▬▬▬▬  ▭▭▭▭▭▭▭▭▭▭▭  ▭▭▭▭▭▭▭▭▭▭▭ │ progress; body scrolls
+│ ✕  (SSC MTS ▾)      Step 1 of 2      │ h-14; ✕ asks (4.9)
+│ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬  ▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭ │ progress; body scrolls
 ├▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓┤
-│ Reasoning · 137 questions  Details ⌃ │ receipt row 44 px → Your test
-│ [ ‹ ]  [ See 137 questions  →      ] │ Back 48×48, primary flex-1
+│ Reasoning · 137 questions            │ the receipt: a line to read
+│ [ ‹ Back ]  [ Continue  →          ] │ Back with its word, primary flex-1
 ```
 
-Bar 104 px + safe area; the body has equal bottom padding. Exam chip: static text with one category; with several it goes to
-step `exam`. Steps: 1 "Choose", 2 "Questions", 3 "Set up"; ≥ 400 px the frame reads "Step 2 of 3 · Questions". ‹ hidden on the
-first screen of step 1. **768:** content max 640, receipt and buttons on one line. **1280:** bar hidden; a 360 px sticky right
-rail "Your test" shows the recipe (3.8), Back and the primary.
+- **Two steps, the same at every width:** 1 "Topics", 2 "Your test". ≥ 400 px the header names the screen that is up: "Step 1
+  of 2 · Topics". The exam screen (3.4) is the first screen of step 1 ("Step 1 of 2 · Exam") and the question list (3.7) is a
+  side trip from step 2 ("Step 2 of 2 · Questions"), so both keep their step's number and only the name beside it changes. The
+  progress is a `nav` of the two steps.
+- **The bar** is the receipt and the buttons, nothing else, outside the scrolling body (the body ends where the bar begins).
+  The receipt is a paragraph, not a button: nothing opens from it (amendment 19; 3.8 says where "Your test" went). It wraps to
+  two balanced lines rather than being cut. Back carries its word ("‹ Back", never a bare chevron). Where there is no Back —
+  the first screen, and the question list, whose "Done" is the way back — the primary takes the whole row.
+- **Exam chip:** static text with one category; with several it goes to the exam screen.
+- **Start over** is a quiet link at the foot of both steps (not on the exam screen or the question list), shown once there is
+  something to start over from. It asks first — "Start over? Everything you picked and set for this test will be cleared."
+  (Cancel) [Start over] — then the body scrolls to the top, where "Started a new test · (Undo)" sits for 6 s.
+- **768:** receipt and buttons on one line. **Every width:** one 720 px column. There is no side rail at 1280 (it was a
+  second copy of the bar and of the step).
 
 ### 3.4 Step 1 · Which exam? (only when the bank has more than one category)
 
@@ -252,60 +285,78 @@ rail "Your test" shows the recipe (3.8), Back and the primary.
 │   7 papers                           │ (more rows alike)
 │ Tick more than one to mix them.      │
 │ Questions in  (●English)(○Hindi)     │ only if > 1 shared language
-├▓ SSC MTS · 630 questions  Details ⌃▓┤
-│▓ [ ‹ ]  [ Choose topics  →       ]  ▓│
+├▓ SSC MTS · 630 questions            ▓┤
+│▓ [ Choose topics  →               ] ▓│ no Back: the first screen
 ```
 
 Only groups and categories with questions. "Search exams" above the list when a group has > 12 categories. Another group's
-category → AlertDialog (4.3). **768/1280:** 2/3-column grid of checkbox cards.
+category → AlertDialog (4.3). **768/1280:** 2/3-column grid of checkbox cards. When exactly one exam is ticked, "Choose topics
+→" also remembers it for the hub (`ct-hub-cat`): the hub's chip shows it and "Build a test" skips this screen next time. The
+header's exam chip is the way back here from any later screen.
 
 ### 3.5 Step 1 · What do you want to practise? (the tree)
 
 ```
 │ What do you want to practise?        │
-│ Leave Everything ticked, or tick     │ one line, said once
-│ what you want. Tap a name to see its │
-│ chapters and topics.                 │
-│ ┌ 🔍 Search topics, e.g. Percentage ┐│ h-11
-│ (⚙ Filter by year, paper and more ›) │ 44 px row
+│ Tick what you want, or keep          │ one line, said once
+│ Everything.                          │
+│ ┌ 🔍 Search topics      ┐ (⚙ Filters)│ one row, h-11, sticky
 │ Questions in (●English)(○Hindi)      │ only if exam step skipped
 │ ☑ Everything in SSC MTS        630 Q │
-│ ☐ Numerical and Mathematical   138 Q │ [48 px box][rest opens]
-│   Ability   (Show 2 chapters ⌄)      │ the opener says what it does
+│ ☐ Numerical and Mathematical   138 Q │ the whole line ticks
+│   Ability                            │
+│   (Show 2 chapters ⌄)                │ its own button: opens
 │ ☐ Reasoning Ability and        137 Q │
-│   Problem Solving (Show 3 chapters ⌄)│
+│   Problem Solving                    │
+│   (Show 3 chapters ⌄)                │
 │ ☐ General Awareness · English …      │ (two more rows alike)
 │ Everything includes 18 questions     │ only if untagged > 0
 │ that have no topic yet.              │
-├▓ Everything in SSC MTS · 630… Details▓┤
-│▓ [ ‹ ]  [ See 630 questions  →   ]  ▓│
+│ (↺ Start over)                       │ only once something is chosen
+├▓ Everything in SSC MTS · 630 questions▓┤
+│▓ [ Continue  →                    ] ▓│ + "‹ Back" with several exams
 ```
-Opened, mixed:
+Opened, mixed, with a filter on:
 ```
+│ ┌ 🔍 Search topics   ┐ (⚙ Filters · 1)│
+│ (Year 2024 ✕)                        │ what is narrowing the counts
 │ ▣ Reasoning Ability and  48 of 137 Q │ sticky under search
-│   Problem Solving  (Hide chapters ⌃) │
+│   Problem Solving                    │
+│   (Hide chapters ⌃)                  │
 │   ▣ Verbal Reasoning    48 of 74 Q   │
 │     (Hide topics ⌃)                  │
 │      ☑ Analogy                  14 Q │ leaf: whole row ticks
 │      ☐ Classification           12 Q │
 │      ☑ Coding-Decoding          16 Q │
 │   ☐ Non-verbal Reasoning        31 Q │
-├▓ Reasoning (3 topics) · 48 … Details▓┤
+│     (Show 3 topics ⌄)                │
+├▓ Reasoning (3 topics) · 48 questions ▓┤ (a third ticked topic is
+│▓ · 1 filter                         ▓│  below the fold)
 ```
 
-- **Targets.** Parent rows (subject, chapter): a 48 × 48 checkbox zone at the left ticks; the rest of the row (name, count,
-  and the purple "Show 3 chapters ⌄" / "Hide chapters ⌃" under the name) opens/closes — never a bare chevron (UX 12 rule 4).
-  Every count carries its unit: "138 Q", "48 of 137 Q" (read out "questions"). Leaf rows and the Everything row: whole row
-  ticks.
-- One subject open at a time; the open subject row is `position: sticky` under the search field. Indent 16 px a level. Names
+- **One rule for every row: tapping the row ticks it.** A row with something inside (subject, chapter) carries a second,
+  separate purple button under its name that says what it does — "Show 3 chapters ⌄" / "Hide chapters ⌃", "Show 3 topics ⌄" /
+  "Hide topics ⌃" — never a bare chevron (UX 12 rule 4), and never "the box ticks but the name opens" (two meanings for one
+  row, which a first-timer had to discover). Every count carries its unit: "138 Q", "48 of 137 Q" (read out "questions").
+- One subject open at a time; the open subject row is `position: sticky` under the search row. Indent 16 px a level. Names
   wrap, never truncate. Rows with `n = 0` are not rendered.
+- **Search and Filters share one row**: the two ways to narrow what is on screen. The field's hint is "Search topics, e.g.
+  Percentage" from 520 px and "Search topics" below it (room for the Filters button).
 - **Search** (≥ 2 characters, 150 ms debounce, client-side over the loaded tree, case- and accent-blind, any level, max 50): the
   tree is replaced by "{n} matches" and a flat list of tick rows, each with its path muted under it ("Maths › Arithmetic").
   Clearing the field restores the tree as it was. No match: "No topic called "percnt". Try a shorter word."
-- **One line under the heading**, at every visit: "Leave Everything ticked, or tick what you want. Tap a name to see its
-  chapters and topics." (The first-visit line "New here? Tick one subject…" is gone: it told a first-timer to tick one subject
-  while the default, Everything, already works — UX 12 rules 6 and 8.)
-- **768:** wider rows. **1280:** rail on the right. One tree component at every width.
+- **A filter that is on is a chip under the row** ("Year 2024 ✕", "Not seen before ✕"; a list named "Filters that are on").
+  One tap takes that filter off without opening the panel, leaves "Removed Year 2024 · (Undo)" for 6 s, and moves focus to
+  the Filters button. The button counts them: "Filters · 2".
+- **A ticked topic a filter has emptied** is no longer in the tree the server sends. It is kept at the foot of the tree,
+  greyed, "0 with these filters", and can be unticked there; "Removed Mirror Images · (Undo)" then sits under the tree, where
+  the row was.
+- **One line under the heading**, at every visit: "Tick what you want, or keep Everything." (It was "Leave Everything ticked,
+  or tick what you want. Tap a name to see its chapters and topics." — the second sentence explained an opener that now
+  explains itself.)
+- **The button is "Continue →"** at every moment (amendment 19): the receipt above it carries the count, and the next screen is
+  Your test, already set up. **Start over** (3.3) sits at the foot once anything is chosen.
+- One tree component and one 720 px column at every width.
 
 ### 3.6 Step 1 · Filters (vaul bottom drawer < 768; right Sheet 400 px ≥ 768)
 
@@ -325,15 +376,21 @@ Opened, mixed:
 │ Your history                         │
 │ (●Any)(○Not seen before · 412)       │ radio chips
 │ (○Got wrong before · 23)             │
-│ [       Show 137 questions         ] │ closes; live count
+│ [      Done · 137 questions        ] │ closes; live count
 ```
 
 Every value shows its yield under the other filters; zero values hidden; one-value facets are sentences. Filters apply as tapped
 (tree refetch, 300 ms debounce); the button only closes. Papers: year desc then name; "Search papers" when > 20. History row
-hidden when both counts are 0. With nothing on the row reads "⚙ Filter by year, paper and more ›"; with one filter it names it
-("⚙ Filters · Year 2024 ›"), with more "⚙ Filters · 2 on ›", and the receipt adds "· 2 filters".
+hidden when both counts are 0. The panel opens from the "Filters" button beside the search field (read out "Filters: year,
+paper and more"); with filters on the button reads "Filters · 2" (read out "Filters, 2 on"), each one is a chip under the row
+(3.5), and the receipt adds "· 2 filters".
 
-### 3.7 Step 2 · Here are your questions
+### 3.7 The question list · Here are your questions (a side trip from Your test)
+
+Not a step (amendment 19). It opens from Your test's "See the 137 questions" (3.9), keeps step 2's number in the header
+("Step 2 of 2 · Questions"), and has one bar button, **Done**, which goes back to where it was opened from — every tap on the
+list has already been applied, so there is nothing to confirm and no Back beside it. A student who never opens it loses
+nothing: the test picks at random from all of them.
 
 ```
 │ Here are your 137 questions          │
@@ -354,8 +411,9 @@ hidden when both counts are 0. With nothing on the row reads "⚙ Filter by year
 │ │ 23 Left out · Analogy     (Undo) │ │ 32 px stub
 │ └──────────────────────────────────┘ │
 │ (‹ Prev)   Page 2 of 7   (Next ›)    │ label opens page picker
-├▓ 136 questions · 2 always incl… Det.▓┤
-│▓ [ ‹ ]  [ Set up 25 questions  → ]  ▓│
+├▓ 136 questions · 2 always included  ▓┤
+│▓ · 1 left out                       ▓│
+│▓ [ Done                           ] ▓│ back to Your test
 ```
 
 - **Opened row** (tap the text; one open at a time; grows in place): full text; passage collapsed as "Passage · 64 words
@@ -368,71 +426,105 @@ hidden when both counts are 0. With nothing on the row reads "⚙ Filter by year
   — still in your test"; a question that is gone has "(Take off this list)". Empty: "None yet. Tap Always include on a question
   you must have." **Left out view:** "These won't be in your test." Rows "(Put back)"; "(Put all back)" at top. Empty: "None
   left out."
-- **Always included outside the picks** (≥ 1): notice at the top of step 2 and in "Your test": "2 questions you chose to always
-  include are outside your topics. They're still in your test. (See them)" → that view.
+- **Always included outside the picks** (≥ 1): a notice at the top of this list, and an amber strip at the foot of the Topics
+  card on Your test (3.9): "2 questions you chose to always include are outside your topics. They're still in your test. (See
+  them)" → this list's Always included view (`?view=pinned`), where each such row is labelled "Outside your topics — still in
+  your test".
 - **Capped**: the line under the heading becomes "Showing the first 2,000 of 12,480. Your test still picks from all 12,480.";
   the pager stops at page 100.
-- **768:** 3-line previews, labelled actions on the right. **1280:** list in the 720 column, rail at right; ↑/↓ move between
-  rows, Enter opens, P pins, X removes.
+- **768:** 3-line previews, labelled actions on the right. **1280:** the same 720 px column; ↑/↓ move between rows, Enter
+  opens, P pins, X removes.
 
-### 3.8 "Your test" (tap the receipt or "Details ⌃"; the "Your test" rail at 1280)
+### 3.8 Where the "Your test" drawer went (removed 2026-12-10)
 
-```
-│ Your test                      (✕)   │
-│ Exam      SSC MTS          (Change)  │ → exam/choose step
-│ Topics    Reasoning › Analogy,       │
-│           Coding-Decoding ·          │
-│           48 questions     (✕ Remove)│ 44 px, a word on each
-│           Numerical and Mathematical │
-│           Ability · 138 questions    │
-│                            (✕ Remove)│
-│ Filters   Year 2024        (✕ Remove)│
-│ 2 always included · 1 left out (View)│ → step 2, that view
-│ Size      40 questions · 40 min ·    │ step 3 only
-│           Exam mode                  │
-│ (Start over)                         │ asks first
-```
+Until amendment 19 the receipt was a button: it (or "Details ⌃" beside it) opened a drawer called "Your test", a 360 px rail
+at 1280, that listed the exam, each ticked part, each filter, the always-included and left-out counts and the size, with a
+"✕ Remove" on each and "Start over" at its foot. It was a second place to edit what the steps already edit, behind a control a
+first-timer did not know to tap, and it gave the name "Your test" to two different things. It is gone (`RecipeList.tsx` is
+deleted). **Nothing it did was removed**; each thing has one home, where the student already is:
 
-Each "✕ Remove" takes that part out wherever it was made, leaving a 32 px stub "Removed Year 2024 · (Undo)" for 6 s, and runs
-the invalidation rule (4.8). "Start over" asks "Start over? Everything you picked and set for this test will be cleared."
-Never stacked: "(View)" and "(Change)" close the drawer before navigating.
+| What the drawer did | Where it is done now |
+|---|---|
+| Exam · (Change) | The exam chip in the header, on every screen after the exam screen (3.3) |
+| A ticked part · (✕ Remove) | Untick it in the tree, where it was ticked (3.5). "Everything" unticks all of them at once ("Cleared your picks · (Undo)") |
+| A ticked topic a filter has emptied · (✕ Remove) | Its greyed row at the foot of the tree, "0 with these filters": untick it there, "Removed {topic} · (Undo)" under the tree (3.5) |
+| A filter · (✕ Remove) | Its chip under the search row: one tap, "Removed Year 2024 · (Undo)" (3.5); or the Filters panel, as before (3.6) |
+| "2 always included · 1 left out" · (View) | The Topics card on Your test says it under "See the 137 questions", which opens the list; the list's own chips (All · Always included · Left out) switch the view (3.7, 3.9) |
+| The "outside your topics" notice · (See them) | The amber strip on the Topics card of Your test, and the top of the question list (3.7, 3.9) |
+| Size · "40 questions · 40 min · Exam mode" | The receipt on Your test says exactly this, above Start test (4.12) |
+| (Start over) | A quiet link at the foot of both steps; it asks first and has Undo (3.3) |
 
-### 3.9 Step 3 · Your test is ready
+Each removal still runs the invalidation rule (4.8) and still leaves its 6 s Undo.
+
+### 3.9 Step 2 · Your test is ready
 
 ```
 │ Your test is ready                   │ a default, not a form
-│ We've set everything up for you.     │
-│ Change anything you like.            │
-│ What   Reasoning Ability and (Change)│ → choose step
-│        Problem Solving               │
-│ (See the 137 questions ›)            │ → questions step
+│ Start now, or change anything first. │
+│ ┌──────────────────────────────────┐ │ the Topics card
+│ │ TOPICS                   (Change)│ │ → the Topics step
+│ │ Reasoning Ability and Problem    │ │ + " · Year 2024" when a
+│ │ Solving                          │ │   filter is on
+│ ├──────────────────────────────────┤ │
+│ │ See the 137 questions          › │ │ → the question list (3.7)
+│ │ Always include or leave out any  │ │ once used there:
+│ │ question.                        │ │ "2 always included · 1 left out"
+│ └──────────────────────────────────┘ │
 │ How many questions                   │
-│  [ − ]     [ 25 ]     [ + ]          │ 48 px; numeric field
+│  [ − ] [ 25 ] [ + ] of 137 available │ 48 px; what the number is out of
 │  (10)(●25)(50)(100)(All 137)         │ chips in bounds only
-│  of 137 available                    │ + "· 2 always included"
 │ Time                                 │
-│  (●) 25 min · suggested              │ radio group
-│      About 1 min a question, the     │
-│      pace of the real SSC MTS.       │
-│  ( ) Set my own   ( ) No timer       │
+│ ┌──────────┬────────────┬──────────┐ │ one row: three radios drawn
+│ │● 25 min  │ Set my own │ No timer │ │ as a switch
+│ │ suggested│            │          │ │
+│ └──────────┴────────────┴──────────┘ │
+│ About 1 min a question, the pace of  │ the reason, under the row
+│ the real SSC MTS.                    │
 │ Mode                                 │
-│ ┌● Exam mode ────┐┌○ Practice mode ┐ │ radio cards, min-h 88
-│ │Answers at the  ││See the answer  │ │
+│ ┌● Exam mode ────┐┌○ Practice mode ┐ │ radio cards, side by side
+│ │Answers at the  ││See the answer  │ │ from 340 px
 │ │end, like the   ││right after each│ │
 │ └real exam.──────┘└question.───────┘ │
+│ ──────────────────────────────────── │
+│ More options                 Show ⌄  │ closed until asked for,
+│ Split into sections · Name your test │ or already used
+│ (↺ Start over)                       │ only once something is chosen
+├▓ 25 questions · 25 min · Exam mode  ▓┤
+│▓ 3 new tests left today             ▓│ only when left ≤ 5
+│▓ [ ‹ Back ]  [ Start test         ] ▓│
+```
+More options, opened:
+```
+│ More options                 Hide ⌃  │
+│ Split into sections · Name your test │
 │ Split into sections          [  ○ ]  │ the whole row is the switch
 │ Like the real exam: each section has │ or the disabled reason
 │ its own questions.                   │
 │ Name  SSC MTS · Reasoning · 25 Q     │ 1–80
 │                            (Rename)  │ a word, not a pencil
-├▓ 25 questions · 25 min · Exam… Det.▓┤
-│▓ 3 new tests left today             ▓│ only when left ≤ 5
-│▓ [ ‹ ]  [ Start test             ]  ▓│
 ```
 
-- "Set my own" reveals "[ − ] [ 25 ] min [ + ]" (4.6); "No timer" hides minutes.
-- From Start fast the screen is identical; What names the choice ("Everything in SSC MTS" for Quick 10). From "New questions",
-  one muted line under What: "We'll avoid the 25 questions you have had before where we can." When the topics cannot give a
+- **The screen is about one phone screen long**, and Start works the moment it opens: every value is already filled in. What
+  everyone decides — which topics, how many, how long, which mode — is on the screen; what few change (sections, the name) is
+  one tap away under **More options**.
+- **The Topics card** says the picks in words ("Everything in SSC MTS", "Reasoning Ability and Problem Solving, Percentage",
+  "Numerical and Mathematical Ability (3 topics)") with any filter after them (" · Year 2024"), and "Change" goes to the
+  Topics step. Its second row, "See the {n} questions", opens the question list; the line under it says what the list is for
+  ("Always include or leave out any question.") until the student has used it, and then what they did there ("2 always
+  included · 1 left out"). With an always-included question outside the picks, an amber strip closes the card: "2 questions
+  you chose to always include are outside your topics. They're still in your test. (See them)".
+- **How many**: the number and what it is out of on one line, "25 of 137 available". The always-included count is not
+  repeated here (it is on the Topics card, two lines up); a number typed under it is refused with its reason, "You chose to
+  always include 3, so at least 3."
+- **Time**: "Set my own" reveals "[ − ] [ 25 ] min [ + ]" under the row (4.6); "No timer" hides minutes. The reason line
+  ("About 1 min a question, the pace of the real SSC MTS.") shows only while the suggested time is the choice.
+- **More options** is a button that says what is inside ("Split into sections · Name your test"; with sections on, "Split
+  into 3 sections · Name your test" — the number of sections that will be sent, the bar's own count) and what a tap does
+  ("Show" / "Hide"). It opens by itself when it already holds something of the student's — sections on, or a name of their
+  own — and then stays open until they close it: sections that switch themselves off (one section left) must not fold the
+  block away together with the sentence that says so and its Undo.
+- From a ready-made row the screen is identical; Topics names the choice ("Everything in SSC MTS" for Quick 10). From "New
+  questions", one muted line under the picks: "We'll avoid the 25 questions you have had before where we can." When the topics cannot give a
   whole test of questions the student did not have in it, that line says how many can be new instead: "Only 3 of these 25
   will be new — your topics hold 28." (none: "None of these 7 will be new — your topics hold 7."). Not said when it cannot
   be known (a history filter on, or the old test's questions could not be looked up). With sections it counts what each
@@ -441,13 +533,14 @@ Never stacked: "(View)" and "(Change)" close the drawer before navigating.
   back, at most 100 questions), so a third "New questions" does not hand back the first test's questions while some were
   never had.
 - **Start test** → "Building your test…" with a 16 px spinner, same size, disabled; nothing covers the screen (4.10). **768:**
-  number, time and mode in three columns; sections as a table. **1280:** plus the rail.
+  How many and Time side by side, Mode under them; the same 720 px column at 1280.
 
 Sections on: **section 11.2 is the editor** (cards that list what each section holds, one verb Move, Add a section, the card's
-⋯ menu, "Timer: One for the whole test / One for each section"). This screen's part of it: How many reads "40 · set by your
-sections" (read-only, no chips). With "One for each section", the Time block's "suggested / Set my own" pair is replaced by
-"40 min total · each section has its own timer."; "No timer" stays selectable, and while it is chosen the Timer radios are
-hidden (a choice of timer with no timer would do nothing).
+⋯ menu, "Timer: One for the whole test / One for each section"); it sits under More options, which is then open. This
+screen's part of it: How many reads "40 · set by your sections" (read-only, no chips). With "One for each section", the Time
+row's "suggested / Set my own" pair is replaced by the one choice "40 min in total", with "Each section has its own timer."
+under the row; "No timer" stays selectable, and while it is chosen the Timer radios are hidden (a choice of timer with no
+timer would do nothing).
 
 ### 3.10 Test page (`/custom-tests/:testId`)
 
@@ -723,8 +816,8 @@ As 3.6. Each facet's counts ignore its own selection; `years: [2024]` excludes p
 
 ### 4.5 Thin bank and nothing matches
 
-- **Thin** = can be drawn 1–9 (step 3 then offers only the "All 4" chip and suggests 4 min). Amber notice above the bar on steps
-  1 and 3, naming the cause, offering at most two widenings with their yields:
+- **Thin** = can be drawn 1–9 (Your test then offers only the "All 4" chip and suggests 4 min). Amber notice in the body, under
+  the heading, on Topics and on Your test, naming the cause, offering at most two widenings with their yields:
   1. For each active filter, a "without it" count: one extra `custom_test_tree` call with that filter removed, made only in the
      thin or zero state, cached, at most one per active filter; Σ `n` over the current ticks. Offer the filter with the largest
      gain: "Only 4 questions with Year 2024. Without the year: 31." (Drop Year 2024).
@@ -779,8 +872,8 @@ again, what is sent). What stays from this section:
 
 ### 4.8 Cross-step invalidation
 
-On any change of categories, language, nodes or filters (Back to step 1, a recipe ✕, Undo):
-1. Recompute can be drawn; re-clamp N; if clamped, on step 3: "Only 48 questions now — set to 48."
+On any change of categories, language, nodes or filters (Back to step 1, a filter's chip, an untick, Undo):
+1. Recompute can be drawn; re-clamp N; if clamped, on Your test: "Only 48 questions now — set to 48."
 2. Suggested time follows N; own time stays and shows the 4.6 hint.
 3. Sections: **the student's own division follows 11.5** (what is no longer picked leaves; new picks are placed and said;
    one section left → off). The app's own division: same split kind → keep sections whose key (norm_key) survives with names,
@@ -804,12 +897,18 @@ On any change of categories, language, nodes or filters (Back to step 1, a recip
 
 - localStorage `ct-draft-v1` = `{day: local YYYY-MM-DD, draft}`, written 300 ms after a change; every access in try/catch;
   without storage the builder works in memory. An earlier day's draft is discarded on read.
-- A restored draft with any tick, filter, pin or removal shows above the heading: "Picked up where you left off: Reasoning, 25
-  Q. (Start fresh)"; Start fresh clears it, with a 6 s (Undo).
+- A restored draft with any tick, filter, pin or removal shows above the heading: "Picked up where you left off: Reasoning.
+  (Start over)". It names what was picked and carries no number: the bar under it does the counting ("Reasoning · 28
+  questions" on Topics, "25 questions · 25 min" on Your test). Start over there clears it at once, with a 6 s (Undo) — the
+  same word as the link at the foot of the step.
 - `?step=questions|setup` with no valid categories → `replace` to the first step. `?quick=`/`?from=` replace the draft; if the
   old one had changes: toast "Started a new test. Your earlier choices were replaced. (Undo)" 6 s.
 - ✕ with changes: AlertDialog "Leave without building? Your choices are kept on this phone for today." (Stay) [Leave]; else
   straight to the hub. A successful create clears the draft.
+- **Back never walks forward.** Each screen remembers the one it was opened from. The bar's "‹ Back" and the question list's
+  "Done" step back through the phone's own history when the entry behind is that screen, instead of pushing it again — so the
+  phone's back button after "Done" does not reopen the list. Opened cold (a reload, a pasted link), "Done" goes to Your test.
+- **Start over** (the link at the foot of both steps, 3.3) asks before it clears; ✕ does not clear anything.
 
 ### 4.10 Start (create + start in one call)
 
@@ -851,24 +950,26 @@ On any change of categories, language, nodes or filters (Back to step 1, a recip
 
 | Moment | Receipt (line 1) | Primary |
 |---|---|---|
-| Exam step, none ticked | "Tick an exam to begin" | "Choose topics →" disabled |
-| Exam step, ticked | "SSC MTS · 630 questions" | "Choose topics →" |
-| Choose, nothing ticked | "Everything in SSC MTS · 630 questions" | "See 630 questions →" |
-| One subject | "Reasoning · 137 questions" | "See 137 questions →" |
-| Mixed | "Reasoning (3 topics), Maths · 186 questions" — the chapter's name when the topics share one chapter ("Verbal Reasoning (3 topics), Maths"), the subject's when they span chapters | "See 186 questions →" |
-| Long recipe | first 2 parts + "+3 more · 412" | "See 412 questions →" |
-| Filters on | adds "· 2 filters" (on Choose, Questions and Set up alike) | same |
+| Exam screen, none ticked | "Tick an exam to begin" | "Choose topics →" disabled |
+| Exam screen, ticked | "SSC MTS · 630 questions" | "Choose topics →" |
+| Topics, nothing ticked | "Everything in SSC MTS · 630 questions" | "Continue →" |
+| One subject | "Reasoning · 137 questions" | "Continue →" |
+| Mixed | "Reasoning (3 topics), Maths · 186 questions" — the chapter's name when the topics share one chapter ("Verbal Reasoning (3 topics), Maths"), the subject's when they span chapters | "Continue →" |
+| Long recipe | first 2 parts + "+3 more · 412" | "Continue →" |
+| Filters on | adds "· 2 filters" (on Topics, the question list and Your test alike) | same |
 | Counting | last line at 50 % opacity + "counting…" | enabled |
-| Thin | amber "Mirror Images · only 4 questions" | "See 4 questions →" |
+| Thin | amber "Mirror Images · only 4 questions" (the notice in the body names the filter or the wider choice) | "Continue →" |
 | Zero | "No questions match these filters" | outline "Clear filters" |
-| Questions | "136 questions · 2 always included · 1 left out" | "Set up 25 questions →" |
-| Set up | "25 questions · 25 min · Exam mode" (+ "· 2 sections") | "Start test" |
-| Set up, left ≤ 5 | line 2 "3 new tests left today" | "Start test" |
-| Set up, left 0 | "You've built 20 tests today" | "Go to my tests" |
+| The question list | "136 questions · 2 always included · 1 left out" | "Done" (no Back beside it) |
+| Your test | "25 questions · 25 min · Exam mode" (+ "· 2 sections") | "Start test" |
+| Your test, left ≤ 5 | line 2 "3 new tests left today" | "Start test" |
+| Your test, left 0 | "You've built 20 tests today" | "Go to my tests" |
 | Creating | "Building your test…" | spinner, disabled |
 | Loading > 8 s | "Still loading — your connection seems slow." | outline "Try again" |
 
-The opener beside the receipt is "Details ⌃" at every moment. Short names in the receipt only: Numerical and Mathematical
+The receipt is a line to read at every moment: nothing opens from it (amendment 19). The Topics step's button does not carry
+the count ("See 137 questions →" until 2026-12-10): the receipt right above it does, and one label that never changes is one
+thing less to read on every tick. Short names in the receipt only: Numerical and Mathematical
 Ability → Maths; Reasoning Ability and Problem Solving → Reasoning;
 General Awareness → GA; English Language and Comprehension → English; General Intelligence and Reasoning → Reasoning;
 Quantitative Aptitude → Quant, each matched by its start ("General Intelligence and Reasoning Ability" → Reasoning); others
@@ -897,13 +998,13 @@ These words are part of the copy deck (section 7).
 
 | State | Where | Exact words | Action |
 |---|---|---|---|
-| First visit | Hub; step 1 | 3.1 copy; step 1 has the same one line at every visit (3.5) | Build a test, the ready-made rows |
-| Loading | Hub · tree · list/review · runner | Skeletons the size of content: fact card + button + 5 rows + 2 cards · 4 subject rows with count pills, receipt number a 40 px shimmer · 5 rows of 3 lines, pager kept · question block + 4 option bars. No spinners except inside Start / Check. | — |
+| First visit | Hub; step 1 | The hub and step 1 read the same on every visit (3.1, 3.5): nothing to learn first, nothing that disappears later | Build a test, the ready-made rows |
+| Loading | Hub · tree · list/review · runner | Skeletons the size of content: heading + its line + the fact + button + 5 rows + 2 cards · search and Filters on one row, 4 subject rows with count pills, the bar a shimmer until the first count is in · 5 rows of 3 lines, pager kept · question block + 4 option bars. No spinners except inside Start / Check. | — |
 | Slow (> 8 s) | Under any skeleton | "Still loading — your connection seems slow." | (Try again) |
-| Thin bank | Above the bar, steps 1 and 3 | 4.5 copy | (Drop Year 2024) / (Add chapter) |
+| Thin bank | In the body, under the heading, on Topics and Your test | 4.5 copy | (Drop Year 2024) / (Add chapter) |
 | Nothing matches | List area / under tree | "No questions match. Your last change — Year 2024 — left nothing." | (Undo that) (Clear filters) |
-| Capped | Step 2 | "Showing the first 2,000 of 12,480. Your test still picks from all 12,480." | — |
-| Always included outside the picks | Step 2, Your test | "2 questions you chose to always include are outside your topics. They're still in your test." | (See them) |
+| Capped | The question list | "Showing the first 2,000 of 12,480. Your test still picks from all 12,480." | — |
+| Always included outside the picks | The Topics card on Your test; the top of the question list | "2 questions you chose to always include are outside your topics. They're still in your test." | (See them) |
 | Fewer than asked at Start | Toast / dialog | 4.10 copy | [Start with 22 questions] (Change my test) |
 | Paper removed since built | Test page; hub badge | "2 of 25 questions are no longer available — their paper was removed. You'll get 23." / "23 of 25 available" | — |
 | Paper removed | Result; review row | "2 questions weren't asked — their paper was removed." / "This question's paper was removed by its creator. Your answer counted at the time." | — |
@@ -916,7 +1017,7 @@ These words are part of the copy deck (section 7).
 | Check failed | Practice band | "Couldn't check — no connection. Your answer is saved." | band (Next ›); the primary reads "Try again" |
 | Create failed (network) | Under the bar | "Couldn't reach the server. Your choices are kept." | (Try again), same token |
 | Daily limit near | Bar line 2 | "3 new tests left today" | — |
-| Daily limit reached | Step 3 before Start and hub; an AlertDialog after Start when `today` is absent (choices kept) | "You've built 20 tests today, the daily limit. You can still take any saved test again. New tests open again at midnight." | [Go to my tests] (Close) |
+| Daily limit reached | Your test before Start and hub; an AlertDialog after Start when `today` is absent (choices kept) | "You've built 20 tests today, the daily limit. You can still take any saved test again. New tests open again at midnight." | [Go to my tests] (Close) |
 | Saved limit | AlertDialog at Start / accept | "You have 100 saved tests, the most you can keep. To make room, delete the ticked tests: the ones you have used least. Their results are deleted too." + up to 5 pre-ticked candidates, e.g. "SSC MTS · Quick 10 · 2 Oct — never taken" | [Delete 5 tests and continue] (Cancel) |
 | Feature off | Any `/custom-tests*` route; a dialog if it happens at create (choices kept) | "Custom tests are paused right now. Your saved tests and results are safe and will be back." | [Back to the Exam Library] / dialog (Close) |
 | Migration not pasted | — | No tab, no entry point; every `/custom-tests*` route `replace`s to the library, silently. | — |
@@ -924,7 +1025,7 @@ These words are part of the copy deck (section 7).
 | Creator account | Hub, builder, landing | "Custom tests are for student accounts. Your creator account can't take tests." | none |
 | Share link dead | Landing | heading "This link doesn't work any more." and the reason under it: "Rahul may have stopped sharing it, or it was copied wrong." (no name known: "The person who shared it may have stopped sharing it, or it was copied wrong.") | [Build your own test] |
 | Sharing off | Test page, result; landing | Share hidden; "Sharing is paused right now." with "Shared tests can't be opened for now. You can still build your own from real exam papers." | [Build your own test] |
-| Draft restored | Builder | "Picked up where you left off: Reasoning, 25 Q." | (Start fresh) |
+| Draft restored | Builder | "Picked up where you left off: Reasoning." | (Start over) |
 | Unexpected error | Anywhere | "Something went wrong. Your choices are kept." | (Try again) |
 
 ## 6. Component inventory
@@ -935,19 +1036,18 @@ S = shared across screens. No component nests a drawer or sheet in another; ever
 |---|---|---|
 | `useCustomTestsGate` S | — | Reads `app_settings.custom_tests` once (dbFeatures pattern) → `absent \| off \| on`, sharing, limits |
 | `LibraryTabs` S | `active` | Library tab row incl. Custom; < 400 px labels and Join line |
-| `HubStartBlock` | `bank, category, onCategory, firstVisit` | Fact card, Build button, ①②③, Start fast rows; fixed order |
+| `HubStartBlock` | `fact, primary, emphasis, blockedLine, startFast` | "Start a new test", its line, the fact as a plain line, the Build button, the ready-made rows; the same on every visit, fixed order |
 | `ExamPickerList` S | `bank, selected, mode:'single'\|'multi', onChange` | Groups + categories with counts; hub drawer (single), exam step (multi) |
 | `TestCard` S | `test, onAction` | Card with state buttons and missing / all-gone badges |
-| `BuilderFrame`, `TestBar` | `step, examChip, bar, children` / `receipt, tone, primary, extraLine, onBack` | ExamIntro-style frame, focus to heading on step change; pinned bar, `aria-live` receipt (600 ms), opens `RecipeList` |
-| `RecipeList` S | `draft, tree, onRemovePart, onNavigate` | "Your test": rows with "✕ Remove" and stubs; drawer < 1280, rail ≥ 1280 |
-| `SyllabusTree` | `tree, nodes, onToggle, query` | ARIA tree, tri-state, Everything row, sticky open subject, search list |
+| `BuilderFrame`, `TestBar` | `step, examChip, top, footer, receipt, children` / `bar, showBack, onBack, onPrimary, errorLine` | ExamIntro-style frame of two steps, one 720 px column at every width, focus to heading on step change; pinned bar: the receipt as a paragraph (said once to a screen reader 600 ms after it settles), "‹ Back" and the primary. Opens nothing (`RecipeList`, the "Your test" drawer and rail, was deleted 2026-12-10: 3.8) |
+| `SyllabusTree` | `tree, nodes, onToggle, query` | ARIA tree, tri-state, Everything row, the whole row ticks, a worded opener under a parent's name, sticky open subject, emptied picks at the foot, search list |
 | `FilterPanel` | `facets, filters, onChange` | Drawer < 768 / Sheet ≥ 768; counts; one-value sentences |
 | `Notice` S, `UndoStub` S | `tone, text, actions` / `label, onUndo, ttl=6000` | Inline notice (amber `hsl(38 92% 30%)` on `hsl(38 92% 95%)`); 32 px in-place stub, timer paused while focused |
 | `QuestionRow` | `q, index, pinned, removed, open, onPin, onRemove` | Preview, opened view, "Always include" / "Leave out", stub, "Outside your topics" label |
 | `QuestionBody` S | `html, images, options, passageCollapsed` | Simulator's exported `renderQuestionHtml`, `splitPassageContent`; list, runner, review |
 | `Pager` S | `page, pages, max=100, onPage` | `nav`: Prev / "Page x of y" picker / Next |
 | `NumberField` S | `value, min, max, unit, messages, onChange` | ±1, hold-repeat, numeric typing, clamp with reason; N, minutes, section counts |
-| `TimeControl` S | `n, pace, value, max, onChange` | Suggested / Set my own / No timer, reason line, "Use N min". With `ModeCards` S (`value, onChange`, two radio cards), also in the test-page dialog |
+| `TimeControl` S | `n, pace, value, max, onChange` | One row of three radios drawn as a switch — "{m} min" over "suggested" / "Set my own" / "No timer" (with a timer for each section: "{m} min" over "in total" / "No timer") — the reason line under it, "Use N min". With `ModeCards` S (`value, onChange, twoUp`: two radio cards, side by side from 340 px on Your test), also in the test-page dialog |
 | `SectionsBlock` (SectionsEditor.tsx), `SectionMove`, `SectionAdd`, `SectionRemove` | the builder context | Section 11.2–11.4: the switch, the Timer radios, cards listing what each holds with Move on every line, the card's ⋯ menu, Add a section, Start again, the Undo stubs; Move is a bottom drawer < 768 and a popover from 768 |
 | `StartButton` | `draft, onDone` | create+start, token, too_few rule, refusals |
 | `RunnerHeader`, `SectionTabRow` S | `title, clock, offline, sections` / `sections, active, locked` | Tabular-digit clock with "left", offline chip; a "Sections" navigation of buttons, simulator look, locks |
@@ -965,10 +1065,10 @@ S = shared across screens. No component nests a drawer or sheet in another; ever
 Placeholders in braces; numbers `en-IN`. Section 5's "Exact words" column is part of this deck. Rewritten on 2026-12-05
 (evening) from the code as built under section 12; where a word here and section 12's table disagree, the table won.
 
-- **Library, hub:** "Custom Tests" · "Custom" · "Mock Exams" · "Live Exams" · "My Live Exams" · "Join with code" · "BUILD YOUR
-  OWN" · "Practise exactly what you need" · "Pick topics from real exam papers, choose how many and how long." · "{q} questions
-  from {p} {category} papers" · "{q} questions from {p} papers in {e} exams" · "Build a test →" · "① Choose what to practise" ·
-  "② See the questions" · "③ Set it up and start" · "READY-MADE TESTS · {category}" · "READY-MADE TESTS IN" · "Quick 10" ·
+- **Library, hub:** "Custom Tests" · "Custom" · "Mock Exams" · "Live Exams" · "My Live Exams" · "Join with code" · "Start a
+  new test" · "Pick the topics, how many questions and how long." · "{q} questions
+  from {p} {category} papers" · "{q} questions from {p} papers in {e} exams" · "Build a test →" · "READY-MADE TESTS ·
+  {category}" · "READY-MADE TESTS IN" · "Quick 10" ·
   "10 mixed questions · see each answer as you go" · a subject row: "{subject}" with "{N} questions · {m} min" (the test it
   opens: 25, or all there are, at the exam's pace) · "Choose from all {n} subjects" · "No ranks, no marks — just right and
   wrong." · "CONTINUE" · "{a} of {t} answered · {mm:ss} left" · "Resume →" · "YOUR MISTAKES" · "{w} wrong in {test name}
@@ -977,33 +1077,41 @@ Placeholders in braces; numbers `en-IN`. Section 5's "Exact words" column is par
   "From {name} ·" · "Start test" · "Resume" · "Same questions again" · "New questions" (also on a card whose questions are all
   gone) · "Share" · "Rename" · "Delete" · "Show all {n} tests" · "{a} of {t} available" · "No questions left" · "Log in to build
   a test" · "Which exam?" · "Search exams".
-- **Builder frame, bar:** "Step {n} of 3" · "Choose" · "Questions" · "Set up" · "Back" (aria) · "Close" (aria) · "Choose topics
-  →" · "See {n} questions →" · "Set up {n} questions →" · "Start test" · "Building your test…" · "Clear filters" · "Go to my
+- **Builder frame, bar:** "Step {n} of 2" with the screen's name from 400 px: "· Exam" / "· Topics" / "· Questions" / "· Your
+  test" (the two steps are read out "Topics" and "Your test") · "Back" (a word beside the arrow) · "Close" (aria) · "Choose
+  topics →" · "Continue →" · "Done" · "Start test" · "Building your test…" · "Clear filters" · "Go to my
   tests" · "Try again" · "counting…" · "Tick an exam to begin" · "{category} · {n} questions" · "Everything in {category} · {n}
-  questions" · "{parts} · {n} questions" · "+{k} more · {n}" · "· {k} filters" · "{n} questions · {p} always included · {r} left
-  out" · "{N} questions · {m} min · {Exam|Practice} mode" · "· {k} sections" · "Details ⌃" (the opener of "Your test", never a
-  bare chevron) · "{k} new tests left today" · "You've built {max} tests today" · "Leave without building? Your choices are kept
-  on this phone for today." · "Stay" · "Leave" · "Started a new test. Your earlier choices were replaced." · "Undo".
+  questions" · "{parts} · {n} questions" · "{parts} · only {n} questions" (thin) · "+{k} more · {n}" · "· {k} filters" · "{n}
+  questions · {p} always included · {r} left
+  out" · "{N} questions · {m} min · {Exam|Practice} mode" · "· {k} sections" · "{k} new tests left today" · "You've built {max}
+  tests today" · "Leave without building? Your choices are kept
+  on this phone for today." · "Stay" · "Leave" · "Started a new test. Your earlier choices were replaced." · "Undo" · "Start
+  over" (the link at the foot of both steps, and the dialog's button) · "Start over?" with "Everything you picked and set for
+  this test will be cleared." · "Cancel" · "Started a new test" (the stub, with Undo) · "Picked up where you left off: {what}."
+  with "Start over".
 - **Step 1:** "Which exam are you preparing for?" · "Tick more than one to mix them." · "{k} papers" / "1 paper" · "{n} Q" (read
   out "{n} questions") · "Questions in" · "English" · "Hindi" · "One exam group per test. Switch to {group}? Your {old} choices
   will be cleared." · "Keep {old}" · "Switch" · "{category} has no {language} questions. Pick exams that share a language." ·
-  "Your Always include and Leave out choices were cleared for {language}" · "What do you want to practise?" · "Leave Everything
-  ticked, or tick what you want. Tap a name to see its chapters and topics." · "Search topics, e.g. Percentage" · "Filter by
-  year, paper and more" · "Filters · {the one filter, e.g. Year 2024}" · "Filters · {k} on" · "Everything in {category}" ·
+  "Your Always include and Leave out choices were cleared for {language}" · "What do you want to practise?" · "Tick what you
+  want, or keep Everything." · "Search topics, e.g. Percentage" (below 520 px "Search topics") · the button "Filters" (read out
+  "Filters: year, paper and more") / "Filters · {k}" (read out "Filters, {k} on") · a chip per filter that is on, e.g. "Year
+  2024" (read out "Remove filter: Year 2024"; the list is named "Filters that are on") · "Removed {filter}" with "Undo" ·
+  "Everything in {category}" ·
   "Everything includes {u} questions that have no topic yet." · "Show {k} chapters ⌄" / "Hide chapters ⌃" · "Show {k} topics
   ⌄" / "Hide topics ⌃" · "{n} Q" · "{x} of {n} Q" · "{category} only" · "{n} matches" · "No topic called "{q}". Try a shorter
-  word." · "Tick a subject below to narrow it down." · "Cleared your picks" · "0 with these filters" · "{n} more here have no
-  topic yet. Tick the whole {chapter|subject} to include them."
+  word." · "Tick a subject below to narrow it down." · "Cleared your picks" · "0 with these filters" (a ticked topic a filter
+  has emptied, at the foot of the tree; unticked there: "Removed {topic}" with "Undo") · "{n} more here have no
+  topic yet. Tick the whole {chapter|subject} to include them." · "Some topics in this test no longer exist: {names}."
 - **Filters:** "Filters" · "Clear all" · "Where the questions come from" · "Previous year" · "Mock" · "All {n} are from
   previous-year papers." · "All {n} are from creators' mock papers." · "Year" · "{year} · {n} Q" · "Picking a year leaves out
   {k} papers that have no year on them." · "Papers" · "All papers" · "{k} papers" · "Search papers" · "{paper} · {n} Q" ·
   "Question type" · "Single choice" · "Multiple choice" · "Numeric" · "All {n} are {type}." · "Your history" · "Any" · "Not seen
-  before" · "Got wrong before" · "Show {n} questions".
+  before" · "Got wrong before" · "Done · {n} questions" (the panel's button: it closes the panel; the number is what the filters leave).
 - **Thin, zero, capped:** "Only {n} questions with {filter}. Without {the filter}: {m}." · "Drop {filter}" · "Only {n} questions
   on {topic} so far. Add its {chapter|subject}, {name} ({m}), for a fuller test." · "Add chapter" · "Add subject" · "No
   questions match. Your last change — {label} — left nothing." · "Undo that" · "No questions match these filters" · "Showing the
   first 2,000 of {n}. Your test still picks from all {n}." · "{name} — none with these filters".
-- **Step 2:** "Here are your {n} questions" · "We'll pick {N} at random. To be sure of a question, tap Always include; to skip
+- **The question list** (from Your test; its bar button is "Done"): "Here are your {n} questions" · "We'll pick {N} at random. To be sure of a question, tap Always include; to skip
   one, tap Leave out." · the lists, shown once something is in them: "All {n}" · "Always included {p}" · "Left out {r}" · on a
   row "Always include" / "Always included" (a pressed toggle, aria "Always include question {k}") · "Leave out" (aria "Leave out
   question {k}") · "Left out · {topic}" with "Undo" (aria "Undo leaving out question {k}") · "Passage · {w} words" · "Show" ·
@@ -1013,21 +1121,26 @@ Placeholders in braces; numbers `en-IN`. Section 5's "Exact words" column is par
   out." · "{p} questions you chose to always include are outside your topics. They're still in your test." · "See them" ·
   "Your test is now {N} questions, to fit every question you always include." · "Your test is full at {max} questions. Tap
   Always included on another question to make room."
-- **Your test (the summary):** "Your test" · "Exam" · "Topics" · "Filters" · "Size" · "Change" · "View" · "✕ Remove" (per
-  part) · "{part} · {n} questions" · "Everything in {category} · {n} questions" · "{p} always included · {r} left out" (only the
-  parts that are not zero) · "{N} questions · {m} min · {Exam|Practice} mode" · "Start over" · "Start over? Everything you
-  picked and set for this test will be cleared." · "Removed {label}" · "Some topics in this test no longer exist: {names}."
-- **Step 3:** "Your test is ready" · "We've set everything up for you. Change anything you like." · "What" · "See the {n}
-  questions ›" · "We'll avoid the {k} questions you have had before where we can." (or "Only {f} of these {N} will be new —
+- **The "Your test" drawer** is gone (3.8); its words "Exam", "Filters", "Size", "View" and "✕ Remove" went with it.
+- **Step 2, Your test:** "Your test is ready" · "Start now, or change anything first." · the card "Topics" with the picks in
+  words ("Everything in {category}", "{part}, {part}", "{part} ({k} topics|chapters)", then " · {filter}" for each filter that
+  is on) and "Change" · "See the {n} questions" with the line under it "Always include or leave out any question." or, once
+  the list was used, "{p} always included · {r} left out" (only the parts that are not zero) · "{p} questions you chose to
+  always include are outside your topics. They're still in your test." with "See them" ·
+  "We'll avoid the {k} questions you have had before where we can." (or "Only {f} of these {N} will be new —
   your topics hold {d}." / "None of these {N} will be new — your topics hold {d}.") · "How many questions" · "All {n}" · "of {n}
-  available" · "· {p} always included" · "{N} · set by your sections" · "Only {n} questions — set to {n}." · "Only {n}
+  available" · "{N} · set by your sections" · "Only {n} questions — set to {n}." · "Only {n}
   questions now — set to {n}." · "100 is the most in one test." · "You chose to always include {p}, so at least {p}." · "Whole
   numbers only." (every number box, 4.6) · "Time"
-  · "{m} min · suggested" · "About {pace} a question, the pace of the real {category}." · "About 1 min a question." · "Set my
-  own" · "No timer" · "min" · "{max} min is the most." · "At {N} questions the suggested time is {m} min." · "Use {m} min" ·
+  · one row: "{m} min" over "suggested" · "Set my own" · "No timer" · under it "About {pace} a question, the pace of the real
+  {category}." / "About 1 min a question." · "min" · "{max} min is the most." · "At {N} questions the suggested time is {m}
+  min." · "Use {m} min" ·
   "Mode" · "Exam mode" · "Answers at the end, like the real exam." · "Practice mode" · "See the answer right after each
-  question." · "Name" · "Rename" (a word beside the name, aria "Rename test, {name}") · "{u} questions with no topic can't go
-  into a section, so they're left out." · "{m} min total · each section has its own timer." · the sections editor's words are in
+  question." · "More options" with "Split into sections · Name your test" (sections on: "Split into {k} sections · Name your
+  test") and "Show" / "Hide" · "Name" · "Rename" (a word beside the name, aria "Rename test, {name}") · "Up to 80 characters.
+  Leave it empty for {auto name}." · "{u} questions with no topic can't go
+  into a section, so they're left out." · with a timer for each section the Time row is "{m} min" over "in total" · "No timer",
+  and under it "Each section has its own timer." · the sections editor's words are in
   11.7 · "Section {name} was removed — it's no longer in your picks." · "Sections were rebuilt for your new picks." · "Sections
   are off — your picks now hold one topic." · at Start, short: "We could only find {a} of your {N}." with "You can start with
   these {a}, or change your test." · "{section}: {a} of {c}." · "Change my test" · "Start with {a} questions" · nothing left:
@@ -1111,7 +1224,7 @@ Placeholders in braces; numbers `en-IN`. Section 5's "Exact words" column is par
   at the first frame after, not when the tap that opened it was handled — and while the drawer or dialog around it is still
   sliding in, a tap waits for the slide to end (vaul's 500 ms; never more than 1 s). First choice
   stays "don't move things under the finger": a stub keeps the height of the row it replaced, and the All · Always included ·
-  Left out row on step 2 keeps its space (empty) before the first choice, so the list does not jump down by its height.
+  Left out row on the question list keeps its space (empty) before the first choice, so the list does not jump down by its height.
 
 **Accessibility:**
 - Tree: `role="tree"`, `treeitem` with `aria-level`, `aria-expanded`, `aria-checked` true/false/mixed, roving tabindex; ↑/↓
@@ -1234,7 +1347,7 @@ subject), in the app's order. The owner asked for the rest:
 - No modes, no drag, no ticking, nothing hidden behind a gesture, no drawer opened from inside
   another. At most 8 sections (the server's limit).
 
-### 11.2 The editor on Set up
+### 11.2 The editor on Your test (under More options, 3.9)
 
 Phone:
 
@@ -1409,7 +1522,7 @@ available" sits under the stepper. Added on 2026-12-06 (counted, sent and said):
 section is skipped. Only one section has questions, so your test runs as one[, with one timer]." · "Too many sections for a
 timer each ({max} min is the most), so your test has one timer." · "Set to {m} min: the sections can have {max} min in all."
 (under a timer set by hand that had to give) · "Your test is now {N} questions: no other section had one to spare." · "Only {n}
-questions in Section {k} now — set to {n}." (Set up's notice when the picks changed: the student's own sections, and since
+questions in Section {k} now — set to {n}." (Your test's notice when the picks changed: the student's own sections, and since
 2026-12-06 the app's own too) · "{name} was added as Section {n}." (a
 subject ticked later under the app's sections) · "Your Always include choices from {exam} were cleared" (with Undo, on the exam
 step).
@@ -1487,8 +1600,9 @@ rules apply to every custom-test screen and win over anything above that conflic
 4. **Nothing hidden.** No action that exists only behind a gesture, a long-press or an unlabelled
    icon. An icon that acts has a word beside it, or is one of the few a student already knows
    (close, back, search, share, more). A menu holds secondary things only, each named in full.
-5. **Every button says what will happen; every number says what it counts.** "See 28 questions",
-   "Start test", "of 56 available", "12:58 left" — never a bare "Next", "OK" or "56".
+5. **Every button says what will happen; every number says what it counts.** "Start test", "See
+   the 28 questions", "of 56 available", "12:58 left" — never a bare "OK" or "56". A button that
+   only moves on ("Continue →") sits right under the receipt that says what is carried over.
 6. **The default is already right.** A student who changes nothing gets a good test. Anything
    beyond the default sits one clearly labelled step away and can be ignored.
 7. **One thing asked at a time**, with at most about five choices in view; longer lists are
@@ -1500,6 +1614,11 @@ rules apply to every custom-test screen and win over anything above that conflic
 10. **Every action can be undone, and says so.** Nothing is lost by exploring.
 11. **Nothing surprising.** The screen never changes something the student did not touch without
     saying what changed and why, in the place where it changed.
+12. **One place for each thing** (2026-12-10). A choice is changed where it was made. No second
+    screen, drawer or panel edits the same choice, and no step exists only to be walked through.
+13. **What everyone decides is on the screen; what few change is one labelled tap away**
+    (2026-12-10). The label says what is inside ("More options — Split into sections · Name your
+    test"), and it opens by itself once the student has used it.
 
 Decisions these rules have already made about words (the copy deck follows them):
 
@@ -1515,16 +1634,30 @@ Decisions these rules have already made about words (the copy deck follows them)
 | "We'll draw 25 at random." | "We'll pick 25 at random." | "draw" is our word |
 | "We could draw 22 of your 25. 3 questions left the bank …" | "We could only find 22 of your 25. You can start with these 22, or change your test." | "draw", "the bank"; no cause we do not know |
 | "2 pinned questions are outside your picks. They're still in your test." | "2 questions you chose to always include are outside your topics. They're still in your test." | follows "Always include" |
-| the summary of the test opened by a bare chevron on the bar | the same summary opened by a control with a word on it ("Details") | nothing hidden |
+| the summary of the test opened by a bare chevron on the bar, then by "Details" | no summary to open: the receipt is a line to read, and each part is changed where it was chosen (3.8) | one place for each thing (rule 12) |
 | "START FAST · SSC MTS" | "READY-MADE TESTS · SSC MTS" | says what the rows are |
 | "Palette" (an icon alone below 640 px) | "Questions" (a word under the grid icon) | nothing hidden |
 | "Mark" / "Marked" | "Mark for review" / "Marked for review" | the submit dialog's words |
 | "Visited" (palette legend) | "Skipped" | the result's word for the same tile |
 | "clock" in the runner and the dialogs ("Its clock is running", "the clock keeps running") | "timer" ("Its timer has started: 19:51 left") | one word for it everywhere |
-| "a clock per section" (share landing) | "a timer for each section" | Set up's "One for each section" |
+| "a clock per section" (share landing) | "a timer for each section" | Your test's "One for each section" |
 | "Last: ✓17 ✗5 –3" (hub card), "17 right" (test page) | "Last try: 17 of 25 correct", "17 correct" | the result's tiles say "Correct" |
 | "Try #2" (result) | "Try 2" | the test page's word |
 | "Right 17" (review chip) / "✓ Right" | "Correct 17" / "✓ Correct" | the tiles' word |
 | "2 more here have no topic yet. They stay with the chapter." | "2 more here have no topic yet, so this chapter moves as a whole." | says why its topics have no Move |
 | "Sections are off — your picks now cover one subject." | "Sections are off — your picks now hold one topic." | it was not true: one subject of two chapters still divides |
-| "Reasoning Ability and Problem Solving · 28 questions" on one line in "Your test" | "Reasoning Ability and Problem Solving", with "28 questions" on its own muted line under it (also "Everything in SSC MTS") | as on the section cards (rule 5); a long subject wrapped as "… Problem / Solving · 28 questions" |
+| "Reasoning Ability and Problem Solving · 28 questions" on one line in "Your test" | "Reasoning Ability and Problem Solving", with "28 questions" on its own muted line under it (also "Everything in SSC MTS") | as on the section cards (rule 5); a long subject wrapped as "… Problem / Solving · 28 questions". (That drawer is gone since 2026-12-10; the rule stands for the section cards.) |
+| three steps "Choose · Questions · Set up" | two steps "Topics · Your test"; the question list opens from Your test and closes with "Done" | a step nobody has to do is not a step (rule 12) |
+| "See 137 questions →", then "Set up 25 questions →" | "Continue →" under the receipt "Reasoning · 137 questions" | one label that never changes; the number is said once, right above it |
+| "Leave Everything ticked, or tick what you want. Tap a name to see its chapters and topics." | "Tick what you want, or keep Everything." | the opener under each name says what it does, so the sentence about it went |
+| a parent row whose box ticks and whose name opens | the whole row ticks; "Show 3 chapters" is its own button | one row, one meaning |
+| "⚙ Filter by year, paper and more ›" on its own row | the button "Filters" beside the search field, and a chip for each filter that is on | what is narrowing the counts is in sight, and one tap takes it off |
+| "We've set everything up for you. Change anything you like." | "Start now, or change anything first." | says the two things the student can do |
+| "What" (the block on Your test) | "Topics" | the name of the step that "Change" goes back to |
+| "25 min · suggested", "Set my own" and "No timer" as three stacked radios | the same three in one row | three short choices read as one question |
+| "Split into sections" and "Name" as two more blocks on Your test | the same two under "More options" | most students change neither (rule 13) |
+| "BUILD YOUR OWN" + "Practise exactly what you need" + a boxed fact + ①②③ | "Start a new test" + one line + the fact as a line | one block answers "how do I start?" |
+| "Start fresh" (on the restored-draft notice) beside "Start over" | "Start over" in both places | one verb for one action (rule 2) |
+| "Show 137 questions" (the Filters panel's button) | "Done · 137 questions" | it closes the panel and shows topics, not questions; "See the 137 questions" on Your test is the one that shows them |
+| "of 27 available · 1 always included" beside the number | "of 27 available" | the Topics card right above already says "1 always included · 1 left out" |
+| "Picked up where you left off: Reasoning, 25 Q." | "Picked up where you left off: Reasoning." | "25 Q" was the size of the test, right above a bar that says "Reasoning · 28 questions": two counts of one topic to the eye (rule 5) |

@@ -193,7 +193,7 @@ included or left out, with exactly those ids, and again only when that list chan
 submitted, or the answer is more than five minutes old (the tree's own cache time). While the tree
 and this answer are both being read again the builder counts nothing from one new and one old
 (`BuilderProvider`, `hadLoading`). The tree's counts already follow the filter; whether the filter also covers one of
-*her* questions is what `of n available` on step 3 needs to equal what `custom_test_create` can
+*her* questions is what `of n available` on Your test (the last step) needs to equal what `custom_test_create` can
 draw (UX 4.6).
 It is not named `custom_test_…` on purpose: the first file's closing self-check refuses any
 `custom_test…` function it does not list, and that file must stay safe to paste after this one.

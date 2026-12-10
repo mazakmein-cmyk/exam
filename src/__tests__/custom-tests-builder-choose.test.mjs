@@ -1,24 +1,34 @@
 /**
  * custom-tests-builder-choose.test.mjs — the builder's first half, as a student
- * uses it: the frame and its bar, the exam step, the tree, filters and the
- * recipe (docs/custom-tests-ux.md 3.3–3.6, 3.8, 4.1–4.5, 4.9, 4.12, 8).
+ * uses it: the frame and its bar, the exam step, the tree, filters and the way
+ * on to "Your test" (docs/custom-tests-ux.md 3.3–3.6, 3.8, 4.1–4.5, 4.9, 4.12, 8).
+ *
+ * The builder is two steps, Topics → Your test. The bar's receipt is a line to
+ * read (no "Details", no drawer, no side rail): everything it names is changed
+ * on the step itself — a topic where it was ticked, a filter by its chip — and
+ * "Start over" sits under the step. The question list is a side trip from Your
+ * test, and its one button, "Done", goes back there.
  *
  * The REAL page (src/pages/CustomTestBuilder.tsx) is bundled with esbuild and
  * mounted in jsdom (helpers/customTestsScreen.mjs); every request it makes runs
  * the REAL custom-test SQL in PGlite as studentA (helpers/customTestsWorld.mjs).
  * Expected counts are read from custom_test_tree itself, never typed in.
  *
- *   [1]  the first step is the exam step, with its heading and an empty bar
+ *   [1]  the first step is the exam step, with its heading and an empty bar;
+ *        the frame counts two steps
  *   [2]  ticking an exam; on to "What do you want to practise?"
- *   [3]  one subject: receipt and button to that subject's count; no request per tick
+ *   [3]  one subject: the receipt says that subject's count, the button stays
+ *        "Continue"; no request per tick; the name ticks, "Show 2 chapters" opens
  *   [4]  two topics in one subject: ▣ and "13 of 28"
  *   [5]  every subject ticked collapses to Everything and the full total
  *   [6]  search finds a topic and ticks it
- *   [7]  a year filter: counts, "Filters · 1 on", the receipt's filter suffix
+ *   [7]  a year filter: counts, "Filters · 1", its chip, the receipt's suffix
+ *   [7b] the chip takes its filter off without the panel; Undo puts it back
  *   [8]  the thin topic (4 questions) and its widening action
  *   [9]  a filter that leaves nothing: the zero state and "Undo that"
- *   [10] the recipe drawer removes a part; Undo brings it back
+ *   [10] the receipt is a line, not a button: a topic leaves where it was ticked
  *   [11] a reload restores the draft: "Picked up where you left off"
+ *   [11b] Start over, under the step: asks first, clears, Undo brings it back
  *   [12] a second exam of the group merges subjects; another group asks first
  *   [13] the tree's keys: arrows, Space, Home/End, type-ahead
  *   [14] ?step=setup with an empty draft is replaced by the first step
@@ -124,9 +134,30 @@ const within = (root, role, name) =>
   [...root.querySelectorAll("*")].find(
     (el) => (el.getAttribute("role") ?? (el.tagName === "BUTTON" ? "button" : "")) === role && (name instanceof RegExp ? name.test((el.getAttribute("aria-label") ?? el.textContent).trim()) : (el.getAttribute("aria-label") ?? el.textContent).trim() === name),
   );
+// One button, beside the search field: "Filters" (named "Filters: year, paper and more") or "Filters · 2" ("Filters, 2 on").
+const FILTERS = /^Filters(:|,) /;
+const filtersButton = () => ui.getByRole("button", { name: FILTERS });
 async function openFilters() {
-  ui.click(ui.getByRole("button", { name: /^Filter(s · | by )/ }));
+  ui.click(filtersButton());
   return ui.waitFor(() => (dialog()?.textContent.includes("Where the questions come from") ? dialog() : null), { label: "the filter panel" });
+}
+/** The filters that are on, as chips under the search row: each names one and takes it off. */
+const chips = () => [...ui.document.querySelectorAll('ul[aria-label="Filters that are on"] button')];
+const chipNames = () => chips().map((c) => c.textContent.trim());
+const linkNamed = (name) => [...ui.document.querySelectorAll("a")].find((a) => (name instanceof RegExp ? name.test(a.textContent.trim()) : a.textContent.trim() === name));
+/** A block of "Your test": topics, more. */
+const block = (name) => ui.document.querySelector(`[data-block="${name}"]`);
+const SETUP = "/custom-tests/new?step=setup";
+const LIST = "/custom-tests/new?step=questions";
+/** Step 1's button leads straight to "Your test". */
+async function toSetup() {
+  ui.click(primary());
+  await ui.waitFor(() => ui.location() === SETUP && heading()?.textContent === "Your test is ready", { label: `Your test (is ${ui.location()})` });
+}
+/** The question list is a side trip from Your test: "See the 28 questions". */
+async function openList() {
+  ui.click(await ui.waitFor(() => linkNamed(/^See the [\d,]+ questions?/), { label: "See the N questions" }));
+  await ui.waitFor(() => ui.location() === LIST && (heading()?.textContent ?? "").startsWith("Here "), { label: `the question list (is ${ui.location()})` });
 }
 /**
  * jsdom applies vaul's injected stylesheet, so a closing drawer has an exit
@@ -159,9 +190,11 @@ await step("[1] the bank has three exams, so the first step is 'Which exam?' —
   mount("/custom-tests/new");
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=exam", { label: "replaced to ?step=exam" });
   await ui.waitFor(() => heading()?.textContent === "Which exam are you preparing for?", { label: "the exam heading" });
-  assert(ui.text().includes("Step 1 of 3"), "Step 1 of 3 in the frame");
+  assert(ui.text().includes("Step 1 of 2"), `Step 1 of 2 in the frame: ${ui.text().slice(0, 120)}`);
   const nav = ui.getByRole("navigation", { name: "Steps" });
+  eq([...nav.querySelectorAll("li")].map((li) => li.textContent.trim()), ["Topics", "Your test"], "two steps: Topics, then Your test");
   eq(nav.querySelectorAll('[aria-current="step"]').length, 1, "one current step in the progress nav");
+  eq(nav.querySelector('[aria-current="step"]').textContent.trim(), "Topics", "the exam screen is the first screen of step 1");
   eq(receipt(), "Tick an exam to begin");
   eq(primaryText(), "Choose topics →");
   assert(primary().disabled, "the primary is disabled with nothing ticked");
@@ -180,20 +213,26 @@ await step("[2] ticking SSC MTS fills the bar; the primary goes on to 'What do y
   await ui.waitFor(() => heading()?.textContent === "What do you want to practise?", { label: "the choose heading" });
   await ui.waitFor(() => item(REASONING), { label: "the tree" });
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
-  eq(primaryText(), `See ${qs(TOTAL)} →`);
-  assert(ui.text().includes("Leave Everything ticked, or tick what you want. Tap a name to see its chapters and topics."), "the one line under the heading");
-  assert(!ui.text().includes("New here?"), "no second line that contradicts the default");
-  assert(/Show 2 chapters/.test(item(REASONING).textContent), "a subject says what tapping its name does");
+  // The button only moves on: the count is in the receipt above it, said once.
+  eq(primaryText(), "Continue →");
+  assert(ui.text().includes("Tick what you want, or keep Everything."), "the one line under the heading");
+  assert(!ui.text().includes("New here?") && !ui.text().includes("Tap a name"), "no second line, and no instructions for the rows");
+  // A row is two plain targets: the name ticks, and a worded line under it opens.
+  assert(tickZone(item(REASONING)).textContent.includes(REASONING), "the name is the tick target");
+  eq(openZone(item(REASONING)).textContent.trim(), "Show 2 chapters", "the opener says what it opens");
+  assert(!tickZone(item(REASONING)).contains(openZone(item(REASONING))), "and is not inside the tick target");
+  assert(ui.text().includes("Step 1 of 2"), "still step 1: the exam screen and the topics are one step");
   assert(ui.text().includes(`Everything includes ${qs(world.counts.untagged)} that have no topic yet.`), "the untagged note");
   eq(item(`Everything in SSC MTS`)?.getAttribute("aria-checked"), "true", "Everything is ticked with nothing narrowed");
   assert(ui.getByRole("button", { name: "Back" }), "Back leads to the exam step now");
 });
 
-await step("[3] one subject ticked: the receipt and the button say that subject's count, with no request for the tick", async () => {
+await step("[3] one subject ticked: the receipt says that subject's count and the button stays 'Continue', with no request for the tick", async () => {
   const before = treeCalls().length;
   ui.click(tickZone(item(REASONING)));
   await waitReceipt(`Reasoning · ${qs(N.reasoning)}`);
-  eq(primaryText(), `See ${qs(N.reasoning)} →`);
+  eq(primaryText(), "Continue →", "the button does not change with the count");
+  eq(item(REASONING).getAttribute("aria-expanded"), "false", "a tap on the name ticks; it does not open");
   eq(item(REASONING).getAttribute("aria-checked"), "true");
   eq(item("Everything in SSC MTS").getAttribute("aria-checked"), "false");
   assert(item(REASONING).getAttribute("aria-label").includes(qs(N.reasoning)), "the subject's name carries its count");
@@ -207,6 +246,9 @@ await step("[4] opening it and ticking two topics shows ▣ and the mixed count"
   ui.click(openZone(item(REASONING)));
   await ui.waitFor(() => item("Verbal Reasoning"), { label: "its chapters" });
   eq(item(REASONING).getAttribute("aria-expanded"), "true");
+  eq(item(REASONING).getAttribute("aria-checked"), "false", "opening does not tick");
+  eq(openZone(item(REASONING)).textContent.trim(), "Hide chapters", "the opener now says it closes");
+  eq(openZone(item("Verbal Reasoning")).textContent.trim().replace(/\d+/, "N"), "Show N topics", "a chapter's opener counts its topics");
   ui.click(openZone(item("Verbal Reasoning")));
   ui.click(openZone(item("Non Verbal Reasoning")));
   await ui.waitFor(() => item("Analogy") && item("Mirror Images"), { label: "the topics" });
@@ -219,7 +261,7 @@ await step("[4] opening it and ticking two topics shows ▣ and the mixed count"
   assert(item(REASONING).getAttribute("aria-label").startsWith(`${REASONING}, ${fmt(mixed)} of ${qs(N.reasoning)}`), "and in its name");
   eq(item("Analogy").getAttribute("aria-checked"), "true");
   eq(item("Series").getAttribute("aria-checked"), "false");
-  eq(primaryText(), `See ${qs(mixed)} →`);
+  eq(primaryText(), "Continue →");
 });
 
 await step("[5] ticking every subject collapses to Everything and the full total", async () => {
@@ -232,7 +274,7 @@ await step("[5] ticking every subject collapses to Everything and the full total
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
   eq(item("Everything in SSC MTS").getAttribute("aria-checked"), "true", "Everything is ticked again");
   eq(item(REASONING).getAttribute("aria-checked"), "false", "the subjects read unticked: the selection is everything");
-  eq(primaryText(), `See ${qs(TOTAL)} →`);
+  eq(primaryText(), "Continue →");
 });
 
 await step("[6] search finds a topic, ticks it from the flat list, and clearing brings the tree back", async () => {
@@ -251,10 +293,16 @@ await step("[6] search finds a topic, ticks it from the flat list, and clearing 
   await ui.waitFor(() => !ui.text().includes("match") && item(REASONING)?.closest("[hidden]") == null, { label: "the tree back" });
 });
 
-await step("[7] a year filter changes the counts, the Filters row and the receipt", async () => {
+await step("[7] a year filter changes the counts, the Filters button, its chip and the receipt", async () => {
   ui.click(tickZone(item("Everything in SSC MTS")));
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
   await ui.waitFor(() => ui.text().includes("Cleared your picks"), { label: "the 'Cleared your picks' stub" });
+  // No filter on: the button says what it offers, and there are no chips.
+  eq(filtersButton().textContent.trim(), "Filters", "the button's word");
+  eq(filtersButton().getAttribute("aria-label"), "Filters: year, paper and more", "and what it holds, for a reader");
+  eq(chipNames(), [], "no chip while no filter is on");
+  // Search and Filters are one row: the two ways to narrow what is on screen.
+  assert(filtersButton().parentElement.contains(ui.getByRole("searchbox", { name: "Search topics" })), "Filters sits beside the search field");
   const panel = await openFilters();
   assert(panel.textContent.includes(`All ${fmt(TOTAL)} are from previous-year papers.`), "one paper type → a sentence");
   assert(panel.textContent.includes("Picking a year leaves out 2 papers that have no year on them."), "the no-year line");
@@ -266,10 +314,29 @@ await step("[7] a year filter changes the counts, the Filters row and the receip
   assert(chip.querySelector('[data-mark="check"]'), "the pressed chip shows its check mark");
   assert(!chip.querySelector('[class*="font-mono"]'), "its count is Inter, not the code font");
   await waitReceipt(`Everything in SSC MTS · ${qs(year2024)} · 1 filter`);
-  await ui.waitFor(() => within(panel, "button", `Show ${qs(year2024)}`), { label: "the panel button's live count" });
-  ui.click(within(panel, "button", `Show ${qs(year2024)}`));
+  // "Done", not "Show": the button closes the panel, it does not open the questions ("See the N questions" on Your test does).
+  await ui.waitFor(() => within(panel, "button", `Done · ${qs(year2024)}`), { label: "the panel button's live count" });
+  ui.click(within(panel, "button", `Done · ${qs(year2024)}`));
   await waitClosed("the panel closes");
-  assert(ui.getByRole("button", { name: /^Filters · Year 2024$/ }), "the row names the one filter that is on: 'Filters · Year 2024'");
+  eq(filtersButton().textContent.trim(), "Filters · 1", "the button counts the filters that are on");
+  eq(filtersButton().getAttribute("aria-label"), "Filters, 1 on");
+  eq(chipNames(), ["Year 2024"], "and the one that is on is named under it, as a chip");
+  eq(chips()[0].getAttribute("aria-label"), "Remove filter: Year 2024", "the chip says what a tap does");
+});
+
+await step("[7b] the chip takes its filter off without opening the panel, and its Undo puts it back", async () => {
+  ui.click(chips()[0]);
+  await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
+  eq(chipNames(), [], "the chip is gone with its filter");
+  eq(filtersButton().textContent.trim(), "Filters", "and the button counts none");
+  assert(!dialog(), "no panel was opened for it");
+  await ui.waitFor(() => ui.text().includes("Removed Year 2024"), { label: "the stub says what went" });
+  // The chip that held focus is gone: focus goes to the nearest thing still there.
+  await ui.waitFor(() => ui.document.activeElement === filtersButton(), { label: `focus on Filters (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
+  await ui.sleep(700); // a deliberate tap: a stub's Undo ignores one within 400 ms of it being drawn (R3)
+  ui.click(ui.getByRole("button", { name: "Undo" }));
+  await waitReceipt(`Everything in SSC MTS · ${qs(year2024)} · 1 filter`);
+  eq(chipNames(), ["Year 2024"], "Undo brings the filter and its chip back");
 });
 
 await step("[8] the 4-question topic is thin: amber bar, the notice names it and widens to its chapter", async () => {
@@ -304,38 +371,73 @@ await step("[9] a filter that leaves nothing: the zero state, its words, and 'Un
   assert(ui.text().includes("Arithmetic") && ui.text().includes("0 with these filters"), "the ticked chapter stays, greyed, 0 with these filters");
   ui.click(ui.getByRole("button", { name: "Undo that" }));
   await waitReceipt(`Arithmetic · ${qs(N.arithmetic)}`);
-  assert(ui.getByRole("button", { name: /^Filter by year, paper and more$/ }), "the filter is gone again: the row says what it offers");
+  eq(filtersButton().getAttribute("aria-label"), "Filters: year, paper and more", "the filter is gone again: the button says what it offers");
+  eq(chipNames(), [], "and its chip with it");
 });
 
-await step("[10] the recipe drawer: ✕ removes a part, its stub's Undo brings it back", async () => {
-  ui.click(ui.getByRole("button", { name: /^Your test:/ }));
-  const d = await ui.waitFor(() => (dialog()?.textContent.includes("Your test") ? dialog() : null), { label: "the recipe drawer" });
-  assert(d.textContent.includes("SSC MTS"), "the exam row");
-  assert(d.textContent.includes(`${MATHS}`) || d.textContent.includes("Arithmetic"), "the topics row");
-  ui.click(within(d, "button", /^Remove .*Arithmetic/));
+await step("[10] the receipt is a line to read, not a button: no 'Details', no drawer, no rail; a topic leaves where it was ticked", async () => {
+  // Everything the receipt names is changed on the step itself, so no second place edits the same choices.
+  eq(receiptEl().closest("button"), null, "the receipt is not a button");
+  assert(!ui.queryByRole("button", { name: /^Your test:/ }), "no button opens a 'Your test' drawer");
+  assert(!/\bDetails\b/.test(ui.text()), "no 'Details' on the bar");
+  assert(!ui.document.querySelector("aside"), "no side rail");
+  assert(!dialog(), "and nothing is open");
+  // The exam is the header's chip; the topic is the row that was ticked.
+  assert(ui.getByRole("button", { name: "SSC MTS" }), "the exam chip in the header");
+  eq(item("Arithmetic").getAttribute("aria-checked"), "true", "the ticked chapter, in the tree");
+  ui.click(tickZone(item("Arithmetic")));
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
-  await ui.waitFor(() => /Removed .*Arithmetic/.test(dialog()?.textContent ?? ""), { label: "the stub in its place" });
-  await ui.sleep(700); // a deliberate tap: a stub's Undo ignores one within 400 ms of it being drawn (R3); 700, not 450: on a busy machine the frame it counts from comes late
-  ui.click(within(dialog(), "button", "Undo"));
+  eq(item("Arithmetic").getAttribute("aria-checked"), "false", "unticked where it was ticked");
+  // The row is still there: the same tap puts it back.
+  ui.click(tickZone(item("Arithmetic")));
   await waitReceipt(`Arithmetic · ${qs(N.arithmetic)}`);
-  await ui.waitFor(() => within(dialog(), "button", /^Remove .*Arithmetic/), { label: "the part back in the recipe" });
-  await closeDialog();
 });
 
-await step("[11] a reload restores the draft: 'Picked up where you left off', ticks and all; Start fresh undoes", async () => {
+await step("[11] a reload restores the draft: 'Picked up where you left off', ticks and all; its Start over clears at once and Undo brings it back", async () => {
   await ui.sleep(450); // the draft is written 300 ms after the last change
   const saved = ui.window.localStorage.getItem("ct-draft-v1");
   assert(saved && JSON.parse(saved).draft.nodes.length === 1, "the draft is on the phone");
   mount("/custom-tests/new?step=choose", { "ct-draft-v1": saved, "ct-seen-choose": "1" });
-  await ui.waitFor(() => ui.text().includes(`Picked up where you left off: Arithmetic, ${fmt(N.arithmetic)} Q.`), { label: "the restored line" });
+  // The notice names what was picked; the one count on the screen is the bar's.
+  await ui.waitFor(() => ui.text().includes("Picked up where you left off: Arithmetic."), { label: "the restored line" });
   await waitReceipt(`Arithmetic · ${qs(N.arithmetic)}`);
-  assert(!ui.text().includes("New here?") && ui.text().includes("Leave Everything ticked"), "the same one line on a later visit");
-  ui.click(ui.getByRole("button", { name: "Start fresh" }));
+  assert(!ui.text().includes("New here?") && ui.text().includes("Tick what you want, or keep Everything."), "the same one line on a later visit");
+  // One verb for it (UX 12 rule 2): the notice says "Start over", the same words as the link at the foot of the step.
+  assert(!ui.text().includes("Start fresh"), "no second name for starting over");
+  const restoredNotice = [...ui.document.querySelectorAll('[role="status"]')].find((el) => el.textContent.includes("Picked up where you left off"));
+  assert(restoredNotice, "the restored line is a notice");
+  ui.click(within(restoredNotice, "button", "Start over"));
+  // The notice's own button does not ask: the choices are one Undo away.
+  assert(!ui.document.querySelector('[role="alertdialog"]'), "no question from the notice's Start over");
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
   await ui.waitFor(() => ui.text().includes("Started a new test"), { label: "the stub" });
   await ui.sleep(700); // a deliberate tap: a stub's Undo ignores one within 400 ms of it being drawn (R3); 700, not 450: on a busy machine the frame it counts from comes late
   ui.click(ui.getByRole("button", { name: "Undo" }));
   await waitReceipt(`Arithmetic · ${qs(N.arithmetic)}`);
+});
+
+await step("[11b] Start over sits under the step once something is chosen: it asks first, clears everything, and Undo brings it back", async () => {
+  const over = () => ui.queryByRole("button", { name: "Start over" });
+  assert(over(), "Start over shows while a topic is ticked");
+  assert(heading().compareDocumentPosition(over()) & 4, "under the step, after everything it would clear");
+  ui.click(over());
+  const ask = await ui.waitFor(() => ui.document.querySelector('[role="alertdialog"]'), { label: "the question" });
+  assert(ask.textContent.includes("Start over?") && ask.textContent.includes("Everything you picked and set for this test will be cleared."), `what it asks: ${ask.textContent}`);
+  ui.click(within(ask, "button", "Cancel"));
+  await waitClosed("Cancel closes it");
+  eq(receipt(), `Arithmetic · ${qs(N.arithmetic)}`, "Cancel changed nothing");
+  ui.click(over());
+  ui.click(within(await ui.waitFor(() => ui.document.querySelector('[role="alertdialog"]'), { label: "the question again" }), "button", "Start over"));
+  await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
+  await waitClosed("the question closed");
+  await ui.waitFor(() => ui.text().includes("Started a new test"), { label: "the stub, with its Undo" });
+  assert(!over(), "nothing left to start over from: the button goes");
+  // The button that opened the question is gone: focus goes to the step's heading, not to the page body.
+  await ui.waitFor(() => ui.document.activeElement === heading(), { label: `focus on the heading (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
+  await ui.sleep(700); // a deliberate tap, past the stub's tap guard (R3)
+  ui.click(ui.getByRole("button", { name: "Undo" }));
+  await waitReceipt(`Arithmetic · ${qs(N.arithmetic)}`);
+  assert(over(), "and Start over is offered again");
 });
 
 await step("[12] a second exam of the same group merges its subjects; one from another group asks first", async () => {
@@ -465,62 +567,71 @@ const pinRow = async () => {
 };
 const segment = (name) => [...ui.document.querySelectorAll('[role="group"][aria-label="Show"] button')].find((x) => x.textContent.startsWith(name));
 
-await step("[16] the recipe's (View) opens step 2 on the Pinned list, and a reload keeps it there", async () => {
+await step("[16] the question list's 'Done' goes to Your test, which counts what was done there; the list's own switch opens Always included, and a reload keeps it there", async () => {
   mount(`/custom-tests/new?step=questions&category=${encodeURIComponent(MTS)}`);
-  await ui.waitFor(() => /^\d+ questions$/.test(receipt()), { label: "step 2 ready" });
+  await ui.waitFor(() => /^\d+ questions$/.test(receipt()), { label: "the list ready" });
+  // The list is a side trip: one button, and it says the trip is over. No Back of its own.
+  eq(primaryText(), "Done", "the list's one button");
+  assert(!ui.queryByRole("button", { name: "Back" }), "no Back beside Done: Done is the way back");
+  assert(ui.text().includes("Step 2 of 2"), "the list belongs to step 2");
   await pinRow();
   await waitReceipt(/· 1 always included$/);
   ui.click(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=setup", { label: "step 3" });
-  ui.click(ui.getByRole("button", { name: /^Your test:/ }));
-  const d = await ui.waitFor(() => (/1\salways included/.test(dialog()?.textContent ?? "") ? dialog() : null), { label: "the recipe's pins line" });
-  ui.click(within(d, "button", "View"));
+  await ui.waitFor(() => ui.location() === SETUP && heading()?.textContent === "Your test is ready", { label: `Done → Your test (is ${ui.location()})` });
+  // Your test says what the student did in the list, in the two places it matters.
+  const topics = await ui.waitFor(() => block("topics"), { label: "the Topics card" });
+  const seeList = linkNamed(/^See the [\d,]+ questions?/);
+  assert(seeList && topics.contains(seeList), "the way to the list sits in the Topics card");
+  eq(seeList.textContent.replace(/\s+/g, " ").trim(), `See the ${qs(TOTAL)}1 always included`, "the link counts the list and says what was done there");
+  // Said once: the Topics card (the link above) carries what was done in the list; the size only says what it is out of.
+  eq(ui.document.querySelector("[data-count-of]").textContent.replace(/\s+/g, " ").trim(), `of ${fmt(TOTAL)} available`, "and the size says what it is out of");
+  await openList();
+  ui.click(await ui.waitFor(() => segment("Always included"), { label: "the list's switch, once something is always included" }));
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions&view=pinned", { label: `?view=pinned (is ${ui.location()})` });
-  await waitClosed("the drawer closed first");
-  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true", { label: "the Pinned list chosen" });
-  await ui.waitFor(() => ui.text().includes("These are always in your test."), { label: "the Pinned list's line" });
-  // Choosing All replaces the entry; a reload on the Pinned list stays on it.
+  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true", { label: "the Always included list chosen" });
+  await ui.waitFor(() => ui.text().includes("These are always in your test."), { label: "the Always included list's line" });
+  // Choosing All replaces the entry; a reload on the Always included list stays on it.
   ui.click(segment("All"));
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "All drops ?view" });
+  await ui.waitFor(() => ui.location() === LIST, { label: "All drops ?view" });
   ui.click(segment("Always included"));
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions&view=pinned", { label: "Pinned sets ?view" });
+  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions&view=pinned", { label: "Always included sets ?view" });
   await ui.sleep(450);
   const saved = ui.window.localStorage.getItem("ct-draft-v1");
   mount("/custom-tests/new?step=questions&view=pinned", { "ct-draft-v1": saved, "ct-seen-choose": "1" });
-  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true", { label: "still the Pinned list after a reload" });
+  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true", { label: "still the Always included list after a reload" });
 });
 
-await step("[17] the rail never says a pin is outside the picks before the tree is in", async () => {
-  // Reasoning ticked and one of its questions pinned: the pin is inside the picks.
+await step("[17] Your test never says an always-included question is outside the topics before the tree is in", async () => {
+  // Reasoning ticked and one of its questions always included: it is inside the topics.
   mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`);
   await ui.waitFor(() => item(REASONING), { label: "the tree" });
   ui.click(tickZone(item(REASONING)));
   await waitReceipt(`Reasoning · ${qs(N.reasoning)}`);
-  ui.click(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "step 2" });
+  await toSetup();
+  await openList();
   await pinRow();
   await waitReceipt(/· 1 always included$/);
   await ui.sleep(450);
   const stored = ui.window.localStorage.getItem("ct-draft-v1");
   ui.unmount();
   const hold = A.hold("custom_test_tree");
-  let rail = null;
   try {
-    ui = mountScreen(bundle, { supabase: A, url: "/custom-tests/new?step=choose", routes: { "/custom-tests/new": "Builder" }, storage: { "ct-draft-v1": stored, "ct-seen-choose": "1" }, width: 1280 });
-    rail = await ui.waitFor(() => ui.document.querySelector('aside[aria-label="Your test"]'), { label: "the 1280 rail" });
-    await ui.waitFor(() => /1\salways included/.test(rail.textContent), { label: "the rail's pins line" });
-    await ui.sleep(300);
-    assert(!rail.textContent.includes("outside your picks"), `before the tree, no claim about the pin: ${rail.textContent}`);
-    assert(!rail.querySelector('[data-testid="bar-primary"]'), `before the tree the rail offers no count to go on with: ${rail.textContent}`);
+    ui = mountScreen(bundle, { supabase: A, url: SETUP, routes: { "/custom-tests/new": "Builder" }, storage: { "ct-draft-v1": stored, "ct-seen-choose": "1" }, width: 1280 });
+    await ui.waitFor(() => ui.document.querySelector("[data-builder-body] .animate-pulse"), { label: "the frame, waiting for the tree" });
+    await ui.sleep(500);
+    assert(!ui.text().includes("outside your topics"), `before the tree, no claim about the question: ${ui.text().slice(0, 300)}`);
+    assert(!primary(), "before the tree the bar offers nothing to go on with");
+    assert(!ui.document.querySelector("aside"), "and at 1280 px there is no side rail to make a claim either");
   } finally {
     hold.release();
   }
-  await ui.waitFor(() => item(REASONING)?.getAttribute("aria-checked") === "true", { label: "the tree in" });
+  const topics = await ui.waitFor(() => (/1 always included/.test(block("topics")?.textContent ?? "") ? block("topics") : null), { label: "the Topics card, the tree in" });
   await ui.sleep(300);
-  assert(!rail.textContent.includes("outside your picks"), "the pin is inside the picks");
+  assert(!topics.textContent.includes("outside your topics"), `the question is inside the topics: ${topics.textContent}`);
+  assert(topics.textContent.includes(REASONING), "and the card names the topic");
 });
 
-await step("[18] step 2 opened straight from a link waits for the tree: a Pin never shrinks the test to 1", async () => {
+await step("[18] the question list opened straight from a link waits for the tree: Always include never shrinks the test to 1", async () => {
   const hold = A.hold("custom_test_tree");
   let early = null;
   try {
@@ -534,21 +645,25 @@ await step("[18] step 2 opened straight from a link waits for the tree: a Pin ne
   } finally {
     hold.release();
   }
-  await ui.waitFor(() => /^Set up /.test(primaryText()) && /^\d+ questions/.test(receipt()), { label: "step 2 settled" });
+  await ui.waitFor(() => primaryText() === "Done" && /^\d+ questions/.test(receipt()), { label: "the list settled" });
   if (!early) await pinRow();
   await waitReceipt(/· 1 always included$/);
-  eq(primaryText(), `Set up ${qs(25)} →`, "the size is still the default 25");
+  assert(ui.text().includes("We'll pick 25 at random."), `the size is still the default 25: ${ui.text().slice(0, 240)}`);
   assert(!ui.text().includes("Test size raised"), "no 'Test size raised to 1'");
+  // And Your test agrees: 25 questions, not 1.
+  ui.click(primary());
+  await ui.waitFor(() => ui.location() === SETUP, { label: "Done → Your test" });
+  await waitReceipt(/^25 questions · /, "Your test's receipt");
 });
 
-await step("[19] before the first tree the bar shimmers; it never offers 'See 0 questions'", async () => {
+await step("[19] before the first tree the bar shimmers: no button, no receipt, and never a count of 0", async () => {
   const hold = A.hold("custom_test_tree");
   try {
     mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`);
     await ui.waitFor(() => heading()?.textContent === "What do you want to practise?", { label: "the choose heading" });
     await ui.sleep(500);
-    assert(!/See 0 questions/.test(ui.text()), `no zero on offer: ${ui.text().slice(-120)}`);
-    assert(!primary(), "no live primary until the counts exist");
+    assert(!/\b0 questions/.test(ui.text()), `no zero on offer: ${ui.text().slice(-120)}`);
+    assert(!primary() && !receiptEl(), "no live button and no receipt until the counts exist");
   } finally {
     hold.release();
   }
@@ -564,7 +679,7 @@ await step("[20] switched off mid-build: the next refused read turns the builder
     ui.click(within(panel, "button", new RegExp(`^2024\\s*· `)));
     await ui.waitFor(() => ui.text().includes("Custom tests are paused right now."), { label: "the paused screen" });
     assert(ui.text().includes("Your saved tests and results are safe and will be back."), "its reassurance");
-    assert(!/See 0 questions/.test(ui.text()), "no zero left on screen");
+    assert(!/\b0 questions/.test(ui.text()), "no zero left on screen");
   } finally {
     await world.setSettings({ enabled: true });
   }
@@ -621,36 +736,54 @@ await step("[24] the exam step leaves the kit's list alone (no selectors into it
   assert(!/className=/.test(call), `ExamPickerList is given no className reaching into it: ${call}`);
 });
 
-await step("[25] keyboard: a step change puts focus on the new heading; the recipe drawer gives focus back", async () => {
+await step("[25] keyboard: a step change puts focus on the new heading; the list's Done and the dialogs give focus back", async () => {
   mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`);
   await waitReceipt(`Everything in SSC MTS · ${qs(TOTAL)}`);
+  const focusOn = (text, label) =>
+    ui.waitFor(() => ui.document.activeElement === heading() && (text instanceof RegExp ? text.test(heading()?.textContent ?? "") : heading()?.textContent === text), {
+      label: `${label} (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})`,
+    });
   primary().focus();
   ui.keyClick(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "step 2" });
-  await ui.waitFor(() => ui.document.activeElement === heading() && heading()?.textContent.startsWith("Here are your"), { label: `focus on step 2's heading (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
-  const opener = ui.getByRole("button", { name: /^Your test:/ });
-  opener.focus();
-  ui.keyClick(opener);
-  const d = await ui.waitFor(() => (dialog()?.textContent.includes("Your test") ? dialog() : null), { label: "the recipe drawer" });
-  await ui.waitFor(() => d.contains(ui.document.activeElement), { label: "focus moved into the drawer" });
-  // Radix counts the new layer as topmost one render after it mounts; a person is never that quick.
-  await ui.sleep(50);
-  ui.press("Escape");
-  await waitClosed("Esc closes it");
-  await ui.waitFor(() => ui.document.activeElement === ui.getByRole("button", { name: /^Your test:/ }), { label: `focus back on the receipt (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
-  // The filter panel, from the keyboard, the same way.
+  await ui.waitFor(() => ui.location() === SETUP, { label: "Your test" });
+  await focusOn("Your test is ready", "focus on Your test's heading");
+  // The side trip to the list and back, all from the keyboard.
+  const seeList = await ui.waitFor(() => linkNamed(/^See the [\d,]+ questions?/), { label: "See the N questions" });
+  seeList.focus();
+  ui.keyClick(seeList);
+  await ui.waitFor(() => ui.location() === LIST, { label: "the question list" });
+  await focusOn(/^Here are your/, "focus on the list's heading");
+  primary().focus();
+  ui.keyClick(primary());
+  await ui.waitFor(() => ui.location() === SETUP, { label: "Done → Your test" });
+  await focusOn("Your test is ready", "focus back on Your test's heading");
   ui.keyClick(ui.getByRole("button", { name: "Back" }));
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=choose", { label: "Back to step 1" });
-  await ui.waitFor(() => ui.document.activeElement === heading() && heading()?.textContent === "What do you want to practise?", { label: "focus on step 1's heading" });
-  const filters = ui.getByRole("button", { name: /^Filter(s · | by )/ });
+  await focusOn("What do you want to practise?", "focus on step 1's heading");
+  // The filter panel, from the keyboard: Esc gives focus back to its button.
+  const filters = filtersButton();
   filters.focus();
   ui.keyClick(filters);
   const panel = await ui.waitFor(() => (dialog()?.textContent.includes("Where the questions come from") ? dialog() : null), { label: "the filter panel" });
   await ui.waitFor(() => panel.contains(ui.document.activeElement), { label: "focus moved into the panel" });
+  // Radix counts the new layer as topmost one render after it mounts; a person is never that quick.
   await ui.sleep(50);
   ui.press("Escape");
   await waitClosed("Esc closes the panel");
-  await ui.waitFor(() => ui.document.activeElement === ui.getByRole("button", { name: /^Filter(s · | by )/ }), { label: `focus back on Filters (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
+  await ui.waitFor(() => ui.document.activeElement === filtersButton(), { label: `focus back on Filters (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
+  // Start over's question, the same way: Esc leaves everything as it was and gives focus back to Start over.
+  ui.click(tickZone(item(REASONING)));
+  await waitReceipt(`Reasoning · ${qs(N.reasoning)}`);
+  const over = await ui.waitFor(() => ui.queryByRole("button", { name: "Start over" }), { label: "Start over" });
+  over.focus();
+  ui.keyClick(over);
+  const ask = await ui.waitFor(() => ui.document.querySelector('[role="alertdialog"]'), { label: "the Start over question" });
+  await ui.waitFor(() => ask.contains(ui.document.activeElement), { label: "focus moved into the question" });
+  await ui.sleep(50);
+  ui.press("Escape");
+  await waitClosed("Esc closes the question");
+  eq(receipt(), `Reasoning · ${qs(N.reasoning)}`, "nothing was cleared");
+  await ui.waitFor(() => ui.document.activeElement === ui.getByRole("button", { name: "Start over" }), { label: `focus back on Start over (is ${ui.document.activeElement?.outerHTML.slice(0, 80)})` });
 });
 
 console.log("\n[26]– review, run 2");
@@ -667,16 +800,19 @@ await step("[26] a Quick 10 link whose first read fails: Try again still builds 
   assert(!ui.text().includes("Something went wrong"), "the failure line is gone");
 });
 
-await step("[27] a pin outside the picks: the recipe's and step 2's 'Review pins' both open the Pinned list, which labels it", async () => {
+await step("[27] an always-included question outside the topics: Your test says so and its 'See them' opens the Always included list, which labels it; so does the list's own notice", async () => {
   mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`);
   await ui.waitFor(() => item(REASONING), { label: "the tree" });
   ui.click(tickZone(item(REASONING)));
   await waitReceipt(`Reasoning · ${qs(N.reasoning)}`);
-  ui.click(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "step 2" });
+  await toSetup();
+  await openList();
   await pinRow();
   await waitReceipt(/· 1 always included$/);
-  // Swap the subject: the pin stays in the test, outside the picks (UX 4.3, 4.8).
+  ui.click(primary());
+  await ui.waitFor(() => ui.location() === SETUP && heading()?.textContent === "Your test is ready", { label: "Done → Your test" });
+  assert(!ui.text().includes("outside your topics"), "inside the topics: nothing to say");
+  // Swap the subject: the question stays in the test, outside the topics (UX 4.3, 4.8).
   ui.click(ui.getByRole("button", { name: "Back" }));
   await ui.waitFor(() => item(MATHS), { label: "step 1's tree" });
   // Two taps are two tasks in a browser (React renders between them); here they wait for each other.
@@ -684,23 +820,26 @@ await step("[27] a pin outside the picks: the recipe's and step 2's 'Review pins
   await waitReceipt(/^Everything in SSC MTS · /);
   ui.click(tickZone(item(MATHS)));
   await waitReceipt(/^Maths · /);
-  ui.click(ui.getByRole("button", { name: /^Your test:/ }));
-  const d = await ui.waitFor(() => (dialog()?.textContent.includes("1 question you chose to always include is outside your topics. It's still in your test.") ? dialog() : null), {
-    label: "the recipe's pins-outside line",
-  });
-  ui.click(within(d, "button", "See them"));
+  await toSetup();
+  const line = "1 question you chose to always include is outside your topics. It's still in your test.";
+  const topics = await ui.waitFor(() => (block("topics")?.textContent.includes(line) ? block("topics") : null), { label: "Your test's outside-your-topics line" });
+  const seeThem = [...topics.querySelectorAll("a")].find((a) => a.textContent.trim() === "See them");
+  assert(seeThem, "its way to them");
+  ui.click(seeThem);
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions&view=pinned", { label: `?view=pinned (is ${ui.location()})` });
-  await waitClosed("the drawer closed first");
-  await ui.waitFor(() => ui.text().includes("Outside your topics — still in your test"), { label: "the pinned row's label" });
-  // Step 2's own notice, from the All list, goes to the same place.
+  await ui.waitFor(() => ui.text().includes("Outside your topics — still in your test"), { label: "the row's label" });
+  // The list's own notice, from the All list, goes to the same place.
   ui.click(segment("All"));
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "the All list" });
-  const notice = await ui.waitFor(() => within(ui.document, "button", "See them"), { label: "step 2's notice" });
+  await ui.waitFor(() => ui.location() === LIST, { label: "the All list" });
+  const notice = await ui.waitFor(() => within(ui.document, "button", "See them"), { label: "the list's notice" });
   ui.click(notice);
-  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true" && ui.location().endsWith("&view=pinned"), { label: "the Pinned list again" });
+  await ui.waitFor(() => segment("Always included")?.getAttribute("aria-pressed") === "true" && ui.location().endsWith("&view=pinned"), { label: "the Always included list again" });
+  // Done from there is still the way back to Your test.
+  ui.click(primary());
+  await ui.waitFor(() => ui.location() === SETUP && heading()?.textContent === "Your test is ready", { label: `Done → Your test (is ${ui.location()})` });
 });
 
-await step("[28] a topic a filter empties is named once in the recipe, '— none with these filters', each ✕ takes only its own part, and each Undo brings it back", async () => {
+await step("[28] a topic a filter empties is named once, at the foot of the tree, '0 with these filters'; a tap takes only it out, and its Undo — right there — brings it back", async () => {
   const numeric = await world.call("studentA", "custom_test_tree", { p_scope: world.scope({ answer_types: ["numeric"] }) });
   const kept = numeric.nodes.find((x) => x.level === 4 && x.n > 0);
   const keptPath = mtsTree.nodes.find((x) => x.id === kept.id);
@@ -710,11 +849,12 @@ await step("[28] a topic a filter empties is named once in the recipe, '— none
     return at?.name;
   };
   assert(keptPath && subjectOf(keptPath) !== REASONING, `a numeric topic outside Reasoning: ${kept.name}`);
-  // And a topic of the same subject the filter empties: that subject's ✕ must leave it to its own ✕.
+  // And a topic of the same subject the filter empties: taking one emptied topic out must leave the other alone.
   const sibling = mtsTree.nodes.find(
     (x) => x.level === 4 && x.n > 0 && subjectOf(x) === subjectOf(keptPath) && !numeric.nodes.some((y) => y.id === x.id && y.n > 0),
   );
   assert(sibling, "an emptied topic beside the kept one");
+  const keptChapter = mtsTree.nodes.find((x) => x.id === keptPath.parent)?.name;
   mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`);
   const box = await ui.waitFor(() => ui.queryByRole("searchbox", { name: "Search topics" }), { label: "search" });
   await ui.waitFor(() => item(REASONING), { label: "the tree" });
@@ -727,27 +867,41 @@ await step("[28] a topic a filter empties is named once in the recipe, '— none
   ui.type(box, "");
   const panel = await openFilters();
   ui.click(within(panel, "button", /^Numeric\s*·/));
-  await ui.waitFor(() => /Filters · Numeric/.test(ui.text()), { label: "Numeric on" });
+  await ui.waitFor(() => chipNames().includes("Numeric"), { label: "Numeric on, as a chip" });
   await closeDialog();
-  ui.click(ui.getByRole("button", { name: /^Your test:/ }));
-  let d = await ui.waitFor(() => (dialog()?.textContent.includes("Analogy — none with these filters") ? dialog() : null), { label: "the emptied line" });
-  assert(!/›\s*Analogy/.test(d.textContent), `Analogy is not also listed as a part: ${d.textContent}`);
-  const removers = () => [...dialog().querySelectorAll('button[aria-label^="Remove "]')].map((x) => x.getAttribute("aria-label"));
-  eq(removers().filter((l) => l.includes("Analogy")), ["Remove Analogy"], "one ✕ for Analogy");
-  // Each kind of part: its ✕ takes it alone; the stub's Undo puts it back.
-  for (const label of removers()) {
-    d = dialog();
-    const before = removers();
-    ui.click(within(d, "button", label));
-    const stubText = `Removed ${label.slice("Remove ".length)}`;
-    await ui.waitFor(() => dialog()?.textContent.includes(stubText), { label: `the stub '${stubText}'` });
-    eq(removers().length, before.length - 1, `${label} took only itself (left: ${removers().join(" | ")})`);
-    await ui.sleep(700); // a deliberate tap: a stub's Undo ignores one within 400 ms of it being drawn (R3); 700, not 450: on a busy machine the frame it counts from comes late
-    ui.click(within(dialog(), "button", /^Undo/));
-    await ui.waitFor(() => removers().length === before.length, { label: `Undo puts back ${label}` });
+  // The tree the server sends no longer holds the two emptied topics: they sit at its foot, greyed.
+  const emptied = () => items().filter((el) => / 0 with these filters$/.test(el.getAttribute("aria-label") ?? "")).map((el) => el.getAttribute("aria-label").split(",")[0]);
+  await ui.waitFor(() => emptied().length === 2, { label: `the two emptied topics (${emptied().join(" | ")})` });
+  eq([...emptied()].sort(), ["Analogy", sibling.name].sort(), "each emptied topic is named once");
+  // The topic that still has questions is an ordinary row, ticked, in its chapter.
+  ui.click(openZone(item(subjectOf(keptPath))));
+  ui.click(openZone(await ui.waitFor(() => item(keptChapter), { label: `the chapter ${keptChapter}` })));
+  await ui.waitFor(() => item(kept.name), { label: `the row for ${kept.name}` });
+  const keptTicked = () => item(kept.name)?.getAttribute("aria-checked");
+  eq(keptTicked(), "true", `${kept.name} is ticked`);
+  // Each emptied topic: a tap takes it alone; its Undo, in the place the row was, puts it back.
+  const tree = ui.getByRole("tree");
+  for (const name of ["Analogy", sibling.name]) {
+    ui.click(tickZone(item(name)));
+    await ui.waitFor(() => !emptied().includes(name), { label: `${name} taken out` });
+    eq(emptied().length, 1, `${name} took only itself (left: ${emptied().join(" | ")})`);
+    eq(keptTicked(), "true", `and ${kept.name} stays ticked`);
+    const stub = await ui.waitFor(() => [...ui.document.querySelectorAll("[data-paused]")].find((s) => s.textContent.includes(`Removed ${name}`)), { label: `the stub 'Removed ${name}'` });
+    assert(tree.compareDocumentPosition(stub) & 4, "the Undo sits under the tree, where the row was");
+    await ui.sleep(700); // a deliberate tap: a stub's Undo ignores one within 400 ms of it being drawn (R3)
+    ui.click([...stub.querySelectorAll("button")].find((x) => x.textContent.trim() === "Undo"));
+    await ui.waitFor(() => emptied().length === 2, { label: `Undo puts back ${name}` });
   }
-  ui.press("Escape");
-  await waitClosed("the recipe closed");
+  // The filter's chip takes the filter off, and the two topics are ordinary rows again.
+  ui.click(chips().find((c) => c.textContent.trim() === "Numeric"));
+  await ui.waitFor(() => emptied().length === 0 && chipNames().length === 0, { label: "no filter, nothing emptied" });
+  eq(keptTicked(), "true", "the three topics are still ticked");
+  for (const name of ["Analogy", sibling.name]) {
+    ui.type(box, name);
+    const hit = await ui.waitFor(() => ui.document.querySelector(`[role="checkbox"][aria-label^="${name},"]`), { label: `the ${name} hit` });
+    eq(hit.getAttribute("aria-checked"), "true", `${name} is ticked`);
+  }
+  ui.type(box, "");
 });
 
 await step("[29] one question with no topic: 'Everything includes 1 question that has no topic yet.'", async () => {
@@ -764,50 +918,48 @@ await step("[29] one question with no topic: 'Everything includes 1 question tha
 });
 
 console.log("\n[30]– review, run 3");
-await step("[30] the bar's ‹ steps back through history: the phone's own back after it never lands on the step just left", async () => {
+await step("[30] Done and the bar's ‹ step back through history: the phone's own back after them never lands on a screen just left", async () => {
   mount(`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`, { "ct-seen-choose": "1" });
   await ui.waitFor(() => item(REASONING), { label: "the tree" });
   ui.click(tickZone(item(REASONING)));
   await waitReceipt(`Reasoning · ${qs(N.reasoning)}`);
-  ui.click(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "step 2" });
-  await ui.waitFor(() => /^\d+ questions$/.test(receipt()), { label: "step 2 ready" });
-  // Looking at another list on step 2 replaces its entry; ‹ must still know where it came from. The lists are
+  await toSetup();
+  await openList();
+  await ui.waitFor(() => /^\d+ questions$/.test(receipt()), { label: "the list ready" });
+  // Looking at another list replaces the entry; Done must still know where the list was opened from. The lists are
   // offered once something is in them (UX 12 rule 1), so leave one question out first.
   ui.click(await ui.waitFor(() => ui.queryByRole("button", { name: "Leave out question 1" }), { label: "row 1" }));
   await ui.waitFor(() => segment("Left out"), { label: "the lists, once one is left out" });
   ui.click(segment("Left out"));
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions&view=removed", { label: "?view=removed" });
   ui.click(segment("All"));
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "All again" });
+  await ui.waitFor(() => ui.location() === LIST, { label: "All again" });
+  // Done, then ‹: the list → Your test → Topics.
   ui.click(primary());
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=setup", { label: "step 3" });
-  await ui.waitFor(() => primaryText() === "Start test", { label: "step 3 ready" });
-  // ‹ twice: Set up → Questions → Choose.
-  ui.click(ui.getByRole("button", { name: "Back" }));
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: "‹ to step 2" });
-  await ui.waitFor(() => heading()?.textContent.startsWith("Here are your"), { label: "step 2's heading" });
+  await ui.waitFor(() => ui.location() === SETUP, { label: "Done to Your test" });
+  await ui.waitFor(() => primaryText() === "Start test", { label: "Your test ready" });
+  await ui.waitFor(() => /1 left out/.test(block("topics")?.textContent ?? ""), { label: "Your test counts the question left out" });
   ui.click(ui.getByRole("button", { name: "Back" }));
   await ui.waitFor(() => ui.location() === "/custom-tests/new?step=choose", { label: "‹ to step 1" });
-  // The phone's back now leaves the builder's start, not a step already left behind.
+  // The phone's back now leaves the builder's start, not a screen already left behind.
   ui.navigate(-1);
   await ui.sleep(300);
-  assert(ui.location() !== "/custom-tests/new?step=setup" && ui.location() !== "/custom-tests/new?step=questions", `the phone's back after ‹ ‹ went forward to ${ui.location()}`);
+  assert(ui.location() !== SETUP && !ui.location().startsWith(LIST), `the phone's back after Done and ‹ went forward to ${ui.location()}`);
   eq(ui.location(), "/custom-tests/new?step=choose", "the builder's first entry (nothing behind it in this router)");
-  // And Forward retraces the steps, ticks intact.
+  // And Forward retraces the steps, choices intact.
   ui.navigate(1);
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=questions", { label: `forward to step 2 (is ${ui.location()})` });
-  await waitReceipt(/^\d+ questions · 1 left out$/, "the picks survived");
+  await ui.waitFor(() => ui.location() === SETUP, { label: `forward to Your test (is ${ui.location()})` });
+  await ui.waitFor(() => /1 left out/.test(block("topics")?.textContent ?? ""), { label: "the choices survived" });
   ui.navigate(1);
-  await ui.waitFor(() => ui.location() === "/custom-tests/new?step=setup", { label: `forward to step 3 (is ${ui.location()})` });
+  await ui.waitFor(() => ui.location() === LIST, { label: `forward to the list (is ${ui.location()})` });
+  await waitReceipt(/^\d+ questions · 1 left out$/, "and the list still has it left out");
 });
 
-await step("[31] before the first tree the rail's recipe holds its place: never 'Everything in SSC MTS · 0' or '0 Q'", async () => {
-  // A fresh draft on step 1, then a ticked one restored on step 3, each with the tree held.
-  const seen = [];
+await step("[31] one column at every width (no side rail), and before the first tree neither step claims the picks or a count of 0", async () => {
+  // A fresh draft on step 1, then a ticked one restored on Your test, each at 1280 px with the tree held.
   for (const [url, storage] of [
     [`/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`, { "ct-seen-choose": "1" }],
-    ["/custom-tests/new?step=setup", null],
+    [SETUP, null],
   ]) {
     let stored = storage;
     if (!stored) {
@@ -821,31 +973,26 @@ await step("[31] before the first tree the rail's recipe holds its place: never 
       // A fresh client cache, so the tree is not already there.
     }
     const hold = A.hold("custom_test_tree");
-    let rail;
     try {
+      // One screen at a time: the bar looked up below must be this mount's, not the last step's.
+      ui?.unmount();
       ui = mountScreen(bundle, { supabase: A, url, routes: { "/custom-tests/new": "Builder" }, storage: stored, width: 1280 });
-      rail = await ui.waitFor(() => ui.document.querySelector('aside[aria-label="Your test"]'), { label: "the 1280 rail" });
-      await ui.waitFor(() => rail.querySelector('[data-testid="recipe-topics-loading"]'), { label: `the Topics placeholder (${rail.textContent})` });
+      const body = await ui.waitFor(() => (ui.document.querySelector("[data-builder-body] .animate-pulse") ? ui.document.querySelector("[data-builder-body]") : null), { label: "the step's skeleton at 1280" });
       await ui.sleep(300);
-      seen.push(rail.textContent);
-      assert(!/· 0\b/.test(rail.textContent) && !/\b0 Q\b/.test(rail.textContent), `no zero before the tree: ${rail.textContent}`);
-      assert(!rail.textContent.includes("Everything in"), `no claim about the picks before the tree: ${rail.textContent}`);
+      assert(!ui.document.querySelector("aside"), "no side rail: the step is one column at every width");
+      assert(!/· 0\b/.test(body.textContent) && !/\b0 Q\b/.test(body.textContent) && !/\b0 questions/.test(body.textContent), `no zero before the tree: ${body.textContent}`);
+      assert(!body.textContent.includes("Everything in"), `no claim about the picks before the tree: ${body.textContent}`);
+      assert(!primary() && !receiptEl(), "and the bar shimmers: no receipt, no button");
     } finally {
       hold.release();
     }
-    await ui.waitFor(() => !rail.querySelector('[data-testid="recipe-topics-loading"]'), { label: "the placeholder goes" });
+    await ui.waitFor(() => receiptEl(), { label: "the bar, once the tree is in" });
   }
-  // The count on its own muted line under the name (lead (a)): a long subject no longer wraps as
-  // "… Problem / Solving · 28 questions".
-  const countUnder = (name) => {
-    const p = [...ui.document.querySelectorAll('aside[aria-label="Your test"] p')].find((e) => e.textContent.trim() === name);
-    const count = p?.nextElementSibling;
-    return count && count.tagName === "P" && /^\d+ questions?$/.test(count.textContent.trim()) && /text-muted-foreground/.test(count.className) ? count : null;
-  };
-  await ui.waitFor(() => countUnder("Reasoning Ability and Problem Solving"), { label: "the pick, and its count on its own line once the tree is in" });
-  ui.unmount();
-  ui = mountScreen(bundle, { supabase: A, url: `/custom-tests/new?step=choose&category=${encodeURIComponent(MTS)}`, routes: { "/custom-tests/new": "Builder" }, storage: { "ct-seen-choose": "1" }, width: 1280 });
-  await ui.waitFor(() => countUnder("Everything in SSC MTS"), { label: "and so is the whole exam's" });
+  // Your test, the tree in: the Topics card names the pick, in one column, with no rail beside it.
+  await ui.waitFor(() => block("topics")?.textContent.includes(REASONING), { label: "the Topics card names the pick" });
+  assert(!ui.document.querySelector("aside"), "still no rail at 1280 px");
+  const column = ui.document.querySelector("[data-builder-body] > div");
+  assert(/max-w-\[720px\]/.test(column.className), `the step is one readable column: ${column.className}`);
 });
 
 await step("[16] the surfaces the first pictures showed broken, held by the source", async () => {

@@ -213,7 +213,9 @@ export function testBar(input: CtBarInput): CtBar {
         input.counting ? { ...b, receipt: `${b.receipt} · counting…`, tone: "counting" } : b;
 
     if (input.step === "choose") {
-        const next = primary(`See ${plural(input.drawable, "question", "questions")} →`, "next");
+        // The next screen is the test itself, already set up: the receipt above the
+        // button says what is carried over, the button only moves on.
+        const next = primary("Continue →", "next");
         if (input.thin) {
             const label = input.parts.length ? joinParts(input.parts) : input.categoryLabel;
             return counting(bar(`${label} · only ${plural(input.drawable, "question", "questions")}`, next, { tone: "thin" }));
@@ -229,7 +231,9 @@ export function testBar(input: CtBarInput): CtBar {
         const bits = [plural(input.drawable, "question", "questions")];
         if (input.pins) bits.push(`${fmtInt(input.pins)} always included`);
         if (input.removed) bits.push(`${fmtInt(input.removed)} left out`);
-        return counting(bar(bits.join(" · ") + filtersSuffix(input.filters), primary(`Set up ${plural(input.n, "question", "questions")} →`, "next")));
+        // The list is a side trip from "Your test": every tap on it has already
+        // been applied, so the way back is simply "Done".
+        return counting(bar(bits.join(" · ") + filtersSuffix(input.filters), primary("Done", "next")));
     }
 
     // Set up.
@@ -318,9 +322,13 @@ export function mistakesCardLine(wrong: number, testName: string, submittedAt: s
     return `${fmtInt(wrong)} wrong in ${testName} (${fmtDayMonth(submittedAt)})`;
 }
 
-/** "Picked up where you left off: Reasoning, 25 Q." */
-export function restoredLine(parts: string[], categoryLabel: string, n: number): string {
-    return `Picked up where you left off: ${parts.length ? joinParts(parts) : categoryLabel}, ${fmtInt(n)} Q.`;
+/**
+ * "Picked up where you left off: Reasoning." What was picked, and no number: the bar right under it counts
+ * ("Reasoning · 28 questions" on Topics, "25 questions · 25 min" on Your test), and a "25 Q" here — the test's
+ * size — read as a second, different count of the same topic.
+ */
+export function restoredLine(parts: string[], categoryLabel: string): string {
+    return `Picked up where you left off: ${parts.length ? joinParts(parts) : categoryLabel}.`;
 }
 
 /**

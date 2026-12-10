@@ -2,11 +2,14 @@
  * custom-tests-hub.test.mjs — the custom-test hub (/custom-tests) and the way
  * into it from the Exam Library, against the REAL SQL.
  *
- *   [1]  first visit, several exams: the fact card's numbers are the bank's,
- *        Build a test goes to the exam step, ①②③ show, Quick 10 and the
- *        subject rows are the tree's and link to the builder on Set up
- *   [2]  one exam: "{q} questions from {p} SSC MTS papers", "START FAST · SSC
- *        MTS", Build a test goes straight to choose
+ *   [1]  first visit, several exams: one heading, one line and the bank's
+ *        numbers as a quiet fact (no badge, no boxed card, no numbered steps to
+ *        read first); Build a test asks "which exam?" once — an exam already
+ *        said (the chip, or the one remembered) goes straight to its topics;
+ *        Quick 10 and the subject rows are the tree's and link to the builder
+ *        on Set up
+ *   [2]  one exam: "{q} questions from {p} SSC MTS papers", "READY-MADE TESTS ·
+ *        SSC MTS", Build a test goes straight to choose
  *   [3]  a saved, untaken test: its card, "My custom tests · 1", Start opens a
  *        sitting (the database then holds it)
  *   [4]  an open timed sitting: Continue with the answered count and the time left
@@ -122,14 +125,16 @@ const BANNED = /\b(recipe|pinned?|scope|bank|sitting|draw|facet|node|unassigned|
 const banned = () => ui.text().match(BANNED)?.[0];
 const linkNamed = (name) => ui.getAllByRole("link").find((a) => (name instanceof RegExp ? name.test(a.textContent) : a.textContent.includes(name)));
 const before = (a, b) => !!(a.compareDocumentPosition(b) & 4); // b follows a
-const ready = () => ui.waitFor(() => ui.text().includes("Practise exactly what you need"), { label: "the start block", timeout: 8000 });
+const ready = () => ui.waitFor(() => ui.text().includes("Start a new test"), { label: "the start block", timeout: 8000 });
+/** What the old start block made a student read before the button; none of it comes back. */
+const OLD_START = ["Practise exactly what you need", "BUILD YOUR OWN", "Build your own", "Choose what to practise", "See the questions", "Set it up and start"];
 
 // The settings row as the migration left it, to put back after [13] and [14].
 const [settingsRow] = await world.sql("select value from public.app_settings where key = 'custom_tests'");
 assert(settingsRow, "the migration inserts the custom_tests settings row");
 
 console.log("\n[1] first visit, several exams");
-await step("the fact card reads the bank's numbers; Build a test → the exam step; ①②③ show", async () => {
+await step("the start block: one heading, one line, the bank's numbers, the button; Build a test → the exam step; nothing to read first", async () => {
   mountHub("studentA");
   await ready();
   const q = Object.values(world.counts.categories).reduce((t, n) => t + n, 0);
@@ -138,9 +143,19 @@ await step("the fact card reads the bank's numbers; Build a test → the exam st
   const p = cats.reduce((t, c) => t + c.papers, 0);
   eq(cats.length, 3, "the seeded bank has three exams");
   const fact = `${fmt(q)} questions from ${p} papers in 3 exams`;
-  assert(ui.text().includes(fact), `fact card "${fact}"; page: ${ui.text().slice(0, 400)}`);
-  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "exam", category: MTS }), "Build a test link");
-  for (const s of ["Choose what to practise", "See the questions", "Set it up and start"]) assert(ui.text().includes(s), `step "${s}"`);
+  const factLine = ui.document.querySelector("[data-hub-fact]");
+  eq(factLine?.textContent.replace(/\s+/g, " ").trim(), fact, "the fact line reads the bank's numbers");
+  eq(factLine.tagName, "P", "a line to read, not a card to look at");
+  const heading = ui.getByRole("heading", { name: "Start a new test" });
+  eq(heading.id, "ct-hub-heading", "the block is named by its heading");
+  assert(ui.text().includes("Pick the topics, how many questions and how long."), "the one line that says what building is");
+  const build = linkNamed("Build a test");
+  eq(hrefOf(build), ctRoutes.builder({ step: "exam", category: MTS }), "Build a test link: several exams and none said yet, so the exam is asked");
+  // Top to bottom: heading, the fact, the button, then the ready-made tests.
+  await ui.waitFor(() => linkNamed("Quick 10"), { label: "Quick 10" });
+  assert(before(heading, factLine) && before(factLine, build) && before(build, linkNamed("Quick 10")), "heading → fact → Build a test → ready-made tests");
+  for (const s of OLD_START) assert(!ui.text().includes(s), `nothing to read before the button: "${s}"`);
+  assert(!/[①②③]/.test(ui.text()), "no numbered steps");
   assert(ui.text().includes("No ranks, no marks — just right and wrong."), "the closing line");
   assert(!ui.text().includes("My custom tests"), "no list on a first visit");
 });
@@ -189,7 +204,30 @@ await step("a remembered exam (ct-hub-cat) drives the chip and the rows", async 
   await ready();
   await ui.waitFor(() => ui.queryByRole("button", { name: /Exam: SSC CGL/ }), { label: "CGL chip" });
   eq(hrefOf(linkNamed("Quick 10")), ctRoutes.builder({ step: "setup", quick: "quick10", category: world.ids.categories.cgl }), "Quick 10 for CGL");
-  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "exam", category: world.ids.categories.cgl }), "Build carries the chip's exam");
+  // "Which exam?" is asked once: this student has said, so Build goes straight to that exam's topics.
+  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "choose", category: world.ids.categories.cgl }), "Build goes straight to the remembered exam's topics");
+});
+
+await step("an exam that is no longer in the bank is not 'already said': Build asks again", async () => {
+  mountHub("studentA", { storage: { "ct-hub-cat": "an-exam-that-was-removed" } });
+  await ready();
+  await ui.waitFor(() => ui.queryByRole("button", { name: /Exam: SSC MTS/ }), { label: "the default exam's chip" });
+  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "exam", category: MTS }), "Build asks which exam");
+});
+
+await step("the exam said in the chip is remembered, and Build then skips the exam step", async () => {
+  mountHub("studentA", { width: 1280 });
+  await ready();
+  const chip = await ui.waitFor(() => ui.queryByRole("button", { name: /Exam: SSC MTS/ }), { label: "the chip" });
+  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "exam", category: MTS }), "before: the exam is asked");
+  ui.click(chip);
+  const dialog = await ui.waitFor(() => ui.document.querySelector('[role="dialog"]'), { label: "Which exam?" });
+  assert(dialog.textContent.includes("Which exam?"), "the picker's title");
+  const row = await ui.waitFor(() => [...dialog.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith("SSC CGL")), { label: "the SSC CGL row" });
+  ui.click(row);
+  await ui.waitFor(() => ui.queryByRole("button", { name: /Exam: SSC CGL/ }), { label: "the chip follows" });
+  eq(hrefOf(linkNamed("Build a test")), ctRoutes.builder({ step: "choose", category: world.ids.categories.cgl }), "after: straight to SSC CGL's topics");
+  eq(ui.document.defaultView.localStorage.getItem("ct-hub-cat"), world.ids.categories.cgl, "and the next visit remembers it");
 });
 
 console.log("\n[2] one exam");
@@ -217,7 +255,7 @@ const t1 = await world.call("studentA", "custom_test_create", {
 });
 assert(t1.ok, `create: ${JSON.stringify(t1)}`);
 
-await step("a saved test: its card, the count, no ①②③; Start opens a sitting", async () => {
+await step("a saved test: its card, the count, the same start block as a first visit; Start opens a sitting", async () => {
   mountHub("studentA");
   await ready();
   await ui.waitFor(() => ui.text().includes("My custom tests · 1"), { label: "My custom tests · 1" });
@@ -225,8 +263,10 @@ await step("a saved test: its card, the count, no ①②③; Start opens a sitti
   // The test page's own words (section 12 rule 2): "Exam mode", "Start test".
   assert(ui.text().includes("Exam mode · 5 min · Not taken"), `the meta line; page: ${ui.text()}`);
   assert(!banned(), `no word of ours with a saved test: "${banned()}"`);
-  assert(!ui.text().includes("Choose what to practise"), "no ①②③ once a test exists");
-  const startBlock = ui.getByRole("heading", { name: "Practise exactly what you need" });
+  // The start block does not change between a first visit and a later one.
+  assert(ui.text().includes("Pick the topics, how many questions and how long."), "the same one line");
+  for (const s of OLD_START) assert(!ui.text().includes(s), `still nothing to read first: "${s}"`);
+  const startBlock = ui.getByRole("heading", { name: "Start a new test" });
   const list = ui.getByRole("heading", { name: /My custom tests/ });
   assert(before(startBlock, list), "the list comes after the start block");
 
@@ -251,7 +291,7 @@ await step("an open timed sitting: Continue with how far it got and the time lef
   assert(before(ui.getByText(/^[45]:\d\d left$/), ui.getByText(/^0 of 5 answered$/)), "time left comes before the progress");
   assert(ui.getByRole("button", { name: "Resume" }), "Resume");
   const cont = ui.getByText("CONTINUE");
-  assert(before(cont, ui.getByRole("heading", { name: "Practise exactly what you need" })), "Continue sits above the start block");
+  assert(before(cont, ui.getByRole("heading", { name: "Start a new test" })), "Continue sits above the start block");
 });
 
 await step("Continue on a phone whose clock is 5 minutes behind the server's: the time left is the server's", async () => {
@@ -292,7 +332,7 @@ await step("a submitted sitting with wrong answers: Your mistakes above the star
   await ui.waitFor(() => ui.text().includes("YOUR MISTAKES"), { label: "YOUR MISTAKES" });
   assert(ui.text().includes("2 wrong in SSC MTS · Hub check · 5 Q ("), "the mistakes line");
   const practise = ui.getByRole("button", { name: "Practise my 2 wrong" });
-  assert(before(practise, ui.getByRole("heading", { name: "Practise exactly what you need" })), "Your mistakes sits above the start block");
+  assert(before(practise, ui.getByRole("heading", { name: "Start a new test" })), "Your mistakes sits above the start block");
   assert(!ui.text().includes("CONTINUE"), "no open sitting, no Continue");
   // One sentence with its unit, not three bare numbers behind marks (section 12 rule 5).
   assert(/Last try: 1 of 5[ \u00a0]correct · (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}/.test(ui.text()) && ui.text().includes("taken once"), `the card's last line: ${ui.text()}`);

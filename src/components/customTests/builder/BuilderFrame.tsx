@@ -3,15 +3,19 @@
  * in ExamIntro's look: the brand gradient strip, a header that stays put, a
  * scrolling body, and the pinned bar.
  *
- *   ✕  (SSC MTS ▾)            Step 1 of 3 · Choose
- *   ▬▬▬▬▬▬▬▬▬▬▬  ▭▭▭▭▭▭▭▭▭▭▭  ▭▭▭▭▭▭▭▭▭▭▭        progress, a nav
+ *   ✕  (SSC MTS ▾)            Step 1 of 2 · Topics
+ *   ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬  ▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭▭          progress, a nav
  *   … the step …                                 scrolls
  *   ▓ receipt / Back / primary ▓                 pinned (TestBar)
  *
+ * Two steps, the same at every width: Topics, then Your test. The exam screen
+ * (only when the bank holds several exams) is the first screen of step 1, and
+ * the question list is a side trip from step 2, so both keep their step's
+ * number and only the name beside it changes.
+ *
  * The bar is outside the scrolling body (a flex column, as ExamIntro does it),
  * so the body always ends exactly where the bar begins and nothing hides
- * behind it. From 1280 px the bar gives way to a 360 px rail on the right,
- * "Your test", holding the recipe, Back and the primary.
+ * behind it.
  *
  * A step change slides the new body in 24 px and fades it, 200 ms (from the
  * right going forward, from the left going back; an opacity swap under
@@ -43,11 +47,14 @@ import { cn } from "@/lib/utils";
 import { ReceiptAnnouncer } from "@/components/customTests/builder/TestBar";
 import type { CtStep } from "@/lib/customTests/routes";
 
-const STEP_NAMES = ["Choose", "Questions", "Set up"] as const;
+/** The two numbered steps, as the progress nav reads them out. */
+const STEP_NAMES = ["Topics", "Your test"] as const;
+/** What the header calls the screen that is up, beside "Step n of 2". */
+const SCREEN_NAMES: Record<CtStep, string> = { exam: "Exam", choose: "Topics", questions: "Questions", setup: "Your test" };
 
-/** Exam and Choose are both step 1: the exam step is the first screen of "Choose". */
-function stepNumber(step: CtStep): 1 | 2 | 3 {
-    return step === "questions" ? 2 : step === "setup" ? 3 : 1;
+/** Exam and Topics are step 1; Your test and its question list are step 2. */
+function stepNumber(step: CtStep): 1 | 2 {
+    return step === "questions" || step === "setup" ? 2 : 1;
 }
 
 export type BuilderFrameProps = {
@@ -58,20 +65,16 @@ export type BuilderFrameProps = {
     /** The draft holds choices worth asking about before leaving. */
     dirty: boolean;
     onLeave: () => void;
-    /** From 1280 px: the rail replaces the bar. */
-    wide: boolean;
     /** Above the step: the restored-draft line, notices about what changed. */
     top?: ReactNode;
     children: ReactNode;
-    /** The pinned area below 1280 px: notices above the bar, then the bar. */
+    /** The pinned bar. */
     footer: ReactNode;
-    /** The 1280 rail's content. */
-    rail: ReactNode;
     /** What the receipt says, announced 600 ms after it settles. */
     receipt: string;
 };
 
-const BuilderFrame = ({ step, direction, examChip, dirty, onLeave, wide, top, children, footer, rail, receipt }: BuilderFrameProps) => {
+const BuilderFrame = ({ step, direction, examChip, dirty, onLeave, top, children, footer, receipt }: BuilderFrameProps) => {
     const [asking, setAsking] = useState(false);
     const bodyRef = useRef<HTMLDivElement>(null);
     const firstStep = useRef(true);
@@ -150,7 +153,7 @@ const BuilderFrame = ({ step, direction, examChip, dirty, onLeave, wide, top, ch
                         <span className="min-w-0 px-1 text-sm font-semibold text-foreground">{examChip.label}</span>
                     )}
                     <span className="ml-auto shrink-0 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                        Step {n} of 3<span className="hidden min-[400px]:inline"> · {STEP_NAMES[n - 1]}</span>
+                        Step {n} of 2<span className="hidden min-[400px]:inline"> · {SCREEN_NAMES[step]}</span>
                     </span>
                 </div>
                 <nav aria-label="Steps" className="mx-auto w-full max-w-7xl pb-3">
@@ -172,8 +175,8 @@ const BuilderFrame = ({ step, direction, examChip, dirty, onLeave, wide, top, ch
             </header>
 
             <div className="flex min-h-0 flex-1">
-                <div ref={bodyRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-                    <div className="mx-auto w-full max-w-[720px] px-4 pb-8 pt-5 md:max-w-[640px] xl:max-w-[720px]">
+                <div ref={bodyRef} data-builder-body="" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+                    <div className="mx-auto w-full max-w-[720px] px-4 pb-8 pt-5">
                         {top && <div className="mb-4 space-y-2">{top}</div>}
                         <div
                             key={step}
@@ -187,14 +190,9 @@ const BuilderFrame = ({ step, direction, examChip, dirty, onLeave, wide, top, ch
                         </div>
                     </div>
                 </div>
-                {wide && (
-                    <aside aria-label="Your test" className="flex w-[360px] shrink-0 flex-col border-l border-border/60 bg-background/60">
-                        {rail}
-                    </aside>
-                )}
             </div>
 
-            {!wide && footer}
+            {footer}
 
             <ReceiptAnnouncer text={receipt} />
 

@@ -15,10 +15,11 @@
  *   [2] "Practise my 2 wrong" → the drawer → Start → the practice runner: one
  *       checked right, one checked wrong → Submit → the result
  *   [3] My custom tests → the hub lists both tests with their last results
- *   [4] the full wizard: Build a test → SSC MTS → tick Analogy and Percentage →
- *       a year filter → the list: one pin, one removal → Set up: a section per
- *       subject, a clock per section → Start → finish section 1 → section 2 →
- *       Submit → the result
+ *   [4] the full builder, two steps: Build a test → SSC MTS → tick Analogy and
+ *       Percentage → a year filter (its chip) → Continue → Your test → the
+ *       question list, a side trip: one always included, one left out → Done →
+ *       More options: a section per subject, a clock per section → Start →
+ *       finish section 1 → section 2 → Submit → the result
  *   [5] Share on that result → Copy link
  *   [6] studentB opens the link → Add to my tests & start → takes the copy →
  *       the result
@@ -26,7 +27,8 @@
  *       graded sittings for A, one copy and one sitting for B, every number as
  *       shown; the mock tables (attempts, responses) untouched; and B can
  *       read nothing of A's, through any function or table
- *   [8] sections shaped by hand (UX 11): three subjects ticked → sections on →
+ *   [8] sections shaped by hand (UX 11): three subjects ticked → Continue →
+ *       Your test → More options → sections on →
  *       Reasoning moved into Maths → Synonyms moved to a new section → that
  *       section moved up → a timer each → Start → the runner's sections in that
  *       order → finish sections 1 and 2 → Submit → By section names them in the
@@ -137,6 +139,12 @@ const item = (name) => items().find((el) => (el.getAttribute("aria-label") ?? ""
 const tickZone = (el) => el.querySelector('[data-part="tick"]');
 const openZone = (el) => el.querySelector('[data-part="open"]');
 const listRows = () => [...ui.document.querySelectorAll('ol[aria-label="Questions"] > li[data-qid]')];
+/** Your test keeps what few change (sections, the name) under "More options": a student opens it first. */
+async function openMoreOptions() {
+  const more = await ui.waitFor(() => ui.document.querySelector('[data-block="more"] button[aria-expanded]'), { label: "More options" });
+  if (more.getAttribute("aria-expanded") !== "true") ui.click(more);
+  await ui.waitFor(() => more.getAttribute("aria-expanded") === "true", { label: "More options open" });
+}
 
 async function waitPrimary(text, label) {
   return ui.waitFor(() => (primaryText() === text && !primary().disabled ? primary() : null), { label: `${label}: the bar's "${text}" (is "${primaryText()}")`, timeout: 10000 });
@@ -234,7 +242,7 @@ console.log("\ncustom-tests-journey.test.mjs\n");
 // ─── [1] Start fast ─────────────────────────────────────────────────────────
 await leg("[1] studentA: the hub's Reasoning row, Set up, Start test, 3 right and 2 wrong, Submit, the result's three numbers", async () => {
   ui = mountScreen(bundle, { supabase: A, url: ctRoutes.hub(), routes: ROUTES, width: 360 });
-  await ui.waitFor(() => ui.text().includes("Practise exactly what you need"), { label: "the hub", timeout: 10000 });
+  await ui.waitFor(() => ui.text().includes("Start a new test"), { label: "the hub", timeout: 10000 });
   const row = await ui.waitFor(() => linkNamed(REASONING), { label: "the Reasoning row", timeout: 10000 });
   // The row says the test it makes (easy-hub, UX 12 rule 5): 25 questions, or all there are.
   assert(row.textContent.replace(/\s/g, " ").includes(qs(Math.min(25, REASONING_N))), `the row says its ${Math.min(25, REASONING_N)}-question test: ${row.textContent}`);
@@ -328,18 +336,28 @@ await leg("[4] the wizard: two topics, a year filter, one pin, one removal, a se
   ui.click(openZone(await ui.waitFor(() => item("Arithmetic"), { label: "Maths' chapters" })));
   ui.click(tickZone(await ui.waitFor(() => item("Percentage"), { label: "Percentage" })));
   const picked = nOf(mtsTree, "Analogy", 4) + nOf(mtsTree, "Percentage", 4);
-  await ui.waitFor(() => primaryText() === `See ${qs(picked)} →`, { label: `See ${picked} (is "${primaryText()}")` });
+  // The receipt carries the count; the button only moves on.
+  await ui.waitFor(() => new RegExp(` · (only )?${qs(picked)}$`).test(receipt()) && primaryText() === "Continue →", { label: `the receipt counts the two topics: ${picked} (is "${receipt()}", "${primaryText()}")` });
 
-  ui.click(ui.getByRole("button", { name: /^Filter(s · | by )/ }));
+  ui.click(ui.getByRole("button", { name: /^Filters(:|,) / }));
   const panel = await ui.waitFor(() => (dialog()?.textContent.includes("Where the questions come from") ? dialog() : null), { label: "the filter panel" });
   ui.click(await ui.waitFor(() => within(panel, /^2024\s*·/), { label: "the 2024 chip" }));
-  ui.click(await ui.waitFor(() => within(panel, `Show ${qs(PICKED_2024)}`), { label: `Show ${PICKED_2024}` }));
+  ui.click(await ui.waitFor(() => within(panel, `Done · ${qs(PICKED_2024)}`), { label: `Done · ${PICKED_2024}` }));
   await ui.waitFor(() => {
     ui.finishExitAnimations();
     return !dialog();
   }, { label: "the panel closed" });
-  ui.click(await waitPrimary(`See ${qs(PICKED_2024)} →`, "the picks with 2024"));
+  // A count this small is called out ("only 6 questions") and the page names the filter beside it.
+  await ui.waitFor(() => new RegExp(` · (only ${qs(PICKED_2024)}|${qs(PICKED_2024)} · 1 filter)$`).test(receipt()), { label: `the receipt with 2024 (is "${receipt()}")` });
+  // The filter that is on is named under the search row, as a chip.
+  eq([...ui.document.querySelectorAll('ul[aria-label="Filters that are on"] button')].map((c) => c.textContent.trim()), ["Year 2024"], "the filter's chip");
+  // Two steps: Topics, then Your test — already set up, nothing in between.
+  ui.click(await waitPrimary("Continue →", "the picks with 2024"));
+  await ui.waitFor(() => heading() === "Your test is ready", { label: "Your test", timeout: 10000 });
+  await ui.waitFor(() => new RegExp(`of ${PICKED_2024}\\savailable`).test(ui.text()), { label: `of ${PICKED_2024} available` });
 
+  // The question list is a side trip from Your test: look, always include one, leave one out, Done.
+  ui.click(await ui.waitFor(() => linkNamed(new RegExp(`^See the ${PICKED_2024} questions?`)), { label: `See the ${PICKED_2024} questions` }));
   await ui.waitFor(() => listRows().length === PICKED_2024, { label: `the list of ${PICKED_2024}`, timeout: 10000 });
   const pinned = listRows()[0].dataset.qid;
   const removed = listRows()[1].dataset.qid;
@@ -348,10 +366,12 @@ await leg("[4] the wizard: two topics, a year filter, one pin, one removal, a se
   ui.click(ui.getByRole("button", { name: "Leave out question 2" }));
   await ui.waitFor(() => /Left out\s1/.test(ui.text()), { label: "left out" });
   const drawable = PICKED_2024 - 1;
-  ui.click(await ui.waitFor(() => (/^Set up \d+ questions? →$/.test(primaryText()) && !primary().disabled ? primary() : null), { label: `Set up (is "${primaryText()}")` }));
+  ui.click(await waitPrimary("Done", "the list"));
 
-  await ui.waitFor(() => heading() === "Your test is ready", { label: "Set up", timeout: 10000 });
+  await ui.waitFor(() => heading() === "Your test is ready", { label: "back on Your test", timeout: 10000 });
   await ui.waitFor(() => new RegExp(`of ${drawable}\\savailable`).test(ui.text()), { label: `of ${drawable} available` });
+  assert(/1 always included · 1 left out/.test(ui.text()), `Your test counts what was done in the list: ${ui.text().slice(0, 500)}`);
+  await openMoreOptions();
   ui.click(await ui.waitFor(() => ui.queryByRole("switch"), { label: "the sections switch" }));
   await ui.waitFor(() => ui.getAllByRole("spinbutton").filter((s) => /^Questions in /.test(s.getAttribute("aria-label"))).length === 2, { label: "a section per subject" });
   ui.click(ui.getByRole("radio", { name: "One for each section" }));
@@ -496,9 +516,11 @@ await leg("[8] sections shaped by hand: three subjects, two merged by Move, a to
     await ui.waitFor(() => receipt() !== before, { label: `${name} ticked` });
   }
   const picked = [MATHS, REASONING, ENGLISH].reduce((t, name) => t + nOf(mtsTree, name, 2), 0);
-  ui.click(await waitPrimary(`See ${qs(picked)} →`, "three subjects"));
-  ui.click(await ui.waitFor(() => (/^Set up \d+ questions? →$/.test(primaryText()) && !primary().disabled ? primary() : null), { label: `Set up (is "${primaryText()}")`, timeout: 10000 }));
-  await ui.waitFor(() => heading() === "Your test is ready", { label: "Set up", timeout: 10000 });
+  await ui.waitFor(() => receipt().endsWith(` · ${qs(picked)}`), { label: `the receipt counts the three subjects: ${picked} (is "${receipt()}")` });
+  // Two steps: Topics, then Your test. No screen in between.
+  ui.click(await waitPrimary("Continue →", "three subjects"));
+  await ui.waitFor(() => heading() === "Your test is ready", { label: "Your test", timeout: 10000 });
+  assert(ui.text().includes("Step 2 of 2"), "Your test is step 2 of 2");
 
   // The editor, read as the student reads it.
   const cards = () => [...ui.document.querySelectorAll('ol[aria-label="Sections"] > li[data-card]')];
@@ -523,6 +545,7 @@ await leg("[8] sections shaped by hand: three subjects, two merged by Move, a to
     ui.click(b);
   };
 
+  await openMoreOptions();
   ui.click(await ui.waitFor(() => (ui.queryByRole("switch") && !ui.getByRole("switch").disabled ? ui.getByRole("switch") : null), { label: "the sections switch" }));
   await ui.waitFor(() => cards().length === 3, { label: "one section per subject" });
   eq(cardNames(), [ENGLISH, MATHS, REASONING], "the app's division first, in the tree's order");

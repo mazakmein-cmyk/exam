@@ -153,6 +153,14 @@ const testRow = (id) => one("select * from public.custom_tests where id = $1", [
 
 /** The visible dialog (Radix portals it to the body). */
 const dialog = (ui) => ui.document.querySelector('[role="dialog"], [role="alertdialog"]');
+/** The Time control's one row of choices in the open dialog, the one that is on in [brackets]. */
+const timeRow = (ui) =>
+  [...dialog(ui).querySelectorAll("[data-time-choices] label")]
+    .map((l) => {
+      const words = l.textContent.replace(/\s+/g, " ").trim();
+      return l.hasAttribute("data-on") ? `[${words}]` : words;
+    })
+    .join(" | ");
 function within(ui, root, role, name) {
   const hit = ui.getAllByRole(role, { name }).find((el) => root.contains(el));
   if (!hit) throw new Error(`no ${role} named ${name} inside the dialog; buttons: ${JSON.stringify(ui.buttons())}`);
@@ -364,7 +372,8 @@ await step("Change mode or time: Practice and no timer, then a clock of the stud
   await ui.waitFor(() => dialog(ui)?.textContent.includes("Exam mode"), { label: "the dialog" });
   assert(!dialog(ui).textContent.includes("Timer"), "one section: no clock per section to offer");
   assert(!dialog(ui).textContent.includes("Section timing"), "and never the old words");
-  assert(dialog(ui).textContent.replace(/ /g, " ").includes("10 min · suggested"), `a whole-test clock that matches the suggestion: ${JSON.stringify(dialog(ui).textContent)}`);
+  eq(timeRow(ui), "[10 minsuggested] | Set my own | No timer", "a whole-test clock that matches the suggestion: one row of three, the suggestion on");
+  assert(dialog(ui).textContent.includes("About 1 min a question"), `the reason under the row: ${JSON.stringify(dialog(ui).textContent)}`);
   ui.click(ui.getByText("Practice mode"));
   ui.click(ui.getByText("No timer"));
   ui.click(within(ui, dialog(ui), "button", "Save"));
@@ -416,8 +425,12 @@ await step("a test of two sections: its parts, and a clock per section that can 
   await ui.waitFor(() => dialog(ui)?.textContent.includes("Timer"), { label: "the timer choice" });
   assert(!dialog(ui).textContent.includes("Section timing"), "not the old words");
   eq(within(ui, dialog(ui), "radio", "One for each section").getAttribute("aria-checked"), "true", "it runs a clock per section");
-  assert(dialog(ui).textContent.replace(/ /g, " ").includes("7 min total · each section has its own timer."), `the total of the section clocks: ${JSON.stringify(dialog(ui).textContent)}`);
+  eq(timeRow(ui), "[7 minin total] | No timer", "the total of the section clocks, or no timer");
+  assert(dialog(ui).textContent.includes("Each section has its own timer."), `what the total means: ${JSON.stringify(dialog(ui).textContent)}`);
   ui.click(within(ui, dialog(ui), "radio", "One for the whole test"));
+  await ui.waitFor(() => timeRow(ui).includes("Set my own"), { label: "one clock: the three choices again" });
+  eq(timeRow(ui), "[6 minsuggested] | Set my own | No timer", "the suggested 6 minutes for 6 questions");
+  assert(!dialog(ui).textContent.includes("Each section has its own timer."), "and the sectional line is gone");
   ui.click(within(ui, dialog(ui), "button", "Save"));
   await ui.waitFor(async () => {
     const t = await testRow(created.id);
