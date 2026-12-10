@@ -1405,6 +1405,15 @@ const AdminDashboard = () => {
         };
     }, [completionStats]);
 
+    // Exam library "Finished attempts": attempts where the student submitted
+    // the last section, retakes included, all exams added up. Counted the same
+    // way as "Student attempts" above it (one per sitting), so the two compare.
+    // null until the completion stats load (or while their migration is unpasted).
+    const finishedAttempts = useMemo<number | null>(() => {
+        if (!completionStats) return null;
+        return Object.values(completionStats).reduce((sum, c) => sum + (Number(c.completions) || 0), 0);
+    }, [completionStats]);
+
     const handleToggleVerified = async (user: any) => {
         try {
             const { data, error } = await (supabase.rpc as any)('admin_toggle_verified', {
@@ -2324,6 +2333,21 @@ const AdminDashboard = () => {
                                             <div className="flex items-center justify-between gap-3">
                                                 <dt className="text-muted-foreground">Student attempts</dt>
                                                 <dd className="font-medium tabular-nums text-foreground">{formatCount(librarySummary.studentAttempts)}</dd>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <dt className="text-muted-foreground" title="Attempts where the student submitted the last section. Retakes count again.">Finished attempts</dt>
+                                                {finishedAttempts !== null ? (
+                                                    <dd className="font-medium tabular-nums text-foreground">
+                                                        {formatCount(finishedAttempts)}
+                                                        {librarySummary.studentAttempts > 0 && (
+                                                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                                                                {percentOf(finishedAttempts, librarySummary.studentAttempts)} of attempts
+                                                            </span>
+                                                        )}
+                                                    </dd>
+                                                ) : (
+                                                    <dd className="text-muted-foreground" title={completionStatsMissing ? `Needs ${COMPLETION_STATS_MIGRATION}` : undefined}>—</dd>
+                                                )}
                                             </div>
                                             <div className="flex items-center justify-between gap-3">
                                                 <dt className="text-muted-foreground">Avg. time per student</dt>
