@@ -811,6 +811,58 @@ type ExamAttempter = {
     last_attempted_at: string;
 };
 
+// admin_get_recent_attempts: one row per sitting, newest first. "Attempted"
+// and "completed" mean what they mean in the Exams tab (same SQL helper).
+const RECENT_ATTEMPTS_MIGRATION = "20261210010000_admin_recent_attempts.sql";
+const RECENT_ATTEMPTS_LIMIT = 200;
+type RecentAttempt = {
+    user_id: string;
+    email: string | null;
+    username: string | null;
+    full_name: string | null;
+    exam_id: string;
+    exam_name: string | null;
+    started_at: string;
+    finished: boolean;
+    seconds: number;
+};
+
+const CompletedBadge = ({ finished }: { finished: boolean }) => (
+    <span
+        className={cn(
+            "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+            finished ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200"
+        )}
+        title={finished ? "Submitted the last section" : "Started and answered, but did not submit the last section"}
+    >
+        {finished ? "Completed" : "Not completed"}
+    </span>
+);
+
+// One attempt: the student (full details when the users list has them), the
+// exam, how long ago, and whether they finished.
+const RecentAttemptRow = ({ attempt, user }: { attempt: RecentAttempt; user?: any }) => (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+            <UserIdentity user={user ?? { email: attempt.email, username: attempt.username || attempt.full_name, user_type: 'student' }} />
+            <p className="mt-1 truncate pl-12 text-xs text-muted-foreground" title={attempt.exam_name || undefined}>
+                <span className="font-medium text-foreground/80">{attempt.exam_name || "Untitled exam"}</span>
+                {Number(attempt.seconds) > 0 && <> · {formatSpan(Number(attempt.seconds))}</>}
+            </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+            <CompletedBadge finished={attempt.finished} />
+            <time
+                dateTime={attempt.started_at}
+                title={format(new Date(attempt.started_at), "d MMM yyyy, h:mm a")}
+                className="text-xs text-muted-foreground"
+            >
+                {timeAgo(attempt.started_at)}
+            </time>
+        </div>
+    </li>
+);
+
 // "1h 05m", "22m 30s", "45s".
 const formatSpan = (seconds: number) => {
     const s = Math.max(0, Math.round(seconds));
@@ -948,6 +1000,12 @@ const AdminDashboard = () => {
     const [attemptersExam, setAttemptersExam] = useState<any>(null);
     const [attemptersData, setAttemptersData] = useState<ExamAttempter[]>([]);
 
+    // Overview "Latest attempts": newest sittings across all exams. null until
+    // loaded or when the load failed; recentAttemptsMissing = SQL not pasted.
+    const [recentAttempts, setRecentAttempts] = useState<RecentAttempt[] | null>(null);
+    const [recentAttemptsMissing, setRecentAttemptsMissing] = useState(false);
+    const [recentAttemptsOpen, setRecentAttemptsOpen] = useState(false);
+
     // Shell State
     const [section, setSectionState] = useState<Section>(sectionFromHash);
     // False until the first load settles, so lists show skeletons instead of
@@ -1067,7 +1125,7 @@ const AdminDashboard = () => {
 
     /** Every fetcher reports its own failure, so one bad RPC never blanks the rest. */
     const loadDashboard = async () => {
-        await Promise.allSettled([fetchStats(), fetchExams(), fetchCompletionStats(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
+        await Promise.allSettled([fetchStats(), fetchExams(), fetchCompletionStats(), fetchRecentAttempts(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
         setDataLoaded(true);
         setLastUpdated(new Date());
     };
@@ -1118,6 +1176,24 @@ const AdminDashboard = () => {
             }
             console.error("Error fetching completion stats:", error);
             toast.error("Failed to load exam completion stats");
+        }
+    };
+
+    const fetchRecentAttempts = async () => {
+        try {
+            const { data, error } = await (supabase.rpc as any)('admin_get_recent_attempts', { p_limit: RECENT_ATTEMPTS_LIMIT });
+            if (error) throw error;
+            setRecentAttempts((data || []) as RecentAttempt[]);
+            setRecentAttemptsMissing(false);
+        } catch (error: any) {
+            setRecentAttempts(null);
+            // Not pasted yet is expected: the panel names the file it needs.
+            if (/does not exist|schema cache|could not find the function/i.test(error?.message || "")) {
+                setRecentAttemptsMissing(true);
+                return;
+            }
+            console.error("Error fetching recent attempts:", error);
+            toast.error("Failed to load latest attempts");
         }
     };
 
@@ -2378,6 +2454,38 @@ const AdminDashboard = () => {
                                 )}
                             </Panel>
                         </div>
+
+                        <Panel>
+                            <header className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+                                <div>
+                                    <h2 className="text-base font-semibold text-foreground">Latest attempts</h2>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">Newest first · answered at least one question</p>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="gap-1 text-muted-foreground"
+                                    disabled={!recentAttempts || recentAttempts.length === 0}
+                                    onClick={() => setRecentAttemptsOpen(true)}
+                                >
+                                    View all
+                                    <ChevronRight className="h-4 w-4" />
+                                </Button>
+                            </header>
+                            {loadingData ? (
+                                <ListSkeleton rows={5} />
+                            ) : recentAttemptsMissing ? (
+                                <EmptyState icon={Inbox} title={`Needs ${RECENT_ATTEMPTS_MIGRATION}`} />
+                            ) : !recentAttempts || recentAttempts.length === 0 ? (
+                                <EmptyState icon={Inbox} title={recentAttempts ? "No attempts yet" : "Couldn't load attempts"} />
+                            ) : (
+                                <ul className="mt-2 divide-y divide-border/60 px-1 pb-2 sm:px-2">
+                                    {recentAttempts.slice(0, 6).map(a => (
+                                        <RecentAttemptRow key={`${a.user_id}-${a.exam_id}-${a.started_at}`} attempt={a} user={userById.get(a.user_id)} />
+                                    ))}
+                                </ul>
+                            )}
+                        </Panel>
                     </TabsContent>
 
                     {/* ── Users ────────────────────────────────────────── */}
@@ -3171,6 +3279,30 @@ const AdminDashboard = () => {
                             })}
                         </div>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Overview "Latest attempts" → View all */}
+            <Dialog open={recentAttemptsOpen} onOpenChange={setRecentAttemptsOpen}>
+                <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-2xl sm:w-full">
+                    <DialogHeader className="pr-6 text-left">
+                        <DialogTitle>Latest attempts</DialogTitle>
+                        <DialogDescription>
+                            {(() => {
+                                const list = recentAttempts ?? [];
+                                const done = list.filter(a => a.finished).length;
+                                return `${formatCount(list.length)} most recent · ${formatCount(done)} completed · ${formatCount(list.length - done)} not completed`;
+                            })()}
+                        </DialogDescription>
+                        <p className="text-xs text-muted-foreground/80">
+                            Completed = submitted the last section. A creator sitting their own exam is not listed.
+                        </p>
+                    </DialogHeader>
+                    <ul className="max-h-[60vh] divide-y divide-border/60 overflow-y-auto pr-1">
+                        {(recentAttempts ?? []).map(a => (
+                            <RecentAttemptRow key={`${a.user_id}-${a.exam_id}-${a.started_at}`} attempt={a} user={userById.get(a.user_id)} />
+                        ))}
+                    </ul>
                 </DialogContent>
             </Dialog>
 
