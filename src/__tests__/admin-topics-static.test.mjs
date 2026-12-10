@@ -163,11 +163,11 @@ test("AdminDashboard.tsx: the third grant mirrors the AI-import one", () => {
   assert(menu > 0 && item > menu && item < sep, "Topic tags item after AI import, before the separator");
 });
 
-test("AdminDashboard.tsx: the Topics area — union, SECTIONS, icon, five columns, lazy panel", () => {
-  has(PAGE, "type Section = 'overview' | 'users' | 'exams' | 'topics' | 'settings';", "Section union");
+test("AdminDashboard.tsx: the Topics area — union, SECTIONS, icon, six columns, lazy panel", () => {
+  has(PAGE, "type Section = 'overview' | 'users' | 'exams' | 'attempts' | 'topics' | 'settings';", "Section union");
   has(PAGE, "{ value: 'topics', label: 'Topics', icon: ListTree },", "SECTIONS entry");
   assert(/import \{[^}]*\bListTree\b[^}]*\} from "lucide-react";/.test(PAGE), "ListTree imported from lucide-react");
-  has(PAGE, 'TabsList className="grid h-auto w-full grid-cols-5 ', "five-column tab strip");
+  has(PAGE, 'TabsList className="grid h-auto w-full grid-cols-6 ', "six-column tab strip (Attempts added)");
   lacks(PAGE, "grid-cols-4 gap-1 rounded-xl", "tab strip");
   has(PAGE, 'const AdminTopicsPanel = lazy(() => import("@/components/admin/topics/AdminTopicsPanel"));', "lazy panel");
   assert(!/^import [^\n]*AdminTopicsPanel/m.test(PAGE), "the panel must not be imported statically");

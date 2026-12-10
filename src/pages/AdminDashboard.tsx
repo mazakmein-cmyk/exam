@@ -22,7 +22,7 @@ import { toast } from "sonner";
 // <Toaster> mounts here (both render roots below) rather than in App — keeping
 // the library out of the entry chunk every visitor downloads.
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
-import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox, ListTree, Tags, Info } from "lucide-react";
+import { Lock, Users, LogOut, Check, Eye, EyeOff, Search, SearchX, ArrowUpDown, ArrowUpRight, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, Ban, TrendingUp, TrendingDown, Minus, Activity, UserPlus, X, CalendarIcon, Plus, Tag, FileType, FileText, Sparkles, LayoutDashboard, Settings2, RefreshCw, Loader2, AlertCircle, Inbox, ListTree, Tags, Info, ClipboardCheck } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -57,7 +57,9 @@ const isReturningSignIn = (u: { created_at?: string | null; last_active_at?: str
     return format(new Date(active), 'yyyy-MM-dd') !== format(new Date(u.created_at), 'yyyy-MM-dd');
 };
 
-type Section = 'overview' | 'users' | 'exams' | 'topics' | 'settings';
+type Section = 'overview' | 'users' | 'exams' | 'attempts' | 'topics' | 'settings';
+type AttemptStatusFilter = 'all' | 'completed' | 'not_completed';
+type AttemptSort = 'newest' | 'oldest' | 'longest' | 'shortest' | 'student' | 'exam';
 type UserTypeFilter = 'all' | 'student' | 'creator';
 type ExamStatusFilter = 'all' | 'published' | 'unpublished';
 type TrendRange = 'month' | 'year';
@@ -71,6 +73,7 @@ const SECTIONS: { value: Section; label: string; icon: typeof Users }[] = [
     { value: 'overview', label: 'Overview', icon: LayoutDashboard },
     { value: 'users', label: 'Users', icon: Users },
     { value: 'exams', label: 'Exams', icon: FileText },
+    { value: 'attempts', label: 'Attempts', icon: ClipboardCheck },
     { value: 'topics', label: 'Topics', icon: ListTree },
     { value: 'settings', label: 'Settings', icon: Settings2 },
 ];
@@ -814,7 +817,7 @@ type ExamAttempter = {
 // admin_get_recent_attempts: one row per sitting, newest first. "Attempted"
 // and "completed" mean what they mean in the Exams tab (same SQL helper).
 const RECENT_ATTEMPTS_MIGRATION = "20261210010000_admin_recent_attempts.sql";
-const RECENT_ATTEMPTS_LIMIT = 200;
+const RECENT_ATTEMPTS_LIMIT = 500; // the SQL caps p_limit at 500
 type RecentAttempt = {
     user_id: string;
     email: string | null;
@@ -1004,7 +1007,13 @@ const AdminDashboard = () => {
     // loaded or when the load failed; recentAttemptsMissing = SQL not pasted.
     const [recentAttempts, setRecentAttempts] = useState<RecentAttempt[] | null>(null);
     const [recentAttemptsMissing, setRecentAttemptsMissing] = useState(false);
-    const [recentAttemptsOpen, setRecentAttemptsOpen] = useState(false);
+    // Attempts tab: search, exam, status and sort over the loaded list.
+    const [attemptSearch, setAttemptSearch] = useState("");
+    const [attemptExam, setAttemptExam] = useState<string>('all');
+    const [attemptStatus, setAttemptStatus] = useState<AttemptStatusFilter>('all');
+    const [attemptSort, setAttemptSort] = useState<AttemptSort>('newest');
+    const [attemptPage, setAttemptPage] = useState(0);
+    const attemptsListRef = useRef<HTMLDivElement>(null);
 
     // Shell State
     const [section, setSectionState] = useState<Section>(sectionFromHash);
@@ -1275,6 +1284,21 @@ const AdminDashboard = () => {
         window.scrollTo({ top: 0 });
     };
 
+    const showAttempts = () => {
+        setAttemptSearch("");
+        setAttemptExam('all');
+        setAttemptStatus('all');
+        setAttemptSort('newest');
+        setAttemptPage(0);
+        setSection('attempts');
+        window.scrollTo({ top: 0 });
+    };
+
+    const changeAttemptPage = (page: number) => {
+        setAttemptPage(page);
+        attemptsListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
     const showExams = (status: ExamStatusFilter) => {
         setFilter(status);
         setExamGroup(ALL_GROUPS);
@@ -1489,6 +1513,51 @@ const AdminDashboard = () => {
         if (!completionStats) return null;
         return Object.values(completionStats).reduce((sum, c) => sum + (Number(c.completions) || 0), 0);
     }, [completionStats]);
+
+    // Attempts tab. Exams in the dropdown = exams that appear in the list.
+    const attemptExamOptions = useMemo(() => {
+        const counts = new Map<string, { label: string; count: number }>();
+        for (const a of recentAttempts ?? []) {
+            const entry = counts.get(a.exam_id) ?? { label: a.exam_name || "Untitled exam", count: 0 };
+            entry.count += 1;
+            counts.set(a.exam_id, entry);
+        }
+        return [...counts].map(([value, e]) => ({ value, ...e })).sort((a, b) => a.label.localeCompare(b.label));
+    }, [recentAttempts]);
+
+    // Everything but the status filter, so the status counts follow the other filters.
+    const attemptsBeforeStatus = useMemo(() => {
+        const q = attemptSearch.trim().toLowerCase();
+        return (recentAttempts ?? []).filter(a => {
+            if (attemptExam !== 'all' && a.exam_id !== attemptExam) return false;
+            if (!q) return true;
+            const u = userById.get(a.user_id);
+            return [a.email, a.username, a.full_name, a.exam_name, u?.phone]
+                .some(v => typeof v === 'string' && v.toLowerCase().includes(q));
+        });
+    }, [recentAttempts, attemptSearch, attemptExam, userById]);
+
+    const attemptStatusCounts = useMemo(() => {
+        const completed = attemptsBeforeStatus.filter(a => a.finished).length;
+        return { all: attemptsBeforeStatus.length, completed, not_completed: attemptsBeforeStatus.length - completed };
+    }, [attemptsBeforeStatus]);
+
+    const filteredAttempts = useMemo(() => {
+        const studentName = (a: RecentAttempt) => (a.email || a.username || "").toLowerCase();
+        const time = (a: RecentAttempt) => new Date(a.started_at).getTime();
+        const list = attemptsBeforeStatus.filter(a =>
+            attemptStatus === 'all' || (attemptStatus === 'completed' ? a.finished : !a.finished));
+        return [...list].sort((a, b) => {
+            switch (attemptSort) {
+                case 'oldest': return time(a) - time(b);
+                case 'longest': return Number(b.seconds) - Number(a.seconds) || time(b) - time(a);
+                case 'shortest': return Number(a.seconds) - Number(b.seconds) || time(b) - time(a);
+                case 'student': return studentName(a).localeCompare(studentName(b)) || time(b) - time(a);
+                case 'exam': return (a.exam_name || "").localeCompare(b.exam_name || "") || time(b) - time(a);
+                default: return time(b) - time(a);
+            }
+        });
+    }, [attemptsBeforeStatus, attemptStatus, attemptSort]);
 
     const handleToggleVerified = async (user: any) => {
         try {
@@ -2023,6 +2092,10 @@ const AdminDashboard = () => {
     const examPageCount = Math.max(1, Math.ceil(filteredExams.length / PAGE_SIZE));
     const currentExamPage = Math.min(examPage, examPageCount - 1);
     const pagedExams = filteredExams.slice(currentExamPage * PAGE_SIZE, (currentExamPage + 1) * PAGE_SIZE);
+    const attemptPageCount = Math.max(1, Math.ceil(filteredAttempts.length / PAGE_SIZE));
+    const currentAttemptPage = Math.min(attemptPage, attemptPageCount - 1);
+    const pagedAttempts = filteredAttempts.slice(currentAttemptPage * PAGE_SIZE, (currentAttemptPage + 1) * PAGE_SIZE);
+    const attemptFiltersOn = attemptSearch.trim() !== "" || attemptExam !== 'all' || attemptStatus !== 'all';
     // The migrations the disabled group filter waits for, named on hover. As
     // with categories, exam_category is only known missing once exams arrive.
     const examGroupFilterNeeds = loadingData ? '' : [
@@ -2187,7 +2260,7 @@ const AdminDashboard = () => {
                         </div>
 
                         <nav aria-label="Admin sections" className="order-3 w-full pb-3 lg:order-2 lg:ml-4 lg:w-auto lg:pb-0">
-                            <TabsList className="grid h-auto w-full grid-cols-5 gap-1 rounded-xl bg-muted/60 p-1 lg:flex lg:w-auto">
+                            <TabsList className="grid h-auto w-full grid-cols-6 gap-1 rounded-xl bg-muted/60 p-1 lg:flex lg:w-auto">
                                 {SECTIONS.map(({ value, label, icon: Icon }) => (
                                     <TabsTrigger
                                         key={value}
@@ -2465,8 +2538,7 @@ const AdminDashboard = () => {
                                     variant="ghost"
                                     size="sm"
                                     className="gap-1 text-muted-foreground"
-                                    disabled={!recentAttempts || recentAttempts.length === 0}
-                                    onClick={() => setRecentAttemptsOpen(true)}
+                                    onClick={showAttempts}
                                 >
                                     View all
                                     <ChevronRight className="h-4 w-4" />
@@ -2967,6 +3039,112 @@ const AdminDashboard = () => {
                     </TabsContent>
 
                     {/* ── Settings ─────────────────────────────────────── */}
+                    {/* ── Attempts ─────────────────────────────────────── */}
+                    <TabsContent value="attempts" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
+                        <SectionHeader
+                            title="Attempts"
+                            description={loadingData
+                                ? "Loading attempts…"
+                                : recentAttempts
+                                    ? `Latest ${formatCount(recentAttempts.length)} attempts · completed = submitted the last section · a creator sitting their own exam is not listed`
+                                    : undefined}
+                        />
+
+                        <Panel className="overflow-hidden">
+                            <div ref={attemptsListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
+                                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                                    <SearchInput
+                                        value={attemptSearch}
+                                        onChange={(v) => { setAttemptSearch(v); setAttemptPage(0); }}
+                                        placeholder="Search student email, username or exam"
+                                    />
+                                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                                        <div className="min-w-0 flex-1 lg:w-64 lg:flex-none">
+                                            <Select value={attemptExam} onValueChange={(v) => { setAttemptExam(v); setAttemptPage(0); }}>
+                                                <SelectTrigger
+                                                    className={cn("h-10 px-2 min-[340px]:px-3", attemptExam !== 'all' && "border-primary/40 text-primary")}
+                                                    aria-label="Filter by exam"
+                                                >
+                                                    <SelectValue>
+                                                        <span className="line-clamp-1">
+                                                            {attemptExamOptions.find(o => o.value === attemptExam)?.label ?? "All exams"}
+                                                        </span>
+                                                    </SelectValue>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">
+                                                        All exams
+                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(recentAttempts?.length ?? 0)}</span>
+                                                    </SelectItem>
+                                                    {attemptExamOptions.map(option => (
+                                                        <SelectItem key={option.value} value={option.value}>
+                                                            {option.label}
+                                                            <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="min-w-0 flex-1 lg:w-48 lg:flex-none">
+                                            <Select value={attemptSort} onValueChange={(v) => { setAttemptSort(v as AttemptSort); setAttemptPage(0); }}>
+                                                <SelectTrigger className="h-10 px-2 min-[340px]:px-3" aria-label="Sort attempts">
+                                                    <SelectValue placeholder="Sort" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="newest">Newest first</SelectItem>
+                                                    <SelectItem value="oldest">Oldest first</SelectItem>
+                                                    <SelectItem value="longest">Most time spent</SelectItem>
+                                                    <SelectItem value="shortest">Least time spent</SelectItem>
+                                                    <SelectItem value="student">Student A–Z</SelectItem>
+                                                    <SelectItem value="exam">Exam A–Z</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <SegmentedControl
+                                    label="Completion"
+                                    className="w-full sm:w-auto"
+                                    value={attemptStatus}
+                                    onChange={(v) => { setAttemptStatus(v); setAttemptPage(0); }}
+                                    options={[
+                                        { value: 'all', label: 'All', count: attemptStatusCounts.all },
+                                        { value: 'completed', label: 'Completed', count: attemptStatusCounts.completed },
+                                        { value: 'not_completed', label: 'Not completed', count: attemptStatusCounts.not_completed },
+                                    ]}
+                                />
+                            </div>
+
+                            {loadingData ? (
+                                <ListSkeleton />
+                            ) : recentAttemptsMissing ? (
+                                <EmptyState icon={Inbox} title={`Needs ${RECENT_ATTEMPTS_MIGRATION}`} />
+                            ) : !recentAttempts ? (
+                                <EmptyState icon={AlertCircle} title="Couldn't load attempts" description="Try the refresh button at the top." />
+                            ) : filteredAttempts.length === 0 ? (
+                                attemptFiltersOn ? (
+                                    <EmptyState
+                                        icon={SearchX}
+                                        title="No attempts match these filters"
+                                        description="Try a different search, exam or status."
+                                        action={<Button variant="outline" size="sm" onClick={showAttempts}>Clear filters</Button>}
+                                    />
+                                ) : (
+                                    <EmptyState icon={Inbox} title="No attempts yet" />
+                                )
+                            ) : (
+                                <>
+                                    <ul className="divide-y divide-border/60 px-1 py-1 sm:px-2">
+                                        {pagedAttempts.map(a => (
+                                            <RecentAttemptRow key={`${a.user_id}-${a.exam_id}-${a.started_at}`} attempt={a} user={userById.get(a.user_id)} />
+                                        ))}
+                                    </ul>
+                                    <Pager page={currentAttemptPage} pageCount={attemptPageCount} total={filteredAttempts.length} noun="attempts" onPage={changeAttemptPage} />
+                                </>
+                            )}
+                        </Panel>
+                    </TabsContent>
+
                     <TabsContent value="settings" className="mt-0 space-y-6 focus-visible:ring-0 focus-visible:ring-offset-0">
                         <SectionHeader title="Settings" description="Lists creators choose from when they set up an exam, and the exam groups students browse them by." />
 
@@ -3279,30 +3457,6 @@ const AdminDashboard = () => {
                             })}
                         </div>
                     )}
-                </DialogContent>
-            </Dialog>
-
-            {/* Overview "Latest attempts" → View all */}
-            <Dialog open={recentAttemptsOpen} onOpenChange={setRecentAttemptsOpen}>
-                <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl rounded-2xl sm:w-full">
-                    <DialogHeader className="pr-6 text-left">
-                        <DialogTitle>Latest attempts</DialogTitle>
-                        <DialogDescription>
-                            {(() => {
-                                const list = recentAttempts ?? [];
-                                const done = list.filter(a => a.finished).length;
-                                return `${formatCount(list.length)} most recent · ${formatCount(done)} completed · ${formatCount(list.length - done)} not completed`;
-                            })()}
-                        </DialogDescription>
-                        <p className="text-xs text-muted-foreground/80">
-                            Completed = submitted the last section. A creator sitting their own exam is not listed.
-                        </p>
-                    </DialogHeader>
-                    <ul className="max-h-[60vh] divide-y divide-border/60 overflow-y-auto pr-1">
-                        {(recentAttempts ?? []).map(a => (
-                            <RecentAttemptRow key={`${a.user_id}-${a.exam_id}-${a.started_at}`} attempt={a} user={userById.get(a.user_id)} />
-                        ))}
-                    </ul>
                 </DialogContent>
             </Dialog>
 
