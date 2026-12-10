@@ -699,6 +699,175 @@ const TrendCard = ({ title, description, data, gradientId, storageKey, range, on
     );
 };
 
+// ─── Time spent curves (Overview) ───────────────────────────────────────────
+
+// admin_get_attempt_time_trend: one row per day that had an attempt.
+const TIME_TREND_MIGRATION = "20261210020000_admin_attempt_time_trend.sql";
+type TimeTrendDay = { day: string; attempts: number; completed: number; seconds: number };
+type TimePoint = { label: string; attempts: number; seconds: number; avg: number | null; period: AttemptPeriod };
+
+// Axis ticks: "12h", "1.5h", "40m", "30s". The tooltip gives the exact span.
+const formatAxisSpan = (seconds: number) => {
+    if (seconds >= 3600) {
+        const h = seconds / 3600;
+        return `${h >= 10 ? Math.round(h) : Math.round(h * 10) / 10}h`;
+    }
+    if (seconds >= 60) return `${Math.round(seconds / 60)}m`;
+    return `${Math.round(seconds)}s`;
+};
+
+// Buckets for "This month" (every day so far) or "This year" (every month so
+// far), zero-filled, so a quiet day reads as 0 rather than vanishing. A day
+// with no attempts has no average: null, and the line bridges it.
+const buildTimePoints = (days: TimeTrendDay[], range: TrendRange): TimePoint[] => {
+    const now = new Date();
+    const buckets = new Map<string, { label: string; attempts: number; seconds: number; period: AttemptPeriod }>();
+    if (range === 'month') {
+        for (let i = 1; i <= now.getDate(); i++) {
+            const d = new Date(now.getFullYear(), now.getMonth(), i);
+            const end = new Date(d.getFullYear(), d.getMonth(), i + 1);
+            buckets.set(format(d, 'yyyy-MM-dd'), { label: format(d, 'dd MMM'), attempts: 0, seconds: 0, period: { start: d.getTime(), end: end.getTime(), label: format(d, 'd MMM yyyy') } });
+        }
+    } else {
+        for (let i = 0; i <= now.getMonth(); i++) {
+            const d = new Date(now.getFullYear(), i, 1);
+            const end = new Date(now.getFullYear(), i + 1, 1);
+            buckets.set(format(d, 'yyyy-MM'), { label: format(d, 'MMM'), attempts: 0, seconds: 0, period: { start: d.getTime(), end: end.getTime(), label: format(d, 'MMMM yyyy') } });
+        }
+    }
+    for (const row of days) {
+        const key = range === 'month' ? row.day : row.day.slice(0, 7);
+        const bucket = buckets.get(key);
+        if (!bucket) continue;
+        bucket.attempts += Number(row.attempts) || 0;
+        bucket.seconds += Math.max(0, Number(row.seconds) || 0);
+    }
+    return [...buckets.values()].map(b => ({ ...b, avg: b.attempts > 0 ? b.seconds / b.attempts : null }));
+};
+
+const TimeTooltip = ({ active, payload, label, metric }: any) => {
+    if (!active || !payload?.length) return null;
+    const point: TimePoint = payload[0].payload;
+    return (
+        <div className="rounded-lg border border-border/70 bg-background px-3 py-2 text-xs shadow-md">
+            <p className="font-medium text-foreground">{label}</p>
+            <p className="mt-1 tabular-nums text-foreground">
+                {metric === 'avg'
+                    ? (point.avg === null ? 'No attempts' : `${formatSpan(point.avg)} per attempt`)
+                    : `${formatSpan(point.seconds)} in total`}
+            </p>
+            <p className="tabular-nums text-muted-foreground">
+                {formatCount(point.attempts)} {point.attempts === 1 ? 'attempt' : 'attempts'}
+            </p>
+        </div>
+    );
+};
+
+const TimeTrendCard = ({ title, description, metric, data, range, onRangeChange, onPointClick, loading, missing, gradientId }: {
+    title: string;
+    description: string;
+    metric: 'total' | 'avg';
+    data: TimePoint[];
+    range: TrendRange;
+    onRangeChange: (range: TrendRange) => void;
+    onPointClick: (point: TimePoint) => void;
+    loading: boolean;
+    missing: boolean;
+    gradientId: string;
+}) => {
+    const color = TREND_SERIES[0].color;
+    const attempts = data.reduce((s, p) => s + p.attempts, 0);
+    const seconds = data.reduce((s, p) => s + p.seconds, 0);
+    const headline = metric === 'total' ? formatSpan(seconds) : (attempts > 0 ? formatSpan(seconds / attempts) : '—');
+    const caption = metric === 'total'
+        ? `${formatCount(attempts)} ${attempts === 1 ? 'attempt' : 'attempts'} ${range === 'month' ? 'this month' : 'this year'}`
+        : `Over ${formatCount(attempts)} ${attempts === 1 ? 'attempt' : 'attempts'} ${range === 'month' ? 'this month' : 'this year'}`;
+    const dataKey = metric === 'total' ? 'seconds' : 'avg';
+    return (
+        <Panel className="flex flex-col p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-foreground">{title}</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+                </div>
+                <SegmentedControl
+                    label={`${title} range`}
+                    value={range}
+                    onChange={onRangeChange}
+                    options={[{ value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }]}
+                />
+            </div>
+            {loading ? (
+                <>
+                    <Skeleton className="mt-4 h-[52px] w-40" />
+                    <Skeleton className="mt-4 h-[220px] w-full" />
+                </>
+            ) : missing ? (
+                <EmptyState icon={Inbox} title={`Needs ${TIME_TREND_MIGRATION}`} />
+            ) : (
+                <>
+                    <div className="mt-4">
+                        <p className="text-2xl font-semibold leading-tight tracking-tight tabular-nums text-foreground">{headline}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{caption}</p>
+                    </div>
+                    <div className="-ml-2 mt-4 h-[220px] sm:h-[240px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart
+                                data={data}
+                                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                                onClick={(e) => {
+                                    if (e && e.activePayload && e.activePayload.length > 0) onPointClick(e.activePayload[0].payload);
+                                }}
+                                className="cursor-pointer"
+                            >
+                                <defs>
+                                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={color} stopOpacity={0.14} />
+                                        <stop offset="100%" stopColor={color} stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid vertical={false} stroke={CHART_GRID} />
+                                <XAxis
+                                    dataKey="label"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 11, fill: CHART_AXIS }}
+                                    minTickGap={20}
+                                    interval="preserveStartEnd"
+                                    tickMargin={8}
+                                />
+                                <YAxis
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tick={{ fontSize: 11, fill: CHART_AXIS }}
+                                    tickFormatter={(v: number) => formatAxisSpan(v)}
+                                    width={40}
+                                />
+                                <Tooltip
+                                    cursor={{ stroke: CHART_AXIS, strokeWidth: 1, strokeOpacity: 0.35 }}
+                                    content={<TimeTooltip metric={metric} />}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey={dataKey}
+                                    name={title}
+                                    stroke={color}
+                                    strokeWidth={2}
+                                    fill={`url(#${gradientId})`}
+                                    connectNulls
+                                    dot={data.length === 1 ? { r: 4, fill: color, stroke: CHART_SURFACE, strokeWidth: 2 } : false}
+                                    activeDot={{ r: 5, fill: color, stroke: CHART_SURFACE, strokeWidth: 2 }}
+                                />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">Select a point to list those attempts.</p>
+                </>
+            )}
+        </Panel>
+    );
+};
+
 const UserIdentity = ({ user }: { user: any }) => {
     const tier = getVerificationTier({ email: user.email, is_admin_gold: user.is_admin_gold, is_verified: user.is_verified });
     const initial = (user.username || user.email || "?").charAt(0).toUpperCase();
@@ -841,6 +1010,30 @@ const CompletedBadge = ({ finished }: { finished: boolean }) => (
         {finished ? "Completed" : "Not completed"}
     </span>
 );
+
+// A figure on the Attempts tab. Not a button: it describes the list below it.
+const StatTile = ({ label, value, caption, title }: { label: string; value: ReactNode; caption?: ReactNode; title?: string }) => (
+    <div className="min-w-0 rounded-xl p-3 sm:p-4" title={title}>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="mt-1 truncate text-2xl font-semibold leading-tight tracking-tight tabular-nums text-foreground">{value}</p>
+        {caption && <p className="mt-1 text-xs text-muted-foreground">{caption}</p>}
+    </div>
+);
+
+type AttemptWhen = 'any' | 'today' | '7d' | '30d' | 'picked';
+// A day or month picked on an Overview time curve: [start, end) in ms.
+type AttemptPeriod = { start: number; end: number; label: string };
+const ATTEMPT_WHEN_LABEL: Record<Exclude<AttemptWhen, 'picked'>, string> = { any: 'Any time', today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days' };
+// Start of the window, or null for "Any time". Days are local days.
+// The window an attempt's start must fall in, or null for "Any time".
+const attemptWindow = (when: AttemptWhen, picked: AttemptPeriod | null): { start: number; end: number } | null => {
+    if (when === 'any') return null;
+    if (when === 'picked') return picked ? { start: picked.start, end: picked.end } : null;
+    const d = startOfDay(new Date());
+    if (when === '7d') d.setDate(d.getDate() - 6);
+    if (when === '30d') d.setDate(d.getDate() - 29);
+    return { start: d.getTime(), end: Infinity };
+};
 
 // One attempt: the student (full details when the users list has them), the
 // exam, how long ago, and whether they finished.
@@ -1007,9 +1200,19 @@ const AdminDashboard = () => {
     // loaded or when the load failed; recentAttemptsMissing = SQL not pasted.
     const [recentAttempts, setRecentAttempts] = useState<RecentAttempt[] | null>(null);
     const [recentAttemptsMissing, setRecentAttemptsMissing] = useState(false);
+    // Overview time curves: per-day totals across all attempts. null until
+    // loaded or on failure; timeTrendMissing = SQL not pasted yet.
+    const [timeTrend, setTimeTrend] = useState<TimeTrendDay[] | null>(null);
+    const [timeTrendMissing, setTimeTrendMissing] = useState(false);
+    const [totalTimeTab, setTotalTimeTab] = useState<TrendRange>('month');
+    const [avgTimeTab, setAvgTimeTab] = useState<TrendRange>('month');
+
     // Attempts tab: search, exam, status and sort over the loaded list.
     const [attemptSearch, setAttemptSearch] = useState("");
     const [attemptExam, setAttemptExam] = useState<string>('all');
+    const [attemptGroup, setAttemptGroup] = useState<string>(ALL_GROUPS);
+    const [attemptWhen, setAttemptWhen] = useState<AttemptWhen>('any');
+    const [attemptPicked, setAttemptPicked] = useState<AttemptPeriod | null>(null);
     const [attemptStatus, setAttemptStatus] = useState<AttemptStatusFilter>('all');
     const [attemptSort, setAttemptSort] = useState<AttemptSort>('newest');
     const [attemptPage, setAttemptPage] = useState(0);
@@ -1134,7 +1337,7 @@ const AdminDashboard = () => {
 
     /** Every fetcher reports its own failure, so one bad RPC never blanks the rest. */
     const loadDashboard = async () => {
-        await Promise.allSettled([fetchStats(), fetchExams(), fetchCompletionStats(), fetchRecentAttempts(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
+        await Promise.allSettled([fetchStats(), fetchExams(), fetchCompletionStats(), fetchRecentAttempts(), fetchTimeTrend(), fetchUsers(), fetchExamGroupSettings(), loadPaperYearMax()]);
         setDataLoaded(true);
         setLastUpdated(new Date());
     };
@@ -1185,6 +1388,25 @@ const AdminDashboard = () => {
             }
             console.error("Error fetching completion stats:", error);
             toast.error("Failed to load exam completion stats");
+        }
+    };
+
+    const fetchTimeTrend = async () => {
+        try {
+            // Days are cut in the admin's own zone, like every other chart here.
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+            const { data, error } = await (supabase.rpc as any)('admin_get_attempt_time_trend', { p_tz: tz });
+            if (error) throw error;
+            setTimeTrend((data || []) as TimeTrendDay[]);
+            setTimeTrendMissing(false);
+        } catch (error: any) {
+            setTimeTrend(null);
+            if (/does not exist|schema cache|could not find the function/i.test(error?.message || "")) {
+                setTimeTrendMissing(true);
+                return;
+            }
+            console.error("Error fetching time trend:", error);
+            toast.error("Failed to load time spent curves");
         }
     };
 
@@ -1284,9 +1506,13 @@ const AdminDashboard = () => {
         window.scrollTo({ top: 0 });
     };
 
-    const showAttempts = () => {
+    /** Open the Attempts tab with every filter cleared, or narrowed to a period picked on a curve. */
+    const showAttempts = (period: AttemptPeriod | null = null) => {
         setAttemptSearch("");
         setAttemptExam('all');
+        setAttemptGroup(ALL_GROUPS);
+        setAttemptWhen(period ? 'picked' : 'any');
+        setAttemptPicked(period);
         setAttemptStatus('all');
         setAttemptSort('newest');
         setAttemptPage(0);
@@ -1513,51 +1739,6 @@ const AdminDashboard = () => {
         if (!completionStats) return null;
         return Object.values(completionStats).reduce((sum, c) => sum + (Number(c.completions) || 0), 0);
     }, [completionStats]);
-
-    // Attempts tab. Exams in the dropdown = exams that appear in the list.
-    const attemptExamOptions = useMemo(() => {
-        const counts = new Map<string, { label: string; count: number }>();
-        for (const a of recentAttempts ?? []) {
-            const entry = counts.get(a.exam_id) ?? { label: a.exam_name || "Untitled exam", count: 0 };
-            entry.count += 1;
-            counts.set(a.exam_id, entry);
-        }
-        return [...counts].map(([value, e]) => ({ value, ...e })).sort((a, b) => a.label.localeCompare(b.label));
-    }, [recentAttempts]);
-
-    // Everything but the status filter, so the status counts follow the other filters.
-    const attemptsBeforeStatus = useMemo(() => {
-        const q = attemptSearch.trim().toLowerCase();
-        return (recentAttempts ?? []).filter(a => {
-            if (attemptExam !== 'all' && a.exam_id !== attemptExam) return false;
-            if (!q) return true;
-            const u = userById.get(a.user_id);
-            return [a.email, a.username, a.full_name, a.exam_name, u?.phone]
-                .some(v => typeof v === 'string' && v.toLowerCase().includes(q));
-        });
-    }, [recentAttempts, attemptSearch, attemptExam, userById]);
-
-    const attemptStatusCounts = useMemo(() => {
-        const completed = attemptsBeforeStatus.filter(a => a.finished).length;
-        return { all: attemptsBeforeStatus.length, completed, not_completed: attemptsBeforeStatus.length - completed };
-    }, [attemptsBeforeStatus]);
-
-    const filteredAttempts = useMemo(() => {
-        const studentName = (a: RecentAttempt) => (a.email || a.username || "").toLowerCase();
-        const time = (a: RecentAttempt) => new Date(a.started_at).getTime();
-        const list = attemptsBeforeStatus.filter(a =>
-            attemptStatus === 'all' || (attemptStatus === 'completed' ? a.finished : !a.finished));
-        return [...list].sort((a, b) => {
-            switch (attemptSort) {
-                case 'oldest': return time(a) - time(b);
-                case 'longest': return Number(b.seconds) - Number(a.seconds) || time(b) - time(a);
-                case 'shortest': return Number(a.seconds) - Number(b.seconds) || time(b) - time(a);
-                case 'student': return studentName(a).localeCompare(studentName(b)) || time(b) - time(a);
-                case 'exam': return (a.exam_name || "").localeCompare(b.exam_name || "") || time(b) - time(a);
-                default: return time(b) - time(a);
-            }
-        });
-    }, [attemptsBeforeStatus, attemptStatus, attemptSort]);
 
     const handleToggleVerified = async (user: any) => {
         try {
@@ -1879,6 +2060,124 @@ const AdminDashboard = () => {
         }
     }, [examGroup, examGroupOptions]);
 
+    // ── Attempts tab ──
+    // Search and "When" narrow everything. Group then narrows what the exam
+    // dropdown offers; group + exam narrow what the status buttons count; the
+    // status buttons narrow the list. The figures above the list describe
+    // exactly the list (every filter applied).
+    const examById = useMemo(() => new Map(exams.map(e => [e.id, e])), [exams]);
+    const attemptGroupOf = (a: RecentAttempt) => {
+        const exam = examById.get(a.exam_id);
+        return exam ? examGroupValue(exam, examGroupIndex, groups) : OTHERS_STAND_IN_ID;
+    };
+
+    const attemptsBase = useMemo(() => {
+        const q = attemptSearch.trim().toLowerCase();
+        const range = attemptWindow(attemptWhen, attemptPicked);
+        return (recentAttempts ?? []).filter(a => {
+            if (range) {
+                const t = new Date(a.started_at).getTime();
+                if (t < range.start || t >= range.end) return false;
+            }
+            if (!q) return true;
+            const u = userById.get(a.user_id);
+            return [a.email, a.username, a.full_name, a.exam_name, u?.phone]
+                .some(v => typeof v === 'string' && v.toLowerCase().includes(q));
+        });
+    }, [recentAttempts, attemptSearch, attemptWhen, attemptPicked, userById]);
+
+    const attemptGroupOptions = useMemo(() => {
+        if (!examGroupsUsable) return [] as { value: string; label: string; count: number }[];
+        const present = new Set((recentAttempts ?? []).map(attemptGroupOf));
+        const options = orderGroups(groups)
+            .filter(g => present.has(g.id))
+            .map(g => ({ value: g.id, label: g.name, count: 0 }));
+        if (present.has(OTHERS_STAND_IN_ID)) options.push({ value: OTHERS_STAND_IN_ID, label: OTHERS_GROUP_NAME, count: 0 });
+        const byValue = new Map(options.map(o => [o.value, o]));
+        for (const a of attemptsBase) {
+            const o = byValue.get(attemptGroupOf(a));
+            if (o) o.count++;
+        }
+        return options;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [examGroupsUsable, recentAttempts, attemptsBase, examById, examGroupIndex, groups]);
+
+    const attemptsInGroup = useMemo(
+        () => attemptGroup === ALL_GROUPS ? attemptsBase : attemptsBase.filter(a => attemptGroupOf(a) === attemptGroup),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [attemptsBase, attemptGroup, examById, examGroupIndex, groups]
+    );
+
+    // Exams in the dropdown: every exam in the loaded list that sits in the
+    // chosen group, counted over search + when.
+    const attemptExamOptions = useMemo(() => {
+        const options = new Map<string, { label: string; count: number }>();
+        for (const a of recentAttempts ?? []) {
+            if (attemptGroup !== ALL_GROUPS && attemptGroupOf(a) !== attemptGroup) continue;
+            if (!options.has(a.exam_id)) options.set(a.exam_id, { label: a.exam_name || "Untitled exam", count: 0 });
+        }
+        for (const a of attemptsInGroup) {
+            const o = options.get(a.exam_id);
+            if (o) o.count++;
+        }
+        return [...options].map(([value, o]) => ({ value, ...o })).sort((a, b) => a.label.localeCompare(b.label));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [recentAttempts, attemptsInGroup, attemptGroup, examById, examGroupIndex, groups]);
+
+    // A group change (or a refresh) can take the chosen exam out of the list.
+    useEffect(() => {
+        if (attemptExam !== 'all' && !attemptExamOptions.some(o => o.value === attemptExam)) setAttemptExam('all');
+    }, [attemptExam, attemptExamOptions]);
+    useEffect(() => {
+        if (attemptGroup !== ALL_GROUPS && !attemptGroupOptions.some(o => o.value === attemptGroup)) setAttemptGroup(ALL_GROUPS);
+    }, [attemptGroup, attemptGroupOptions]);
+
+    const attemptsBeforeStatus = useMemo(
+        () => attemptExam === 'all' ? attemptsInGroup : attemptsInGroup.filter(a => a.exam_id === attemptExam),
+        [attemptsInGroup, attemptExam]
+    );
+
+    const attemptStatusCounts = useMemo(() => {
+        const completed = attemptsBeforeStatus.filter(a => a.finished).length;
+        return { all: attemptsBeforeStatus.length, completed, not_completed: attemptsBeforeStatus.length - completed };
+    }, [attemptsBeforeStatus]);
+
+    const filteredAttempts = useMemo(() => {
+        const studentName = (a: RecentAttempt) => (a.email || a.username || "").toLowerCase();
+        const time = (a: RecentAttempt) => new Date(a.started_at).getTime();
+        const list = attemptsBeforeStatus.filter(a =>
+            attemptStatus === 'all' || (attemptStatus === 'completed' ? a.finished : !a.finished));
+        return [...list].sort((a, b) => {
+            switch (attemptSort) {
+                case 'oldest': return time(a) - time(b);
+                case 'longest': return Number(b.seconds) - Number(a.seconds) || time(b) - time(a);
+                case 'shortest': return Number(a.seconds) - Number(b.seconds) || time(b) - time(a);
+                case 'student': return studentName(a).localeCompare(studentName(b)) || time(b) - time(a);
+                case 'exam': return (a.exam_name || "").localeCompare(b.exam_name || "") || time(b) - time(a);
+                default: return time(b) - time(a);
+            }
+        });
+    }, [attemptsBeforeStatus, attemptStatus, attemptSort]);
+
+    // The figures above the list: exactly the rows the filters leave.
+    const attemptSummary = useMemo(() => {
+        const list = filteredAttempts;
+        const done = list.filter(a => a.finished);
+        const seconds = list.reduce((s, a) => s + Math.max(0, Number(a.seconds) || 0), 0);
+        const doneSeconds = done.reduce((s, a) => s + Math.max(0, Number(a.seconds) || 0), 0);
+        const students = new Set(list.map(a => a.user_id)).size;
+        const exams = new Set(list.map(a => a.exam_id)).size;
+        return {
+            attempts: list.length,
+            students,
+            exams,
+            completed: done.length,
+            seconds,
+            avgSeconds: list.length ? seconds / list.length : null,
+            avgCompletedSeconds: done.length ? doneSeconds / done.length : null,
+        };
+    }, [filteredAttempts]);
+
     const examCategoryOptions = useMemo(() => examCategoriesKnown
         ? buildExamCategoryOptions(exams, examsInScope.filter(e => matchesExamStatus(e, filter)), categories, e => matchesExamGroup(e, examGroup, examGroupIndex, groups))
         : [], [examCategoriesKnown, exams, examsInScope, filter, categories, examGroup, examGroupIndex, groups]);
@@ -2095,7 +2394,15 @@ const AdminDashboard = () => {
     const attemptPageCount = Math.max(1, Math.ceil(filteredAttempts.length / PAGE_SIZE));
     const currentAttemptPage = Math.min(attemptPage, attemptPageCount - 1);
     const pagedAttempts = filteredAttempts.slice(currentAttemptPage * PAGE_SIZE, (currentAttemptPage + 1) * PAGE_SIZE);
-    const attemptFiltersOn = attemptSearch.trim() !== "" || attemptExam !== 'all' || attemptStatus !== 'all';
+    // The tab holds the latest RECENT_ATTEMPTS_LIMIT attempts. A period picked on
+    // a curve can reach further back than that; say so rather than undercount.
+    const attemptsCutOff = (() => {
+        if (attemptWhen === 'any' || !recentAttempts || recentAttempts.length < RECENT_ATTEMPTS_LIMIT) return false;
+        const oldest = Math.min(...recentAttempts.map(a => new Date(a.started_at).getTime()));
+        const range = attemptWindow(attemptWhen, attemptPicked);
+        return !!range && range.start < oldest;
+    })();
+    const attemptFiltersOn = attemptSearch.trim() !== "" || attemptExam !== 'all' || attemptGroup !== ALL_GROUPS || attemptWhen !== 'any' || attemptStatus !== 'all';
     // The migrations the disabled group filter waits for, named on hover. As
     // with categories, exam_category is only known missing once exams arrive.
     const examGroupFilterNeeds = loadingData ? '' : [
@@ -2379,8 +2686,35 @@ const AdminDashboard = () => {
                             />
                         </div>
 
+                        <div className="grid gap-4 lg:grid-cols-2">
+                            <TimeTrendCard
+                                title="Total time spent"
+                                description={totalTimeTab === 'month' ? 'Time in attempts started each day this month' : 'Time in attempts started each month this year'}
+                                metric="total"
+                                data={buildTimePoints(timeTrend ?? [], totalTimeTab)}
+                                range={totalTimeTab}
+                                onRangeChange={setTotalTimeTab}
+                                onPointClick={(point) => showAttempts(point.period)}
+                                loading={loadingData}
+                                missing={timeTrendMissing}
+                                gradientId="totalTimeWash"
+                            />
+                            <TimeTrendCard
+                                title="Avg. time per attempt"
+                                description={avgTimeTab === 'month' ? 'Total time ÷ attempts, by day this month' : 'Total time ÷ attempts, by month this year'}
+                                metric="avg"
+                                data={buildTimePoints(timeTrend ?? [], avgTimeTab)}
+                                range={avgTimeTab}
+                                onRangeChange={setAvgTimeTab}
+                                onPointClick={(point) => showAttempts(point.period)}
+                                loading={loadingData}
+                                missing={timeTrendMissing}
+                                gradientId="avgTimeWash"
+                            />
+                        </div>
+
                         <div className="grid gap-4 lg:grid-cols-5">
-                            <Panel className="lg:col-span-3">
+                            <Panel className="min-w-0 lg:col-span-3">
                                 <header className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
                                     <div>
                                         <h2 className="text-base font-semibold text-foreground">Latest sign-ups</h2>
@@ -2423,7 +2757,7 @@ const AdminDashboard = () => {
                                 )}
                             </Panel>
 
-                            <Panel className="p-4 sm:p-5 lg:col-span-2">
+                            <Panel className="min-w-0 p-4 sm:p-5 lg:col-span-2">
                                 <header className="flex items-center justify-between gap-3">
                                     <div>
                                         <h2 className="text-base font-semibold text-foreground">Exam library</h2>
@@ -2538,7 +2872,7 @@ const AdminDashboard = () => {
                                     variant="ghost"
                                     size="sm"
                                     className="gap-1 text-muted-foreground"
-                                    onClick={showAttempts}
+                                    onClick={() => showAttempts()}
                                 >
                                     View all
                                     <ChevronRight className="h-4 w-4" />
@@ -3046,74 +3380,161 @@ const AdminDashboard = () => {
                             description={loadingData
                                 ? "Loading attempts…"
                                 : recentAttempts
-                                    ? `Latest ${formatCount(recentAttempts.length)} attempts · completed = submitted the last section · a creator sitting their own exam is not listed`
+                                    ? `${recentAttempts.length >= RECENT_ATTEMPTS_LIMIT ? `The latest ${formatCount(RECENT_ATTEMPTS_LIMIT)} attempts (older ones are not loaded)` : `All ${formatCount(recentAttempts.length)} attempts`} · completed = submitted the last section · a creator sitting their own exam is not listed`
                                     : undefined}
                         />
 
                         <Panel className="overflow-hidden">
                             <div ref={attemptsListRef} className="scroll-mt-36 space-y-3 lg:scroll-mt-24 border-b border-border/60 p-3 sm:p-4">
-                                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-                                    <SearchInput
-                                        value={attemptSearch}
-                                        onChange={(v) => { setAttemptSearch(v); setAttemptPage(0); }}
-                                        placeholder="Search student email, username or exam"
-                                    />
-                                    <div className="grid grid-cols-2 gap-2 sm:flex">
-                                        <div className="min-w-0 flex-1 lg:w-64 lg:flex-none">
-                                            <Select value={attemptExam} onValueChange={(v) => { setAttemptExam(v); setAttemptPage(0); }}>
-                                                <SelectTrigger
-                                                    className={cn("h-10 px-2 min-[340px]:px-3", attemptExam !== 'all' && "border-primary/40 text-primary")}
-                                                    aria-label="Filter by exam"
-                                                >
-                                                    <SelectValue>
-                                                        <span className="line-clamp-1">
-                                                            {attemptExamOptions.find(o => o.value === attemptExam)?.label ?? "All exams"}
-                                                        </span>
-                                                    </SelectValue>
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="all">
-                                                        All exams
-                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(recentAttempts?.length ?? 0)}</span>
+                                <SearchInput
+                                    value={attemptSearch}
+                                    onChange={(v) => { setAttemptSearch(v); setAttemptPage(0); }}
+                                    placeholder="Search student email, username or exam"
+                                />
+                                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                                    <div className="min-w-0" title={examGroupFilterNeeds ? `Group filter needs ${examGroupFilterNeeds}` : undefined}>
+                                        <Select value={attemptGroup} onValueChange={(v) => { setAttemptGroup(v); setAttemptPage(0); }} disabled={!examGroupsUsable}>
+                                            <SelectTrigger
+                                                className={cn("h-10 px-2 min-[340px]:px-3", attemptGroup !== ALL_GROUPS && "border-primary/40 text-primary")}
+                                                aria-label="Filter by exam group"
+                                            >
+                                                <SelectValue>
+                                                    <span className="line-clamp-1">
+                                                        {attemptGroupOptions.find(o => o.value === attemptGroup)?.label ?? "All groups"}
+                                                    </span>
+                                                </SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value={ALL_GROUPS}>
+                                                    All groups
+                                                    <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(attemptsBase.length)}</span>
+                                                </SelectItem>
+                                                {attemptGroupOptions.map(option => (
+                                                    <SelectItem key={option.value} value={option.value}>
+                                                        {option.label}
+                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
                                                     </SelectItem>
-                                                    {attemptExamOptions.map(option => (
-                                                        <SelectItem key={option.value} value={option.value}>
-                                                            {option.label}
-                                                            <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                        <div className="min-w-0 flex-1 lg:w-48 lg:flex-none">
-                                            <Select value={attemptSort} onValueChange={(v) => { setAttemptSort(v as AttemptSort); setAttemptPage(0); }}>
-                                                <SelectTrigger className="h-10 px-2 min-[340px]:px-3" aria-label="Sort attempts">
-                                                    <SelectValue placeholder="Sort" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="newest">Newest first</SelectItem>
-                                                    <SelectItem value="oldest">Oldest first</SelectItem>
-                                                    <SelectItem value="longest">Most time spent</SelectItem>
-                                                    <SelectItem value="shortest">Least time spent</SelectItem>
-                                                    <SelectItem value="student">Student A–Z</SelectItem>
-                                                    <SelectItem value="exam">Exam A–Z</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <Select value={attemptExam} onValueChange={(v) => { setAttemptExam(v); setAttemptPage(0); }}>
+                                            <SelectTrigger
+                                                className={cn("h-10 px-2 min-[340px]:px-3", attemptExam !== 'all' && "border-primary/40 text-primary")}
+                                                aria-label="Filter by exam"
+                                            >
+                                                <SelectValue>
+                                                    <span className="line-clamp-1">
+                                                        {attemptExamOptions.find(o => o.value === attemptExam)?.label ?? "All exams"}
+                                                    </span>
+                                                </SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">
+                                                    All exams
+                                                    <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(attemptsInGroup.length)}</span>
+                                                </SelectItem>
+                                                {attemptExamOptions.map(option => (
+                                                    <SelectItem key={option.value} value={option.value}>
+                                                        {option.label}
+                                                        <span className="ml-2 text-[11px] tabular-nums opacity-60">{formatCount(option.count)}</span>
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <Select value={attemptWhen} onValueChange={(v) => { setAttemptWhen(v as AttemptWhen); setAttemptPage(0); }}>
+                                            <SelectTrigger
+                                                className={cn("h-10 px-2 min-[340px]:px-3", attemptWhen !== 'any' && "border-primary/40 text-primary")}
+                                                aria-label="When the attempt started"
+                                            >
+                                                <SelectValue>
+                                                    <span className="line-clamp-1">
+                                                        {attemptWhen === 'picked' ? (attemptPicked?.label ?? 'Any time') : ATTEMPT_WHEN_LABEL[attemptWhen]}
+                                                    </span>
+                                                </SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {(Object.keys(ATTEMPT_WHEN_LABEL) as Exclude<AttemptWhen, 'picked'>[]).map(w => (
+                                                    <SelectItem key={w} value={w}>{ATTEMPT_WHEN_LABEL[w]}</SelectItem>
+                                                ))}
+                                                {attemptPicked && <SelectItem value="picked">{attemptPicked.label}</SelectItem>}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <Select value={attemptSort} onValueChange={(v) => { setAttemptSort(v as AttemptSort); setAttemptPage(0); }}>
+                                            <SelectTrigger className="h-10 px-2 min-[340px]:px-3" aria-label="Sort attempts">
+                                                <SelectValue placeholder="Sort" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="newest">Newest first</SelectItem>
+                                                <SelectItem value="oldest">Oldest first</SelectItem>
+                                                <SelectItem value="longest">Most time spent</SelectItem>
+                                                <SelectItem value="shortest">Least time spent</SelectItem>
+                                                <SelectItem value="student">Student A–Z</SelectItem>
+                                                <SelectItem value="exam">Exam A–Z</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                 </div>
-                                <SegmentedControl
-                                    label="Completion"
-                                    className="w-full sm:w-auto"
-                                    value={attemptStatus}
-                                    onChange={(v) => { setAttemptStatus(v); setAttemptPage(0); }}
-                                    options={[
-                                        { value: 'all', label: 'All', count: attemptStatusCounts.all },
-                                        { value: 'completed', label: 'Completed', count: attemptStatusCounts.completed },
-                                        { value: 'not_completed', label: 'Not completed', count: attemptStatusCounts.not_completed },
-                                    ]}
-                                />
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                    <SegmentedControl
+                                        label="Completion"
+                                        className="w-full sm:w-auto"
+                                        value={attemptStatus}
+                                        onChange={(v) => { setAttemptStatus(v); setAttemptPage(0); }}
+                                        options={[
+                                            { value: 'all', label: 'All', count: attemptStatusCounts.all },
+                                            { value: 'completed', label: 'Completed', count: attemptStatusCounts.completed },
+                                            { value: 'not_completed', label: 'Not completed', count: attemptStatusCounts.not_completed },
+                                        ]}
+                                    />
+                                    {attemptFiltersOn && (
+                                        <Button variant="ghost" size="sm" className="self-start text-muted-foreground sm:self-auto" onClick={() => showAttempts()}>
+                                            <X className="mr-1 h-3.5 w-3.5" />
+                                            Clear filters
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
+
+                            {attemptsCutOff && (
+                                <p className="flex items-start gap-2 border-b border-border/60 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+                                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                    Only the latest {formatCount(RECENT_ATTEMPTS_LIMIT)} attempts are listed here, so this period is incomplete. The Overview curve counts all of them.
+                                </p>
+                            )}
+                            {/* What the list below adds up to. Follows every filter. */}
+                            {!loadingData && recentAttempts && filteredAttempts.length > 0 && (
+                                <div className="grid grid-cols-2 divide-border/60 border-b border-border/60 bg-muted/20 p-1.5 lg:grid-cols-4 lg:divide-x">
+                                    <StatTile
+                                        label="Attempts"
+                                        value={formatCount(attemptSummary.attempts)}
+                                        caption={`${formatCount(attemptSummary.students)} ${attemptSummary.students === 1 ? 'student' : 'students'} · ${formatCount(attemptSummary.exams)} ${attemptSummary.exams === 1 ? 'exam' : 'exams'}`}
+                                    />
+                                    <StatTile
+                                        label="Completed"
+                                        value={formatCount(attemptSummary.completed)}
+                                        caption={`${percentOf(attemptSummary.completed, attemptSummary.attempts)} of attempts`}
+                                        title="Attempts where the student submitted the last section"
+                                    />
+                                    <StatTile
+                                        label="Total time spent"
+                                        value={formatSpan(attemptSummary.seconds)}
+                                        caption="Across these attempts"
+                                        title="Time spent in every attempt listed, finished or not"
+                                    />
+                                    <StatTile
+                                        label="Avg. time per attempt"
+                                        value={attemptSummary.avgSeconds === null ? "—" : formatSpan(attemptSummary.avgSeconds)}
+                                        caption={attemptSummary.avgCompletedSeconds === null ? "No completed attempts" : `Completed ones: ${formatSpan(attemptSummary.avgCompletedSeconds)}`}
+                                        title="Total time ÷ attempts. The caption averages only the completed attempts."
+                                    />
+                                </div>
+                            )}
 
                             {loadingData ? (
                                 <ListSkeleton />
@@ -3126,8 +3547,8 @@ const AdminDashboard = () => {
                                     <EmptyState
                                         icon={SearchX}
                                         title="No attempts match these filters"
-                                        description="Try a different search, exam or status."
-                                        action={<Button variant="outline" size="sm" onClick={showAttempts}>Clear filters</Button>}
+                                        description="Try a different search, group, exam, date or status."
+                                        action={<Button variant="outline" size="sm" onClick={() => showAttempts()}>Clear filters</Button>}
                                     />
                                 ) : (
                                     <EmptyState icon={Inbox} title="No attempts yet" />
