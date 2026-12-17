@@ -3,6 +3,8 @@ import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "@/integrations/supabase/client";
 import { renderMathInHtml, renderMathInRichText } from "@/lib/renderMath";
 import { Button } from "@/components/ui/button";
+import { ProgressButton } from "@/components/ui/progress-button";
+import { HoldToConfirm } from "@/components/ui/hold-to-confirm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Clock, Flag, ChevronLeft, ChevronRight, ArrowLeft, Menu, Info, Eye, LayoutList, ArrowLeftRight, Check, Eraser, Maximize2, Minimize2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -1718,9 +1720,17 @@ const ExamSimulator = () => {
             {/* A timing part says "Start Section" like a locked one does — the
                 part is a clock the sections share, not a thing a student
                 starts. Pairs with Submit Section at the other end. */}
-            <Button onClick={handleStartSection} className="w-full" size="lg">
+            {/* Starting arms the clock and inserts the attempt over the network;
+                the button carries that wait itself so the screen never looks
+                frozen between the press and the first question. */}
+            <ProgressButton
+              onClick={handleStartSection}
+              className="w-full"
+              size="lg"
+              busyLabel={isFreeNav && allSections.length > 1 ? "Starting exam…" : "Starting section…"}
+            >
               {isFreeNav && allSections.length > 1 ? "Start Exam" : "Start Section"}
-            </Button>
+            </ProgressButton>
           </CardContent>
         </Card>
       </div>
@@ -2411,7 +2421,22 @@ const ExamSimulator = () => {
             <AlertDialogCancel>
               {multiNav && scopeSections.length > 1 ? "Keep working" : "Cancel"}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => { timerWorkerRef.current?.postMessage({ type: "STOP" }); submitExam(); }}>Submit</AlertDialogAction>
+            {/* The paper can't be reopened once this fires, so it's a hold, not a
+                tap. The confirm does exactly what the old Submit click did —
+                stop the clock, close this dialog, hand in — just behind a
+                deliberate press. */}
+            <HoldToConfirm
+              className="rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+              fillClassName="bg-white/25"
+              aria-label="Hold to submit"
+              onConfirm={() => {
+                timerWorkerRef.current?.postMessage({ type: "STOP" });
+                setShowSubmitDialog(false);
+                submitExam();
+              }}
+            >
+              Hold to submit
+            </HoldToConfirm>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

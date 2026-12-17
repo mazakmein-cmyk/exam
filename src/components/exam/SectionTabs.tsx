@@ -22,7 +22,7 @@
  * or sixty. The `stacked` variant here is what that picker — and the mobile
  * palette sheet — draw their rows with.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Flag } from "lucide-react";
 import { sectionProgress } from "@/lib/examNavigation.js";
 
@@ -51,6 +51,30 @@ export default function SectionTabs({
   const activeTabRef = useRef<HTMLButtonElement | null>(null);
   /** Which side still has tabs off-screen — drives the fades. */
   const [overflow, setOverflow] = useState({ left: false, right: false });
+  /**
+   * One shared underline that glides from the old active tab to the new one
+   * (the "tap pill glide"), instead of a per-tab bar blinking on and off. It
+   * lives inside the scroller, so it travels with the tabs as the strip scrolls;
+   * offsetLeft/offsetWidth are measured against the scroller's content box.
+   */
+  const [glide, setGlide] = useState({ left: 0, width: 0, ready: false });
+
+  const syncGlide = useCallback(() => {
+    const active = activeTabRef.current;
+    if (stacked || !active) return;
+    // Inset 6px each side to line up with the tab's own padded content (badge
+    // sits at inset-x-1.5), so the bar hugs the label rather than the full cell.
+    setGlide({ left: active.offsetLeft + 6, width: Math.max(0, active.offsetWidth - 12), ready: true });
+  }, [stacked]);
+
+  useLayoutEffect(() => {
+    syncGlide();
+    const el = scrollerRef.current;
+    if (stacked || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(syncGlide);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncGlide, stacked, activeSectionId, sections.length]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -189,13 +213,11 @@ export default function SectionTabs({
         </span>
         {count}
         {flag}
-        {/* Drawn rather than bordered so it can sit flush with the strip's
-            bottom edge with rounded ends and no effect on the tab's height. */}
+        {/* A faint hover hint only. The active underline is the single shared
+            bar drawn once over the whole strip, so it can glide between tabs. */}
         <span
           aria-hidden
-          className={`absolute inset-x-1.5 bottom-0 h-[2px] rounded-full transition-colors ${
-            isActive ? "bg-primary" : "bg-transparent group-hover:bg-border"
-          }`}
+          className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-transparent transition-colors group-hover:bg-border"
         />
       </button>
     );
@@ -215,9 +237,18 @@ export default function SectionTabs({
         ref={scrollerRef}
         role="tablist"
         aria-label="Exam sections"
-        className="no-scrollbar flex items-stretch gap-0.5 overflow-x-auto px-2 sm:px-3"
+        className="no-scrollbar relative flex items-stretch gap-0.5 overflow-x-auto px-2 sm:px-3"
       >
         {tabs}
+        {/* The gliding active underline. Inside the scroller so it scrolls with
+            the tabs; positioned by the active tab's offset within the content. */}
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-primary transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            glide.ready ? "opacity-100" : "opacity-0"
+          }`}
+          style={{ width: glide.width, transform: `translateX(${glide.left}px)` }}
+        />
       </div>
       <div
         aria-hidden

@@ -6,6 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { LogOut, Plus, BookOpen, Trash2, MoreVertical, Share2, Copy, User, Users, BarChart, FileText, Radio, Eye } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { PillGlide } from "@/components/ui/pill-glide";
+import { SkeletonHandoff } from "@/components/ui/skeleton-handoff";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HoldToConfirm } from "@/components/ui/hold-to-confirm";
 import { useToast } from "@/hooks/use-toast";
 import { fetchMyLiveExams, deleteLiveExam, duplicateLiveExam, getParticipantCounts, type LiveExam, type LiveExamStatus } from "@/services/liveExamService";
 import { navigationCopyPatch } from "@/lib/examSettings";
@@ -781,27 +785,16 @@ const Dashboard = () => {
             rather than the category picker ending up on its own orphaned line. */}
         {activeTab === "mock" && exams.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-muted/50 rounded-xl w-fit border border-border/50">
-              {([
-                { key: "all", label: "All", count: exams.length },
-                { key: "published", label: "Published", count: publishedCount },
-                { key: "unpublished", label: "Unpublished", count: unpublishedCount },
-              ] as const).map(({ key, label, count }) => (
-                <button
-                  key={key}
-                  onClick={() => setPublishFilter(key)}
-                  aria-pressed={publishFilter === key}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    publishFilter === key
-                      ? "bg-background text-foreground shadow-sm border border-border/60"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                  <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
-                </button>
-              ))}
-            </div>
+            <PillGlide<"all" | "published" | "unpublished">
+              aria-label="Filter exams by publish status"
+              value={publishFilter}
+              onChange={setPublishFilter}
+              options={[
+                { value: "all", label: "All", count: exams.length },
+                { value: "published", label: "Published", count: publishedCount },
+                { value: "unpublished", label: "Unpublished", count: unpublishedCount },
+              ]}
+            />
 
             {/* Only worth showing once a category exists to filter by — an
                 empty picker is a control with nothing to say. */}
@@ -820,40 +813,48 @@ const Dashboard = () => {
 
         {/* Status filter (live exams only) */}
         {activeTab === "live" && liveExams.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-muted/50 rounded-xl w-fit border border-border/50">
-            {([
-              { key: "all", label: "All", count: liveExams.length },
-              { key: "draft", label: "Draft", count: liveStatusCounts.draft ?? 0 },
-              { key: "published", label: "Published", count: liveStatusCounts.published ?? 0 },
-              { key: "live", label: "Live", count: liveStatusCounts.live ?? 0 },
-              { key: "ended", label: "Ended", count: liveStatusCounts.ended ?? 0 },
-            ] as const).map(({ key, label, count }) => (
-              <button
-                key={key}
-                onClick={() => setLiveStatusFilter(key)}
-                aria-pressed={liveStatusFilter === key}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                  liveStatusFilter === key
-                    ? "bg-background text-foreground shadow-sm border border-border/60"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {label}
-                <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
-              </button>
-            ))}
-          </div>
+          <PillGlide<"all" | LiveExamStatus>
+            aria-label="Filter live exams by status"
+            className="flex-wrap"
+            value={liveStatusFilter}
+            onChange={setLiveStatusFilter}
+            options={[
+              { value: "all", label: "All", count: liveExams.length },
+              { value: "draft", label: "Draft", count: liveStatusCounts.draft ?? 0 },
+              { value: "published", label: "Published", count: liveStatusCounts.published ?? 0 },
+              { value: "live", label: "Live", count: liveStatusCounts.live ?? 0 },
+              { value: "ended", label: "Ended", count: liveStatusCounts.ended ?? 0 },
+            ]}
+          />
         )}
         </div>
 
         {/* ─── Mock Exams Tab ─── */}
         {activeTab === "mock" && (
-          <>
-            {loading ? (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground">Loading exams...</p>
+          <SkeletonHandoff
+            loading={loading}
+            skeleton={
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="rounded-xl border border-border/60 bg-card p-6 space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-6 w-2/3" />
+                        <Skeleton className="h-4 w-full" />
+                      </div>
+                      <Skeleton className="h-8 w-8 rounded-md" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-9 w-full rounded-md" />
+                  </div>
+                ))}
               </div>
-            ) : exams.length === 0 ? (
+            }
+          >
+            {exams.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-card/40 py-20 px-6 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6C3EF4]/15 to-[#A855F7]/8 border border-[#6C3EF4]/15 flex items-center justify-center mb-4">
                   <FileText className="h-8 w-8 text-[#A855F7]/70" />
@@ -1003,7 +1004,7 @@ const Dashboard = () => {
               {examsHasMore && <div ref={examsSentinelRef} aria-hidden="true" className="h-8" />}
               </>
             )}
-          </>
+          </SkeletonHandoff>
         )}
 
         {/* ─── Live Exams Tab ─── */}
@@ -1191,9 +1192,17 @@ const Dashboard = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setShowDeleteDialog(false)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={executeDeleteExam} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Delete
-            </AlertDialogAction>
+            {/* Deleting cascades across versions, attempts and sections — there is
+                no undo, so it takes a deliberate press-and-hold, not a stray click. */}
+            <HoldToConfirm
+              onConfirm={() => void executeDeleteExam()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              fillClassName="bg-black/25"
+              aria-label="Hold to delete exam"
+            >
+              <Trash2 className="h-4 w-4" />
+              Hold to delete
+            </HoldToConfirm>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
