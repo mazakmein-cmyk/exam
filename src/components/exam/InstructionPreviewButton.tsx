@@ -32,8 +32,12 @@ import {
 import InstructionText from "@/components/exam/InstructionText";
 import PaperTable, { type PaperTableRow } from "@/components/exam/PaperTable";
 
-/** ExamIntro's instruction panel. */
-const PANEL_CLASS = "rounded-xl border border-[#6C3EF4]/20 bg-[#6C3EF4]/5 p-4 space-y-3";
+/**
+ * ExamIntro's instruction panel. Exported so the Marks preview can wrap its
+ * student table in the very same panel — if this is restyled, both previews
+ * move together and neither drifts from the exam page.
+ */
+export const PANEL_CLASS = "rounded-xl border border-[#6C3EF4]/20 bg-[#6C3EF4]/5 p-4 space-y-3";
 
 /** What the exam page puts in this panel besides the stored text. */
 export type InstructionPaperView = {

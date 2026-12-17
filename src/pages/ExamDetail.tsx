@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo, lazy, Suspense } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo, lazy, Suspense, type CSSProperties } from "react";
 import { useParams, useNavigate, useBlocker, Blocker, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { createTwinPlaceholders } from "@/lib/questionTwins";
@@ -28,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, ArrowLeftRight, Save, Trash2, Upload, Download, Image as ImageIcon, FileText, ChevronDown, ChevronUp, Edit, Plus, Sparkles, MoreVertical, Share2, Copy, Eye, BarChart, X, Check, Globe, Lock, AlertCircle, Scale, ClipboardPaste, Layers, ListChecks, Loader2, HelpCircle, Hourglass, Ungroup, Table2 as TableIcon } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Save, Trash2, Upload, Download, Image as ImageIcon, FileText, ChevronDown, ChevronUp, Edit, Plus, Sparkles, MoreVertical, Share2, Copy, Eye, BarChart, X, Check, Globe, Lock, AlertCircle, ClipboardPaste, Layers, ListChecks, Loader2, HelpCircle, Hourglass, Ungroup, Table2 as TableIcon, PanelLeftClose, PanelLeftOpen, Scale } from "lucide-react";
 import PublishExamDialog from "@/components/PublishExamDialog";
 import JsonUploadDialog from "@/components/JsonUploadDialog";
 import { mockExamJsonSource } from "@/components/jsonUploadSources";
@@ -49,6 +49,7 @@ const PdfSnipper = lazy(() => import("@/components/PdfSnipper"));
 import SnipOptionDialog from "@/components/SnipOptionDialog";
 import QuestionAssetDialog, { type QuestionAsset } from "@/components/QuestionAssetDialog";
 import QuestionPreviewDialog, { type PreviewQuestion } from "@/components/QuestionPreviewDialog";
+import AnswerKeyDialog from "@/components/AnswerKeyDialog";
 import { QuestionForm } from "@/components/QuestionForm";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { CategoryCombobox } from "@/components/CategoryCombobox";
@@ -88,6 +89,7 @@ import MinutesField from "@/components/exam/MinutesField";
 import InstructionTemplateAction from "@/components/exam/InstructionTemplateAction";
 import GenerateExamInstruction, { type ExamFacts } from "@/components/exam/GenerateExamInstruction";
 import InstructionPreviewButton from "@/components/exam/InstructionPreviewButton";
+import MarksPreviewButton from "@/components/exam/MarksPreviewButton";
 import { rowsForText } from "@/lib/instructionTemplates";
 import { navigationCopyPatch, readNavigationSettings, saveNavigationSettings } from "@/lib/examSettings";
 import PaperTypeSelect from "@/components/exam/PaperTypeSelect";
@@ -244,6 +246,27 @@ export default function ExamDetail() {
   const isMultiLang = supportedLanguages.length > 1;
   const isPrimaryLanguage = activeLanguage === primaryLanguage;
 
+  // Left panel "sticky + self-scroll" geometry. The page header is 64px tall and
+  // sticky; the language switcher bar (another sticky strip) sits under it only
+  // when the exam has more than one language. The setup panel must stick just
+  // below whatever is pinned so it scrolls on its own instead of the whole page.
+  const sidebarStickyTop = isMultiLang ? 120 : 72;
+  const sidebarStyle = {
+    // CSS custom props so the sticky offset / max-height apply at lg only (via
+    // the arbitrary-value classes below), while the tiled background applies
+    // everywhere. Height = viewport minus the pinned chrome and a little breath.
+    ["--sidebar-top" as string]: `${sidebarStickyTop}px`,
+    ["--sidebar-maxh" as string]: `calc(100vh - ${sidebarStickyTop + 16}px)`,
+    // A calm "mat" surface: a faint brand wash fading down from the top, over a
+    // very subtle dot tile. Both are theme-token based, so they adapt to dark
+    // mode. Kept light on purpose — the cards are the focus, not the texture.
+    backgroundColor: "hsl(var(--muted) / 0.55)",
+    backgroundImage:
+      "linear-gradient(180deg, hsl(var(--primary) / 0.05), transparent 220px), radial-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1.5px)",
+    backgroundRepeat: "no-repeat, repeat",
+    backgroundSize: "100% 220px, 22px 22px",
+  } as CSSProperties;
+
   // Section navigation mode. Exam-level, so it applies to every language
   // variant at once — a Hindi candidate and an English candidate sit the same
   // paper under the same rules.
@@ -310,6 +333,7 @@ export default function ExamDetail() {
   // JSON Upload Dialog State
   const [showJsonUploadDialog, setShowJsonUploadDialog] = useState(false);
   const [showAiImportDialog, setShowAiImportDialog] = useState(false);
+  const [showAnswerKeyDialog, setShowAnswerKeyDialog] = useState(false);
 
   // Add Question State
   const [newQuestionText, setNewQuestionText] = useState("");
@@ -349,6 +373,23 @@ export default function ExamDetail() {
   const [showDeleteQuestionDialog, setShowDeleteQuestionDialog] = useState(false);
   const [isExamDetailsCollapsed, setIsExamDetailsCollapsed] = useState(false);
   const [isSectionsCollapsed, setIsSectionsCollapsed] = useState(false);
+  // Minimize/maximize the whole left setup panel (lg screens only). Persisted so
+  // a creator who works minimized stays minimized across exams and reloads.
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("examEditor.sidebarCollapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("examEditor.sidebarCollapsed", isSidebarCollapsed ? "1" : "0");
+    } catch {
+      /* storage blocked (private mode) — fine, state still works for the session */
+    }
+  }, [isSidebarCollapsed]);
   const [showMarksSheet, setShowMarksSheet] = useState(false);
   const [marksDeepLinkQuestionId, setMarksDeepLinkQuestionId] = useState<string | undefined>(undefined);
   const [marksDeepLinkSectionId, setMarksDeepLinkSectionId] = useState<string | undefined>(undefined);
@@ -2994,6 +3035,41 @@ export default function ExamDetail() {
     }
   };
 
+  /**
+   * Save a correct-answer edit made from the Answer Key dialog.
+   *
+   * Mirrors saveInlineAnswer's persistence exactly — the value is stored as the
+   * option INDEX for a choice question, and a multi-language paper's index-based
+   * key is fanned out to the question's language twins — but it returns the
+   * fresh row so the dialog can update its own list without re-reading, and it
+   * keeps the open section's editor in step when it happens to hold the row.
+   */
+  const saveAnswerKeyAnswer = async (
+    questionId: string,
+    questionGroupId: string | null | undefined,
+    value: string | string[],
+  ) => {
+    const { data, error } = await supabase
+      .from("parsed_questions")
+      .update({ correct_answer: value })
+      .eq("id", questionId)
+      .select()
+      .single();
+    if (error) throw error;
+
+    if (isMultiLang && questionGroupId) {
+      const { error: sibErr } = await supabase
+        .from("parsed_questions")
+        .update({ correct_answer: value })
+        .eq("question_group_id", questionGroupId)
+        .neq("id", questionId);
+      if (sibErr) throw sibErr;
+    }
+
+    setQuestions((prev) => prev.map((x) => (x.id === questionId ? data : x)));
+    return data;
+  };
+
   // ─── JSON Upload commit handler ─────────────────────────────────────
   const commitJson = async (
     report: ParseReport,
@@ -3864,71 +3940,42 @@ export default function ExamDetail() {
             </Button>
           )}
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="hidden sm:inline-flex">
-                  <Button
-                    onClick={() => {
-                      if (isMultiLang && !isPrimaryLanguage) {
-                        toast({
-                          title: "Marks are managed in the primary language",
-                          description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
-                          variant: "destructive",
-                        });
-                        return;
-                      }
-                      setShowMarksSheet(true);
-                    }}
-                    disabled={exam?.is_published}
-                    variant="outline"
-                    size="sm"
-                    className="h-9 rounded-lg"
-                  >
-                    <Scale className="mr-2 h-4 w-4" />
-                    Marks
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {exam?.is_published && (
-                <TooltipContent side="bottom">
-                  Unpublish the exam to edit marks
-                </TooltipContent>
-              )}
-            </Tooltip>
-          </TooltipProvider>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="sm:hidden inline-flex">
-                  <Button
-                    onClick={() => {
-                      if (isMultiLang && !isPrimaryLanguage) {
-                        toast({
-                          title: "Marks are managed in the primary language",
-                          description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
-                          variant: "default",
-                        });
-                        return;
-                      }
-                      setShowMarksSheet(true);
-                    }}
-                    disabled={exam?.is_published}
-                    variant="outline"
-                    size="icon"
-                    className="h-9 w-9 rounded-lg"
-                  >
-                    <Scale className="h-4 w-4" />
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {exam?.is_published && (
-                <TooltipContent side="bottom">
-                  Unpublish the exam to edit marks
-                </TooltipContent>
-              )}
-            </Tooltip>
-          </TooltipProvider>
+          {/* Quick access to Marks and Answer key. Compact ghost buttons
+              (h-8, xs text) so two more controls don't crowd the bar; both
+              repeat as items in the ⋮ menu below sm, so they are hidden here
+              on mobile. Marks carries the same guards as its sidebar card. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={exam?.is_published}
+            onClick={() => {
+              if (exam?.is_published) return;
+              if (isMultiLang && !isPrimaryLanguage) {
+                toast({
+                  title: "Marks are managed in the primary language",
+                  description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
+                  variant: "destructive",
+                });
+                return;
+              }
+              setShowMarksSheet(true);
+            }}
+            className="hidden sm:flex h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            title={exam?.is_published ? "Unpublish the exam to edit marks" : "Set how right, wrong and skipped answers score"}
+          >
+            <Scale className="mr-1.5 h-3.5 w-3.5" />
+            Marks
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowAnswerKeyDialog(true)}
+            className="hidden sm:flex h-8 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            title="View and edit the answer key"
+          >
+            <ListChecks className="mr-1.5 h-3.5 w-3.5" />
+            Answer key
+          </Button>
 
           <Button onClick={handleSaveAll} disabled={saving || exam?.is_published} size="sm" className="hidden sm:flex h-9 rounded-lg px-4 btn-primary-glow" title={exam?.is_published ? "Unpublish to save changes" : ""}>
             <Save className="mr-2 h-4 w-4" />
@@ -3954,6 +4001,31 @@ export default function ExamDetail() {
                   <BarChart className="mr-2 h-4 w-4" />
                   Analytics
                 </Link>
+              </DropdownMenuItem>
+              {/* Marks + Answer key also sit as compact buttons in the bar on
+                  sm+, so these two menu rows only show on mobile. */}
+              <DropdownMenuItem
+                className="sm:hidden"
+                disabled={!!exam?.is_published}
+                onClick={() => {
+                  if (exam?.is_published) return;
+                  if (isMultiLang && !isPrimaryLanguage) {
+                    toast({
+                      title: "Marks are managed in the primary language",
+                      description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
+                      variant: "destructive",
+                    });
+                    return;
+                  }
+                  setShowMarksSheet(true);
+                }}
+              >
+                <Scale className="mr-2 h-4 w-4" />
+                Marks
+              </DropdownMenuItem>
+              <DropdownMenuItem className="sm:hidden" onClick={() => setShowAnswerKeyDialog(true)}>
+                <ListChecks className="mr-2 h-4 w-4" />
+                Answer Key
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleShare}>
                 <Share2 className="mr-2 h-4 w-4" />
@@ -4063,8 +4135,63 @@ export default function ExamDetail() {
             />
           )}
           <div className={`grid grid-cols-12 gap-6 ${exam?.is_published ? "opacity-60 pointer-events-none select-none grayscale-[20%]" : ""}`}>
-            {/* Left Sidebar: Exam Details & Sections */}
-            <div className="col-span-12 lg:col-span-3 space-y-5">
+            {/* Left Sidebar: Exam Details & Sections.
+                Minimizes to a thin rail on lg screens, and on lg it sticks under
+                the header with its own scrollbar so the long sections list no
+                longer forces the whole page to scroll. */}
+            <div
+              className={`col-span-12 transition-all duration-200 ${
+                isSidebarCollapsed ? "lg:col-span-1" : "lg:col-span-3"
+              }`}
+            >
+              {/* Minimized rail — lg only. Click to bring the panel back. */}
+              {isSidebarCollapsed && (
+                <div
+                  className="hidden lg:flex lg:sticky lg:top-[var(--sidebar-top)] flex-col items-center gap-4 rounded-2xl border border-border/50 py-4 shadow-sm"
+                  style={sidebarStyle}
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-9 p-0 rounded-lg text-muted-foreground hover:text-primary"
+                    onClick={() => setIsSidebarCollapsed(false)}
+                    title="Expand exam setup panel"
+                    aria-label="Expand exam setup panel"
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                  </Button>
+                  <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Exam setup
+                  </span>
+                  <div className="flex flex-col items-center gap-3 pt-1 text-muted-foreground/70">
+                    <FileText className="h-4 w-4" />
+                    <Layers className="h-4 w-4" />
+                  </div>
+                </div>
+              )}
+
+              {/* Full panel — self-scrolling, tiled mat behind the cards. */}
+              <div
+                className={`${isSidebarCollapsed ? "lg:hidden" : ""} rounded-2xl border border-border/50 shadow-sm lg:sticky lg:top-[var(--sidebar-top)] lg:max-h-[var(--sidebar-maxh)] lg:overflow-y-auto lg:overflow-x-hidden [scrollbar-width:thin]`}
+                style={sidebarStyle}
+              >
+                {/* Panel toolbar — lg only. Title + minimize control. */}
+                <div className="hidden lg:flex items-center justify-between gap-2 px-3 pt-3 pb-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Exam setup
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-primary"
+                    onClick={() => setIsSidebarCollapsed(true)}
+                    title="Minimize exam setup panel"
+                    aria-label="Minimize exam setup panel"
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="space-y-5 p-2.5 lg:p-1.5">
           <Card className="rounded-2xl border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 px-5 py-4">
               <div className="flex items-center gap-3">
@@ -4169,19 +4296,23 @@ export default function ExamDetail() {
                     before this field existed has no year: this is where it
                     gets one, and the save will not go through without it. */}
                 {needsPaperYear && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Year <span className="text-destructive">*</span>
-                    </Label>
-                    <PaperYearSelect
-                      value={paperYear}
-                      onChange={setPaperYear}
-                      className="rounded-lg"
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Which year's paper is this? Students filter by it.
-                    </p>
-                  </div>
+                  <>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Year <span className="text-destructive">*</span>
+                      </Label>
+                      <PaperYearSelect
+                        value={paperYear}
+                        onChange={setPaperYear}
+                        className="rounded-lg"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Which year's paper is this? Students filter by it.
+                      </p>
+                    </div>
+                    {/* Divider between the year field and description. */}
+                    <div className="border-t border-border" />
+                  </>
                 )}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Description <span className="text-destructive">*</span></Label>
@@ -4267,9 +4398,91 @@ export default function ExamDetail() {
                     placeholder={`Specific instructions for the exam in ${AVAILABLE_LANGUAGES.find(l => l.code === activeLanguage)?.label || 'this language'}...`}
                   />
                 </div>
-
               </CardContent>
             )}
+          </Card>
+
+          {/* Marks — its own section between Exam Instruction and Sections.
+              Edit opens the same sheet the toolbar button used to; the eye
+              previews the resolved scheme. The sheet writes in the primary
+              language only, so a non-primary tab is bounced with a toast. */}
+          <Card className="rounded-2xl border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <Scale className="h-4 w-4 text-primary" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-bold">Marks</CardTitle>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    How right, wrong and skipped answers score. Preview it, or Edit to change.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-0.5">
+                <button
+                  type="button"
+                  disabled={exam?.is_published}
+                  onClick={() => {
+                    if (exam?.is_published) return;
+                    if (isMultiLang && !isPrimaryLanguage) {
+                      toast({
+                        title: "Marks are managed in the primary language",
+                        description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
+                        variant: "destructive",
+                      });
+                      return;
+                    }
+                    setShowMarksSheet(true);
+                  }}
+                  className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-primary outline-none transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-50"
+                  title={exam?.is_published ? "Unpublish the exam to edit marks" : "Set how right, wrong and skipped answers score"}
+                >
+                  <Edit className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <MarksPreviewButton
+                  sections={sections}
+                  questions={questions}
+                  resolveConfig={marksModule.resolveQuestionConfig}
+                  totalMaxMarks={marksModule.totalMaxMarks}
+                  showMarksInSimulator={marksModule.examConfig?.show_marks_in_simulator ?? true}
+                  isScoringEnabled={marksModule.isScoringEnabled}
+                  lang={activeLanguage}
+                  // "Edit" inside the preview opens the same Marks sheet,
+                  // under the same guards as the Edit button beside it.
+                  onEdit={() => {
+                    if (exam?.is_published) return;
+                    if (isMultiLang && !isPrimaryLanguage) {
+                      toast({
+                        title: "Marks are managed in the primary language",
+                        description: `Switch to ${AVAILABLE_LANGUAGES.find(l => l.code === primaryLanguage)?.label || primaryLanguage} to configure marks.`,
+                        variant: "destructive",
+                      });
+                      return;
+                    }
+                    setShowMarksSheet(true);
+                  }}
+                  // The student's own paper table (sections, questions,
+                  // maximum marks) — read fresh on every open, exactly as
+                  // the Exam Instruction preview does.
+                  loadPaper={() =>
+                    collectPaperPreview({
+                      examId: examId ?? null,
+                      text: examSpecificInstructionTrans[activeLanguage] || "",
+                      lang: activeLanguage,
+                      sections,
+                      allSections,
+                      primaryLanguage,
+                      allowSectionSwitching,
+                      totalTimeMinutes,
+                      timingGroups,
+                      resolvedGroupIds,
+                    })
+                  }
+                />
+              </span>
+            </CardHeader>
           </Card>
 
           {/* Sections Management */}
@@ -4701,10 +4914,12 @@ export default function ExamDetail() {
               </CardContent>
             )}
           </Card>
-        </div>
+                </div>
+              </div>
+            </div>
 
         {/* Right Content: Questions */}
-        <div className="col-span-12 lg:col-span-9 space-y-5">
+        <div className={`col-span-12 space-y-5 transition-all duration-200 ${isSidebarCollapsed ? "lg:col-span-11" : "lg:col-span-9"}`}>
           {/* Questions List */}
           <Card className="rounded-2xl border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between space-y-2 sm:space-y-0 px-5 py-4 border-b border-border/50 bg-muted/30">
@@ -5782,6 +5997,27 @@ export default function ExamDetail() {
           if (q) handleEditQuestion(q);
         }}
       />
+
+      {/* The whole paper's answer key on one screen — q_no → answer, by section. */}
+      {exam && examId && (
+        <AnswerKeyDialog
+          open={showAnswerKeyDialog}
+          onOpenChange={setShowAnswerKeyDialog}
+          examId={examId}
+          examName={exam.name}
+          sections={sections}
+          languageLabel={isMultiLang ? (AVAILABLE_LANGUAGES.find(l => l.code === activeLanguage)?.label || activeLanguage) : undefined}
+          canEdit={!exam.is_published && (!isMultiLang || isPrimaryLanguage)}
+          onSaveAnswer={saveAnswerKeyAnswer}
+          editDisabledReason={
+            exam.is_published
+              ? "Unpublish the exam to edit answers."
+              : isMultiLang && !isPrimaryLanguage
+                ? "Switch to the primary language to edit answers."
+                : undefined
+          }
+        />
+      )}
 
       {/* Publish Dialog Component */}
       {publishAction && exam && (
