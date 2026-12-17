@@ -310,7 +310,7 @@ test("aliases fold the way THIS runner folds them; live-only and junk types are 
   );
   const typesRow = out.split("\n").find((l) => l.includes("Question types:")) || "";
   assert(typesRow.includes("multiple choice, several answers (3)"), "'multiple' is the scorer's alias for multi");
-  assert(typesRow.includes("typed answer (2)"), "short_answer/essay render as typed answers in ExamSimulator");
+  assert(typesRow.includes("text answer (2)"), "short_answer/essay render as text answers in ExamSimulator");
   // 'multi-select' and 'integer' are live-session names; ExamSimulator scores
   // them as single-choice, so folding them would describe a different paper.
   assert(

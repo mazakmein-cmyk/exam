@@ -172,7 +172,7 @@ const COPY = {
       single: "multiple choice, one answer",
       multi: "multiple choice, several answers",
       numeric: "numeric answer",
-      text: "typed answer",
+      text: "text answer",
     },
 
     languages: (names) => `The paper is available in ${names} — choose your language before you begin.`,
