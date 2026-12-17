@@ -19,6 +19,7 @@ import {
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import { supabase } from "@/integrations/supabase/client";
 import CreatorJourney from "@/components/creators/CreatorJourney";
 import { type CreatorPageCopy } from "@/i18n/creatorCopy";
 import { CREATOR_COPY_EN } from "@/i18n/creatorCopy.en";
@@ -152,6 +153,14 @@ const ForCreators = ({
   copy?: CreatorPageCopy;
 }) => {
   const [mounted, setMounted] = useState(false);
+  // Where "Start Creating Exams" goes. For a signed-out visitor it stays the
+  // creator sign-up (/auth); a creator who is already signed in is carried
+  // straight to their dashboard instead of through a login they don't need.
+  // Client-only on purpose: the prerendered HTML keeps /auth for crawlers and
+  // anon, and this resolves to /dashboard only after the session is read on
+  // mount. (The dashboard's own guard still bounces a signed-in STUDENT who
+  // lands here back to the marketplace — this never grants creator access.)
+  const [createExamHref, setCreateExamHref] = useState("/auth");
   const seo = CREATOR_SEO_BY_LANG[lang];
   // Cross-language links stay inside their own language where a translated
   // page exists: the Hindi page's "student experience" goes to /hindi. Read
@@ -162,7 +171,20 @@ const ForCreators = ({
   useEffect(() => {
     window.scrollTo(0, 0);
     const t = setTimeout(() => setMounted(true), 50);
-    return () => clearTimeout(t);
+
+    // Read the session once, then track sign-in/out, so the CTA points at the
+    // dashboard the moment a creator is signed in and back at /auth on sign-out.
+    supabase.auth.getSession().then(({ data: { session } }) =>
+      setCreateExamHref(session ? "/dashboard" : "/auth")
+    );
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) =>
+      setCreateExamHref(session ? "/dashboard" : "/auth")
+    );
+
+    return () => {
+      clearTimeout(t);
+      subscription.unsubscribe();
+    };
   }, []);
 
   return (
@@ -260,7 +282,7 @@ const ForCreators = ({
             style={{ transitionDelay: "480ms" }}
           >
             <Link
-              to="/auth"
+              to={createExamHref}
               className="group relative inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl text-[15px] font-semibold text-white overflow-hidden bg-emerald-600 hover:bg-emerald-700 shadow-[0_0_0_1px_rgba(16,185,129,0.5),0_8px_32px_rgba(16,185,129,0.35)] hover:shadow-[0_0_0_1px_rgba(16,185,129,0.6),0_12px_40px_rgba(16,185,129,0.45)] transition-all duration-200 hover:-translate-y-0.5"
             >
               <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out" />
@@ -637,7 +659,7 @@ const ForCreators = ({
 
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Link
-                    to="/auth"
+                    to={createExamHref}
                     className="group relative inline-flex items-center gap-2.5 px-8 py-4 rounded-xl text-[15px] font-semibold text-white overflow-hidden bg-emerald-600 hover:bg-emerald-700 shadow-[0_0_0_1px_rgba(16,185,129,0.5),0_8px_40px_rgba(16,185,129,0.35)] hover:shadow-[0_0_0_1px_rgba(16,185,129,0.6),0_16px_48px_rgba(16,185,129,0.5)] transition-all duration-200 hover:-translate-y-0.5"
                   >
                     <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />

@@ -37,8 +37,18 @@ interface NavbarProps {
   hideCreatorEntry?: boolean;
 }
 
-
-const Navbar = ({ navButtonLabel = "Exam Library", navButtonLink = "/marketplace", hideCreatorEntry = false }: NavbarProps) => {
+/**
+ * The default label/destination depend on who is signed in. These props are
+ * left UNSET by default (rather than hard-coded to the student library) so the
+ * component can tell "the caller chose nothing" from "the caller chose this":
+ * when a page passes its own label and link — Marketplace's "Analytics",
+ * ForCreators' "Student Home" — those win untouched; when it passes neither
+ * (every public/SEO page that renders a bare <Navbar/>), the destination is
+ * resolved from the signed-in user's role below. A creator landing on the blog
+ * or a mock-test page should be pointed at their own dashboard, not sent to
+ * /marketplace, which the role guard only bounces them straight back from.
+ */
+const Navbar = ({ navButtonLabel, navButtonLink, hideCreatorEntry = false }: NavbarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [session, setSession] = useState<any>(null);
@@ -57,6 +67,26 @@ const Navbar = ({ navButtonLabel = "Exam Library", navButtonLink = "/marketplace
   }, []);
 
   const isHome = location.pathname === "/";
+
+  // Who is signed in decides where the brand and the default nav button go.
+  // Mirrors use-user-role.ts exactly: a signed-in user with no user_type is a
+  // legacy creator, so the fallback for "logged in but unlabelled" is creator;
+  // signed-out visitors are treated as students (the public library is theirs).
+  // This is only a navigation hint — every table stays guarded by RLS server-
+  // side — so reading the claim straight off the persisted session is fine.
+  const isCreator =
+    !!session && (session.user?.user_metadata?.user_type ?? "creator") === "creator";
+
+  // The logo: a creator's home is the creator landing page, a student's is the
+  // student landing. (From /for-creators the "Start Creating Exams" CTA then
+  // carries a signed-in creator on to their dashboard.)
+  const brandLink = isCreator ? "/for-creators" : "/";
+
+  // The nav button: an explicit label/link from the page wins; otherwise point
+  // a creator at their dashboard ("Exam Library" is meaningless to them — they
+  // don't sit exams) and everyone else at the public library.
+  const resolvedNavLabel = navButtonLabel ?? (isCreator ? "Dashboard" : "Exam Library");
+  const resolvedNavLink = navButtonLink ?? (isCreator ? "/dashboard" : "/marketplace");
 
   // Get user initial for avatar
   const getUserInitial = () => {
@@ -92,7 +122,7 @@ const Navbar = ({ navButtonLabel = "Exam Library", navButtonLink = "/marketplace
         <div className="container mx-auto max-w-6xl px-5">
           <div className="flex h-[60px] items-center justify-between">
             {/* Brand */}
-            <Link to="/" className="flex items-center gap-2.5 group" aria-label="MockSetu Home">
+            <Link to={brandLink} className="flex items-center gap-2.5 group" aria-label="MockSetu Home">
               <div className="w-8 h-8 flex items-center justify-center">
                 <MockSetuLogo />
               </div>
@@ -112,14 +142,14 @@ const Navbar = ({ navButtonLabel = "Exam Library", navButtonLink = "/marketplace
                   button, not the anchor, that a click lands on. The styling was
                   always the button's; it moves up onto the link itself. */}
               <Link
-                to={navButtonLink}
+                to={resolvedNavLink}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 ${
                   isHome && !scrolled
                     ? "text-white/70 hover:text-white hover:bg-white/10"
                     : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                 }`}
               >
-                {navButtonLabel}
+                {resolvedNavLabel}
               </Link>
 
               {session ? (
@@ -206,9 +236,9 @@ const Navbar = ({ navButtonLabel = "Exam Library", navButtonLink = "/marketplace
                     </SheetTitle>
                   </SheetHeader>
                   <div className="flex flex-col gap-1">
-                    <Link to={navButtonLink} onClick={() => setIsOpen(false)}>
+                    <Link to={resolvedNavLink} onClick={() => setIsOpen(false)}>
                       <div className="flex items-center justify-between px-3 py-3 rounded-xl hover:bg-secondary transition-colors text-sm font-medium">
-                        {navButtonLabel} <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                        {resolvedNavLabel} <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </div>
                     </Link>
 

@@ -659,7 +659,7 @@ const Dashboard = () => {
         <div className="container mx-auto max-w-7xl px-6">
           <div className="flex h-16 items-center justify-between">
             <Link
-              to="/"
+              to="/for-creators"
               className="flex items-center gap-2.5 cursor-pointer group"
             >
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6C3EF4]/20 to-[#A855F7]/10 border border-[#6C3EF4]/20 flex items-center justify-center">
