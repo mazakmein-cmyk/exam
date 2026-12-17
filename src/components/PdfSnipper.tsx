@@ -35,6 +35,25 @@ export default function PdfSnipper({ pdfUrl, onSnip, onSnipPassage, onSnipOption
         setNumPages(numPages);
     }
 
+    // Left/Right arrow keys flip pages, matching the toolbar buttons. We skip it
+    // while a text field is focused so typing (e.g. in a form) keeps the arrows.
+    useEffect(() => {
+        const handleKey = (e: KeyboardEvent) => {
+            const el = e.target as HTMLElement | null;
+            const tag = el?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return;
+            if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setPageNumber(p => Math.max(1, p - 1));
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                setPageNumber(p => Math.min(numPages, p + 1));
+            }
+        };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, [numPages]);
+
     const processSnip = async (callback: (blob: Blob) => void) => {
         if (!completedCrop || !canvasRef.current) return;
 
@@ -89,7 +108,7 @@ export default function PdfSnipper({ pdfUrl, onSnip, onSnipPassage, onSnipOption
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-medium whitespace-nowrap">
                         Page {pageNumber} of {numPages}
                     </span>
                     <Button
@@ -100,6 +119,11 @@ export default function PdfSnipper({ pdfUrl, onSnip, onSnipPassage, onSnipOption
                     >
                         <ChevronRight className="h-4 w-4" />
                     </Button>
+                    <span className="hidden md:inline-flex items-center gap-1 pl-1 text-xs text-slate-400 whitespace-nowrap">
+                        <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-slate-500 leading-none">←</kbd>
+                        <kbd className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-slate-500 leading-none">→</kbd>
+                        to flip
+                    </span>
                 </div>
 
                 <div className="flex items-center gap-2">
