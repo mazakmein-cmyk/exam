@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback, useMemo, lazy, Suspense } fro
 import { useParams, useNavigate, useBlocker, Blocker, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { createTwinPlaceholders } from "@/lib/questionTwins";
+import { questionImageList } from "@/lib/questionContent";
 import { renderMathInHtml, renderMathInText, renderMathInRichText } from "@/lib/renderMath";
 import { htmlToPlainText, isRichTextEmpty, isOptionFilled, countFilledOptions } from "@/lib/richText";
 import { buildQuestionPreview, previewFallbackLabel } from "@/lib/questionPreview.js";
@@ -2204,7 +2205,8 @@ export default function ExamDetail() {
           ? `<div class="passage-section">${passageImage ? `<img src="${passageImage}" class="passage-image mb-4 w-full h-auto rounded-lg" />` : ""}${passageText}</div><div class="question-section">${newQuestionText || ""}</div>`
           : (newQuestionText || ""),
         answer_type: newQuestionType,
-        image_urls: newQuestionImages, // Updated
+        image_urls: newQuestionImages,
+        image_url: newQuestionImages[0] ?? null,
         correct_answer: remappedCorrect,
         requires_review: false,
         is_excluded: false,
@@ -2642,13 +2644,9 @@ export default function ExamDetail() {
       setNewQuestionText(text);
     }
     setNewQuestionType(question.answer_type);
-    if (question.image_urls && Array.isArray(question.image_urls)) {
-      setNewQuestionImages(question.image_urls);
-    } else if (question.image_url) {
-      setNewQuestionImages([question.image_url]);
-    } else {
-      setNewQuestionImages([]);
-    }
+    // What the student sees, so a picture held only in the legacy image_url
+    // (image_urls = []) shows up here and can be replaced or removed.
+    setNewQuestionImages(questionImageList(question));
     setNewQuestionCorrect(question.correct_answer);
 
     if (question.answer_type === "single" || question.answer_type === "multi") {
@@ -2765,7 +2763,10 @@ export default function ExamDetail() {
         text: (questionFormat === "passage" && (passageText || passageImage))
           ? `<div class="passage-section">${passageImage ? `<img src="${passageImage}" class="passage-image mb-4 w-full h-auto rounded-lg" />` : ""}${passageText}</div><div class="question-section">${newQuestionText || ""}</div>`
           : (newQuestionText || ""),
-        image_urls: newQuestionImages, // Updated
+        image_urls: newQuestionImages,
+        // Kept in step: the simulator, review page and admin views fall back
+        // to image_url, so leaving it alone kept the OLD picture on screen.
+        image_url: newQuestionImages[0] ?? null,
       };
 
       // Only save structural fields when editing in primary language
@@ -4808,8 +4809,7 @@ export default function ExamDetail() {
                                             label: `Question ${idx + 1} — Image`,
                                             tables: [],
                                             images: [
-                                              q.image_url,
-                                              ...(Array.isArray(q.image_urls) ? q.image_urls : []),
+                                              ...questionImageList(q),
                                               ...preview.imageUrls,
                                             ],
                                           });

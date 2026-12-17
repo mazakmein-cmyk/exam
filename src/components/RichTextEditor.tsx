@@ -31,6 +31,7 @@ import { getTransliterationSuggestions } from "@/lib/transliteration";
 import { isRichTextEmpty } from "@/lib/richText";
 import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { cn } from "@/lib/utils";
+import { hideWhenFocusLeaves } from "@/lib/afterPointerPress";
 
 interface RichTextEditorProps {
     value: string;
@@ -677,8 +678,10 @@ export function RichTextEditor({
     return (
         <div className={cn(`border rounded-md transition-colors ${isEditorFocused || isLinkPopoverOpen || isFormatMenuOpen || isTextDirectionOpen || isTablePopoverOpen || isTableMenuOpen || isAlignMenuOpen || isColorPopoverOpen || isFormulaPopoverOpen ? 'border-primary ring-1 ring-primary' : 'border-input'}`, className)}
             onBlur={(e) => {
+                // Deferred past the press — see lib/afterPointerPress: hiding the
+                // toolbar on mousedown moved the button being clicked.
                 if (!e.currentTarget.contains(e.relatedTarget)) {
-                    setIsEditorFocused(false);
+                    hideWhenFocusLeaves(e.currentTarget, () => setIsEditorFocused(false));
                 }
             }}
         >
@@ -1019,7 +1022,7 @@ export function RichTextEditor({
                 }}
                 onBlur={(e) => {
                     if (!e.currentTarget.contains(e.relatedTarget)) {
-                        setIsEditorFocused(false);
+                        hideWhenFocusLeaves(e.currentTarget, () => setIsEditorFocused(false));
                     }
                     // Delay so a click on a suggestion still registers
                     setTimeout(() => setShowTranslitSuggestions(false), 200);

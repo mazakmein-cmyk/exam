@@ -898,6 +898,9 @@ export default function LiveExamDetail() {
         correct_answer: remappedCorrect || null,
         time_seconds: newQuestionTime,
         image_urls: newQuestionImages,
+        // Kept in step with image_urls: anything that falls back to the legacy
+        // column would otherwise go on showing the replaced picture.
+        image_url: newQuestionImages[0] ?? null,
       };
       if (isChoice) {
         const supportsOptImgs = await tableHasColumn("live_questions", "option_image_urls");

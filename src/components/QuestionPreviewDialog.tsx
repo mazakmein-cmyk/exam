@@ -34,7 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Check, Eye, AlertCircle, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { renderMathInHtml, renderMathInRichText } from "@/lib/renderMath";
-import { getQuestionTypeInfo, renderQuestionHtml, splitPassageContent } from "@/lib/questionContent";
+import { getQuestionTypeInfo, questionImageList, renderQuestionHtml, splitPassageContent } from "@/lib/questionContent";
 import { isOptionFilled } from "@/lib/richText";
 import { describeAnswerKey, hasAnswerKey, resolveAnswerIndexes } from "@/lib/answerKey.js";
 import { cn } from "@/lib/utils";
@@ -204,11 +204,9 @@ export function QuestionPreviewBody({ question, label }: { question: PreviewQues
 
   const { hasPassage, passageHtml, passageImageUrl, questionHtml } = splitPassageContent(question.text);
 
-  // The image columns first, in the order the editor shows them.
-  const images = [
-    ...(question.image_url ? [question.image_url] : []),
-    ...(Array.isArray(question.image_urls) ? question.image_urls : []),
-  ].filter(Boolean) as string[];
+  // The same pictures the student is shown — not both columns, or a replaced
+  // image would linger here from the legacy image_url.
+  const images = questionImageList(question);
 
   const correctIndexes = resolveAnswerIndexes(question.correct_answer, options);
   const keySet = hasAnswerKey(question.correct_answer);

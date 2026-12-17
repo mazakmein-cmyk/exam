@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { hideWhenFocusLeaves } from "@/lib/afterPointerPress";
 import katex from "katex";
 // KaTeX styles ride with this chunk, not the global bundle — see renderMath.ts.
 import "katex/dist/katex.min.css";
@@ -1766,9 +1767,11 @@ export function QuestionForm({
                 <div
                     className={`border rounded-md transition-colors ${isQuestionFocused || isLinkPopoverOpen || isFormatMenuOpen || isTextDirectionOpen || isTablePopoverOpen || isTableMenuOpen || isAlignMenuOpen || isColorPopoverOpen || isFormulaPopoverOpen ? 'border-primary ring-1 ring-primary' : 'border-input'}`}
                     onBlur={(e) => {
-                        // Check if the new focus is still within this container (e.g. clicking toolbar buttons)
+                        // Check if the new focus is still within this container (e.g. clicking toolbar buttons).
+                        // Deferred past the press: hiding the toolbar on mousedown moved the
+                        // Update button out from under the pointer — see lib/afterPointerPress.
                         if (!e.currentTarget.contains(e.relatedTarget)) {
-                            setIsQuestionFocused(false);
+                            hideWhenFocusLeaves(e.currentTarget, () => setIsQuestionFocused(false));
                         }
                     }}
                 >
@@ -2615,7 +2618,7 @@ export function QuestionForm({
                         }}
                         onBlur={(e) => {
                             if (!e.currentTarget.contains(e.relatedTarget)) {
-                                setIsQuestionFocused(false);
+                                hideWhenFocusLeaves(e.currentTarget, () => setIsQuestionFocused(false));
                             }
                             // Delay hiding transliteration suggestions so click can register
                             setTimeout(() => setShowTranslitSuggestions(false), 200);

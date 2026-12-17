@@ -30,6 +30,24 @@ export function renderQuestionHtml(text: string | null | undefined): string {
   return renderMathInHtml(applyInlineMarkdown(renderClozeBlanks(text ?? "")));
 }
 
+/**
+ * The pictures a question shows, by the rule the exam simulator applies:
+ * `image_urls` when it has any, otherwise the legacy single `image_url`.
+ *
+ * Every display and the editor have to agree on this. When the preview showed
+ * both columns and the editor loaded only `image_urls`, a picture the creator
+ * replaced or removed lived on in `image_url` and kept appearing in the eye
+ * preview and the student view. Writers keep `image_url` = `image_urls[0]`.
+ */
+export function questionImageList(q: {
+  image_url?: string | null;
+  image_urls?: (string | null)[] | null;
+}): string[] {
+  const list = Array.isArray(q.image_urls) ? (q.image_urls.filter(Boolean) as string[]) : [];
+  if (list.length > 0) return list;
+  return q.image_url ? [q.image_url] : [];
+}
+
 export type PassageSplit = {
   /** True when the text carries a `passage-section` wrapper. */
   hasPassage: boolean;
