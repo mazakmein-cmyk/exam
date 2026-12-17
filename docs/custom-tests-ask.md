@@ -122,7 +122,7 @@ Also new: `src/components/admin/CustomTestsAskSettings.tsx` (the admin card), `s
 | `src/__tests__/custom-tests-world.test.mjs`, `custom-tests-sql-had.test.mjs`, `custom-tests-contract.test.mjs`, `custom-tests-hub.test.mjs` | the ask file's grants and settings; the follow-up list; the contract test's own list and the exemption for `ct_ask_begin`, `ct_ask__finish`; the hub's order (heading → fact → Build a test → Create custom test with AI → ready-made tests); the "My custom tests" heading clears the top bar; the hub's two steps "larger text: …" for "Practise my N wrong" and Resume (decision 107) |
 | `ct-preview.local/shots.json`, `bridge.mjs`, `run.mjs`, `supabaseStandIn.ts` | the ask scenarios and shots (the folder is git-ignored, `*.local`) |
 
-Phase 9, not done: `src/pages/PrivacyPolicy.tsx` (the owner approves the words first, plan 17.3, section 12.6).
+Phase 9, done 2026-12-17: `src/pages/PrivacyPolicy.tsx` (the owner approved the words of section 12.6 / plan 17.3 that day: the paragraph sits under the list of "Sharing & Disclosure", the Service Providers sentence is the new one, the Effective date is 17 December 2026).
 
 Not touched: the custom-tests SQL files already written, exam/mock/live code, `ai-pdf-import/gemini.ts`, `topic-tagger/`, `supabase/config.toml`, `src/App.tsx`.
 
@@ -1074,6 +1074,7 @@ SQL, deploying, pushing and the switch are the owner's steps, each on the owner'
    description such as "train aur platform wale sawal" — and see that "Your test" is filled in
    right. The card then shows how fast the replies were and anything that failed.
 6. **Approve the privacy-page words** (12.6). They are pushed; then choose **On** and Save.
+   *(Approved on 2026-12-17 and pushed with the feature; what is left of this step is **On**.)*
 
 Steps 1–3 and step 4 can be done in either order: until **Testers only** or **On** is chosen no
 student sees anything new. Keep everything else in order.
@@ -1138,7 +1139,7 @@ window, the real SQL and the real function; only Google is a stand-in, which ans
 more understood" unless a shot scripts an answer. So what the preview shows is the app's own
 reading, the limits, the failures and the hand-off — not how well Gemini reads.
 
-### 12.6 The privacy-page words (for the owner's approval; `src/pages/PrivacyPolicy.tsx` is not edited before it)
+### 12.6 The privacy-page words (approved by the owner on 2026-12-17; in `src/pages/PrivacyPolicy.tsx` since that day)
 
 A new paragraph, with a new Effective date:
 

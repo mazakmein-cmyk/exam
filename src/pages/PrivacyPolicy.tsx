@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { STATIC_PAGE_SEO } from "@/data/staticPageSeo";
 
-const EFFECTIVE_DATE = "30 March 2025";
+const EFFECTIVE_DATE = "17 December 2026";
 const CONTACT_EMAIL = "privacy@mocksetu.in";
 
 const sections = [
@@ -207,12 +207,16 @@ const PrivacyPolicy = () => {
               MockSetu does <strong>not</strong> sell, rent, or trade your personal data to third parties. We may share data only in the following limited circumstances:
             </P>
             <UL items={[
-              "Service Providers: We use trusted third-party vendors (e.g., Supabase for database and authentication, Vercel/cloud hosts for infrastructure) who process data solely on our behalf under data processing agreements. These vendors are contractually prohibited from using your data for their own purposes.",
+              "Service Providers: We use trusted third-party vendors (e.g., Supabase for database and authentication, Vercel/cloud hosts for infrastructure, Google's Gemini AI service for reading typed test requests and imported question papers) who process data on our behalf. These vendors are contractually prohibited from using your data for their own purposes, except Google's Gemini service, which may use what is sent to it (see \"Create custom test with AI\").",
               "Legal Compliance: We may disclose information when required by law, court order, or governmental authority, or where we believe disclosure is necessary to protect the rights, property, or safety of MockSetu, our users, or the public.",
               "Business Transfers: In the event of a merger, acquisition, or sale of assets, your data may be transferred to the successor entity, subject to the same privacy protections described herein. We will notify you of any such change.",
               "With Your Consent: We may share information with third parties when you have given us explicit consent to do so.",
               "Creators see only anonymised aggregate statistics about their published exams — individual student identities, emails, or scores are never disclosed to creators.",
             ]} />
+            {/* The owner approved these words on 2026-12-17 (docs/custom-tests-ask.md, section 12.6). */}
+            <P>
+              <strong>Create custom test with AI.</strong> When you type a request in "Create custom test with AI", the app first reads it on your device. If it cannot, what you typed, the exam's name and its list of topics are sent to Google's Gemini AI service to fill in your test. Your account details (name, e-mail, id) are not attached. A message in which the app finds an e-mail address or a phone number is not sent at all. Google may use what is sent to improve its products, and people at Google may read it after Google has removed the link to our account. So please do not type personal details there. MockSetu does not keep what you type; we keep how many messages you sent each day, for about a week.
+            </P>
 
             {/* Cookies */}
             <SectionHeading id="cookies" title="Cookies &amp; Tracking Technologies" />

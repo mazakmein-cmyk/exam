@@ -1287,6 +1287,8 @@ A card under Settings → Custom tests, "Create custom test with AI":
 
 ### 17.3 The privacy page (the owner approves the words)
 
+*(Approved by the owner on 2026-12-17; the page carries these words since that day.)*
+
 New effective date; the paragraph is the notice. Draft:
 
 > **Create custom test with AI.** When you type a request in "Create custom test with AI", the
