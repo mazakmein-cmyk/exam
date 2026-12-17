@@ -201,8 +201,8 @@ test("the fill and the textarea agree on the language", () => {
   );
   assert(field.length > 0, "the general-instruction field moved — this slice found nothing");
   assert(
-    (field.match(/lang=\{instructionLang\}/g) || []).length === 2,
-    "both the template button and the textarea must read the same derived language"
+    (field.match(/lang=\{instructionLang\}/g) || []).length === 3,
+    "the template button, the preview eye and the textarea must all read the same derived language"
   );
   assert(
     /lang=\{activeLanguage\}[\s\S]{0,400}?InstructionTemplateAction|InstructionTemplateAction[\s\S]{0,200}?lang=\{activeLanguage\}/.test(DETAIL),

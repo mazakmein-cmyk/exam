@@ -786,7 +786,10 @@ test("both duplicate-exam flows copy timing groups", () => {
 
 test("the intro's paper table pools grouped rows into one timing cell", () => {
   const src = readSrc("pages/ExamIntro.tsx");
-  assertContains(src, "rowSpan={r.group.size}");
+  // The table moved to a shared component so the editor's preview draws the
+  // same one; the intro must still be drawing it and pooling through it.
+  assertContains(readSrc("components/exam/PaperTable.tsx"), "rowSpan={r.group.size}");
+  assertContains(src, "poolGroupRows(base, timingGroups, displayLanguage, groupedPaper)");
   assertContains(src, "The paper is sat in timed parts");
 });
 

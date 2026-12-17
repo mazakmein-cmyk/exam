@@ -16,6 +16,7 @@ import InstructionTemplateAction from "@/components/exam/InstructionTemplateActi
 import GenerateExamInstruction from "@/components/exam/GenerateExamInstruction";
 import PaperTypeSelect from "@/components/exam/PaperTypeSelect";
 import PaperYearSelect from "@/components/exam/PaperYearSelect";
+import InstructionPreviewButton from "@/components/exam/InstructionPreviewButton";
 import { rowsForText } from "@/lib/instructionTemplates";
 import { usePaperTypeAccess } from "@/hooks/use-paper-type-access";
 import { DEFAULT_PAPER_TYPE, normalizePaperYear, requiresPaperYear } from "@/lib/paperType.js";
@@ -377,11 +378,18 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="general-instruction" className="text-sm font-medium">General Instruction <span className="text-destructive">*</span></Label>
-                  <InstructionTemplateAction
-                    lang={instructionLang}
-                    value={generalInstruction}
-                    onFill={(text) => setGeneralInstruction(text)}
-                  />
+                  <span className="inline-flex items-center gap-0.5">
+                    <InstructionTemplateAction
+                      lang={instructionLang}
+                      value={generalInstruction}
+                      onFill={(text) => setGeneralInstruction(text)}
+                    />
+                    <InstructionPreviewButton
+                      heading="General Instructions"
+                      lang={instructionLang}
+                      text={generalInstruction}
+                    />
+                  </span>
                 </div>
                 <TransliterateTextarea
                   id="general-instruction"
@@ -400,6 +408,7 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="exam-instruction" className="text-sm font-medium">Exam Instruction</Label>
+                  <span className="inline-flex items-center gap-0.5">
                   <GenerateExamInstruction
                     lang={instructionLang}
                     value={examSpecificInstruction}
@@ -440,6 +449,12 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                         "Replace this text with a starting instruction written from the sections you've added. You can undo.",
                     }}
                   />
+                  <InstructionPreviewButton
+                    heading="Exam Instructions"
+                    lang={instructionLang}
+                    text={examSpecificInstruction}
+                  />
+                  </span>
                 </div>
                 <TransliterateTextarea
                   id="exam-instruction"

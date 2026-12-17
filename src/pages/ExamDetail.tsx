@@ -87,6 +87,7 @@ import SectionNavigationControl from "@/components/exam/SectionNavigationControl
 import MinutesField from "@/components/exam/MinutesField";
 import InstructionTemplateAction from "@/components/exam/InstructionTemplateAction";
 import GenerateExamInstruction, { type ExamFacts } from "@/components/exam/GenerateExamInstruction";
+import InstructionPreviewButton from "@/components/exam/InstructionPreviewButton";
 import { rowsForText } from "@/lib/instructionTemplates";
 import { navigationCopyPatch, readNavigationSettings, saveNavigationSettings } from "@/lib/examSettings";
 import PaperTypeSelect from "@/components/exam/PaperTypeSelect";
@@ -111,6 +112,7 @@ import {
 } from "@/lib/paperTypeSettings";
 import { sumSectionMinutes } from "@/lib/examNavigation.js";
 import { collectExamFacts as collectInstructionFacts } from "@/services/examInstructionFacts";
+import { collectPaperPreview } from "@/services/examPaperPreview";
 import { auditInstructionDrift } from "@/lib/instructionDrift.js";
 import { auditInstructionShape } from "@/lib/examInstructionEngine.js";
 import {
@@ -4192,13 +4194,24 @@ export default function ExamDetail() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  {/* flex-wrap + ml-auto: this column is narrow, and a label
+                      plus two or three actions does not fit on one line at
+                      every width. The actions drop under the label as a group,
+                      still right-aligned, instead of squeezing it. */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">General Instruction <span className="text-destructive">*</span></Label>
-                    <InstructionTemplateAction
-                      lang={activeLanguage}
-                      value={generalInstructionTrans[activeLanguage] || ""}
-                      onFill={(text) => setGeneralInstructionTrans((prev) => ({ ...prev, [activeLanguage]: text }))}
-                    />
+                    <span className="ml-auto inline-flex items-center gap-0.5">
+                      <InstructionTemplateAction
+                        lang={activeLanguage}
+                        value={generalInstructionTrans[activeLanguage] || ""}
+                        onFill={(text) => setGeneralInstructionTrans((prev) => ({ ...prev, [activeLanguage]: text }))}
+                      />
+                      <InstructionPreviewButton
+                        heading="General Instructions"
+                        lang={activeLanguage}
+                        text={generalInstructionTrans[activeLanguage] || ""}
+                      />
+                    </span>
                   </div>
                   <TransliterateTextarea
                     lang={activeLanguage}
@@ -4211,15 +4224,38 @@ export default function ExamDetail() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exam Instruction</Label>
-                    <GenerateExamInstruction
-                      lang={activeLanguage}
-                      value={examSpecificInstructionTrans[activeLanguage] || ""}
-                      onFill={(text) => setExamSpecificInstructionTrans((prev) => ({ ...prev, [activeLanguage]: text }))}
-                      collectFacts={collectExamFacts}
-                      onError={(message) => toast({ title: "Nothing generated", description: message })}
-                    />
+                    <span className="ml-auto inline-flex items-center gap-0.5">
+                      <GenerateExamInstruction
+                        lang={activeLanguage}
+                        value={examSpecificInstructionTrans[activeLanguage] || ""}
+                        onFill={(text) => setExamSpecificInstructionTrans((prev) => ({ ...prev, [activeLanguage]: text }))}
+                        collectFacts={collectExamFacts}
+                        onError={(message) => toast({ title: "Nothing generated", description: message })}
+                      />
+                      <InstructionPreviewButton
+                        heading="Exam Instructions"
+                        lang={activeLanguage}
+                        text={examSpecificInstructionTrans[activeLanguage] || ""}
+                        // The table and the adjusted text the student page adds
+                        // around this box — read fresh on every open.
+                        loadPaper={() =>
+                          collectPaperPreview({
+                            examId: examId ?? null,
+                            text: examSpecificInstructionTrans[activeLanguage] || "",
+                            lang: activeLanguage,
+                            sections,
+                            allSections,
+                            primaryLanguage,
+                            allowSectionSwitching,
+                            totalTimeMinutes,
+                            timingGroups,
+                            resolvedGroupIds,
+                          })
+                        }
+                      />
+                    </span>
                   </div>
                   <TransliterateTextarea
                     lang={activeLanguage}
