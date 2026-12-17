@@ -30,28 +30,36 @@ export default function PdfSnipper({ pdfUrl, onSnip, onSnipPassage, onSnipOption
 
     // We need to capture the rendered canvas from react-pdf
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    // The whole snipper, so we can ask in real time whether the cursor is over
+    // it (`:hover`) when an arrow key is pressed — no mount/scroll edge cases.
+    const containerRef = useRef<HTMLDivElement>(null);
 
     function onDocumentLoadSuccess({ numPages }: { numPages: number }) {
         setNumPages(numPages);
     }
 
-    // Left/Right arrow keys flip pages, matching the toolbar buttons. We skip it
-    // while a text field is focused so typing (e.g. in a form) keeps the arrows.
+    // Left/Right arrow keys flip pages, matching the toolbar buttons — but only
+    // while the cursor is over the snipper, so arrows elsewhere on the page are
+    // left alone. We also skip it when a text field is focused. Capture phase +
+    // stopPropagation keep the inner scroll area from swallowing the arrow when
+    // the PDF is scrolled down.
     useEffect(() => {
         const handleKey = (e: KeyboardEvent) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            if (!containerRef.current?.matches(':hover')) return;
             const el = e.target as HTMLElement | null;
             const tag = el?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return;
+            e.preventDefault();
+            e.stopPropagation();
             if (e.key === 'ArrowLeft') {
-                e.preventDefault();
                 setPageNumber(p => Math.max(1, p - 1));
-            } else if (e.key === 'ArrowRight') {
-                e.preventDefault();
+            } else {
                 setPageNumber(p => Math.min(numPages, p + 1));
             }
         };
-        window.addEventListener('keydown', handleKey);
-        return () => window.removeEventListener('keydown', handleKey);
+        window.addEventListener('keydown', handleKey, true);
+        return () => window.removeEventListener('keydown', handleKey, true);
     }, [numPages]);
 
     const processSnip = async (callback: (blob: Blob) => void) => {
@@ -96,7 +104,10 @@ export default function PdfSnipper({ pdfUrl, onSnip, onSnipPassage, onSnipOption
     const handleSnipOption = () => onSnipOption && processSnip(onSnipOption);
 
     return (
-        <div className="flex flex-col h-full bg-slate-100 rounded-lg border overflow-hidden">
+        <div
+            ref={containerRef}
+            className="flex flex-col h-full bg-slate-100 rounded-lg border overflow-hidden"
+        >
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-white border-b">
                 <div className="flex items-center gap-2">
