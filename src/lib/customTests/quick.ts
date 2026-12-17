@@ -21,9 +21,18 @@ import { limitsOf, paceFor, suggestedMinutes } from "./setup";
 import { restoreSections } from "./sections";
 import { mistakesCardLine } from "./names";
 import { plural } from "./format";
+import { findCategory } from "./tree";
+import { buildSections } from "./setup";
+import type { AskDraftInput, AskDraftResult, AskHandoffSpec } from "./ask/types";
+import { ASK_QUICK, ASK_QUICK_AI } from "./ask/types";
+import { pickNodes, splitHolds } from "./ask/handoff";
+import { handoffTopicsGoneNamed } from "./ask/copy";
 
 /** Quick 10 turns history to "Not seen before" once there are this many unseen questions. */
 const QUICK_UNSEEN_MIN = 10;
+/** askDraft: at most this many of the spec's lines, each at most this long (the window writes one or two short ones). */
+const ASK_HANDOFF_LINES_MAX = 4;
+const ASK_HANDOFF_LINE_MAX = 300;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type CtQuickInput = {
@@ -182,6 +191,84 @@ export function recipeDraft(
         return { draft: { ...base, time: own }, messages };
     }
     const draft: CtDraft = { ...base, sections, n: sections.list.reduce((t, s) => t + s.count, 0) };
+    return { draft, messages };
+}
+
+// ── "Create custom test with AI": the hand-off (contract 9.3) ───────────────
+
+/**
+ * The draft "Your test" opens with after the window's "See your test →".
+ * `input.tree` is the tree for the spec's categories and language with no
+ * filters and no nodes (a filter cannot make a chosen row look gone). Rows are
+ * added as the provider's addRow adds them (ask/handoff.ts pickNodes); rows
+ * the tree no longer has are dropped and named. Null when the bank has no
+ * such category or language, or no row is left of a spec that was not the
+ * whole exam (the builder then shows "Your typed request did not come through").
+ */
+export function askDraft(spec: AskHandoffSpec, input: AskDraftInput): AskDraftResult | null {
+    if (!spec || spec.v !== 1 || !Array.isArray(spec.categories) || spec.categories.length === 0) return null;
+    // An exam named twice (a spec written by hand) is one exam.
+    const categories = [...new Set(spec.categories)];
+    for (const key of categories) {
+        const cat = findCategory(input.bank, key);
+        if (!cat || !cat.languages.some((l) => l.code === spec.language)) return null;
+    }
+    const index = buildTreeIndex(input.tree);
+    const picked = pickNodes({ rows: spec.rows ?? [], except: spec.except ?? [] }, index);
+    if (picked.empty) return null;
+
+    const limits = limitsOf(input.bank);
+    const pace = paceFor(input.bank, categories);
+    const n = Math.max(1, Math.round(spec.n));
+    const suggested = suggestedMinutes(n, pace.seconds, limits.max_minutes);
+    let time: CtDraft["time"];
+    // The window writes a number already clamped. One past the limit (written by
+    // hand, or the admin lowered the limit meanwhile) shows as the limit on Your
+    // test: an own time is for that number, or a stray "Use N min" would show.
+    if (spec.time.kind === "own") time = { kind: "own", minutes: Math.min(limits.max_minutes, Math.max(1, Math.round(spec.time.minutes))), forN: Math.min(n, limits.max_questions) };
+    else if (spec.time.kind === "none") time = { kind: "none", minutes: suggested, forN: null };
+    else time = { kind: "suggested", minutes: suggested, forN: null };
+
+    let draft: CtDraft = {
+        ...newDraft(input.token, { categories, language: spec.language }),
+        nodes: picked.nodes,
+        nodeInfo: picked.nodeInfo,
+        filters: { ...EMPTY_FILTERS, ...spec.filters, papers: [] },
+        n,
+        nTouched: true,
+        time,
+        mode: spec.mode === "practice" ? "practice" : "exam",
+        quick: spec.ai ? ASK_QUICK_AI : ASK_QUICK,
+    };
+
+    // Per-subject numbers: the app's own sections, each set to its part (only when they hold it exactly).
+    if (spec.split && spec.split.length >= 2) {
+        const total = spec.split.reduce((t, p) => t + p.questions, 0);
+        const sections = buildSections({ ...draft, n: total }, { index, bank: input.bank, ready: true }, total);
+        const byKey = new Map(spec.split.map((p) => [p.row.mkey, p.questions]));
+        // The tree may have changed since the window checked it: each part must still fit its section.
+        const holds = splitHolds(spec.split, { all: (spec.rows ?? []).length === 0, rows: spec.rows ?? [], except: spec.except ?? [] }, index) != null;
+        const fits =
+            holds &&
+            total <= limits.max_questions &&
+            sections &&
+            !sections.own &&
+            (sections.split === "subject" || sections.split === "chapter") &&
+            sections.list.length === byKey.size &&
+            sections.list.every((s) => byKey.has(s.key));
+        if (fits) {
+            const list = sections.list.map((s) => {
+                const count = byKey.get(s.key) as number;
+                return { ...s, count, minutes: suggestedMinutes(count, pace.seconds, limits.max_minutes) };
+            });
+            draft = { ...draft, n: total, sections: { ...sections, list }, time: time.kind === "own" ? { ...time, forN: total } : time };
+        }
+    }
+
+    // The window writes one or two lines; a spec written by hand cannot fill
+    // Your test with notices.
+    const messages = [...new Set((spec.lines ?? []).filter((l) => typeof l === "string" && l.trim() !== "" && l.length <= ASK_HANDOFF_LINE_MAX))].slice(0, ASK_HANDOFF_LINES_MAX);
+    if (picked.missing.length) messages.push(handoffTopicsGoneNamed(picked.missing));
     return { draft, messages };
 }
 

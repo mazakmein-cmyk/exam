@@ -97,27 +97,99 @@
  *   world.setSettings(patch)      through the real admin setter; resolves the merged
  *                                 settings. A mounted screen reads them on its next
  *                                 mount (customTestsScreen resets the client memo).
+ *   world.setAsk(patch)           the "ask" part of the same row, through
+ *                                 admin_ct_ask_settings_set; resolves the ask part.
+ *                                 A default world has it as the ask file leaves it:
+ *                                 { mode: "off", per_student: 20, per_day: 500 }.
+ *   world.setAskTester(user, on = true)  adds (removes) a seeded account to the
+ *                                 testers list through admin_ct_ask_tester_set;
+ *                                 resolves the list ([{email}]); throws on a refusal
+ *                                 (not_student for a creator).
  *   world.resetCustomTests()      deletes every custom test, sitting and quota row.
  *   world.close()
  *
+ * createWorld(options): options.settings (a patch, as setSettings), options.ask
+ * (a patch, as setAsk), options.askTesters (user keys, as setAskTester), applied
+ * in that order before the world is handed back; options.firstFileOnly (none
+ * of CUSTOM_TESTS_FOLLOW_UPS pasted: no ask functions, no "ask" part).
+ *
+ * EDGE FUNCTIONS (world.functions; supabase-js 2.75.0's own FunctionsClient runs
+ * every scripted invoke, so data / error / response are exactly what the app
+ * would get)
+ *   client.functions.invoke(name, options) of a name nobody handles answers, as
+ *   it always has: { data: null, error: { message: "Edge functions are not part
+ *   of the test world" } }.
+ *   world.functions.handle(name, handler) -> unhandle(). handler({ name, body,
+ *       headers, signal, userKey, token, request }) may be async and slow:
+ *         body     what the function received: JSON parsed, else the raw text
+ *         headers  a Headers (apikey, Authorization: "Bearer <token>", Content-Type)
+ *         signal   the AbortSignal the caller gave invoke (or null)
+ *         userKey  the invoking client's user ("guest" when signed out)
+ *         token    the bearer token sent: the user's access token, or
+ *                  world.anonKey for a guest
+ *         request  the same request as a real Request (for Deno.serve handlers)
+ *       It returns a Response (fnJson(body, status) makes a JSON one): a 2xx JSON
+ *       one gives { data: <parsed>, error: null }, another 2xx gives text, a
+ *       non-2xx gives { data: null, error: FunctionsHttpError } whose .context is
+ *       the Response, body unread; "x-relay-error: true" is a FunctionsRelayError.
+ *       fnNetworkFailure() or a throw: { data: null, error: FunctionsFetchError }
+ *       whose .context is the TypeError (or what was thrown). Return a fresh
+ *       Response each call (a body reads once).
+ *       Aborting the signal before the handler answers resolves invoke at once
+ *       as supabase-js does for an aborted fetch: { data: null, error:
+ *       FunctionsFetchError } with .context the abort reason (an AbortError);
+ *       the late answer is dropped. An abort after the answer, before its body
+ *       is read (error.context.json(), say), makes that read reject with the
+ *       abort reason, as a real fetch's body does.
+ *   world.functions.calls         every invoke, handled or not, in order:
+ *                                 { name, body, userKey }; body as the function
+ *                                 gets it (null when the caller's own headers
+ *                                 set "Content-Type": supabase-js then sends none)
+ *   world.functions.reset()       forgets every handler and empties calls.
+ *   invoke never takes the database queue: a handler may call world.rpc /
+ *   clientForToken(token).rpc while the client waits for it.
+ *
+ * WHAT AN IN-PROCESS EDGE FUNCTION NEEDS
+ *   world.anonKey, world.serviceKey   JWT-shaped (unsigned) keys, role anon and
+ *                                     service_role
+ *   world.tokenOf(user)               the access token a user's client sends (a
+ *                                     JWT-shaped token whose claims say role
+ *                                     "authenticated" and sub = the user's id);
+ *                                     "guest" -> world.anonKey
+ *   world.clientForToken(token)       the world client of the token's user;
+ *                                     world.serviceKey -> serviceClient(); the
+ *                                     anon key, an unknown or a forged token -> a
+ *                                     client whose calls run as anon
+ *                                     (auth.uid() null)
+ *   world.serviceClient()             { rpc(name, args), calls }: rpc runs under
+ *                                     the database role service_role, with
+ *                                     PostgREST's argument-name rules
+ *
  * Every database call — rpc, from, sql, the helpers — runs through one queue:
  * PGlite is one connection, and a role switched for one user must not leak into
- * another user's call that React fired at the same moment.
+ * another user's call that React fired at the same moment. Edge-function
+ * invokes are not database calls and never take it.
  *
  * PGlite is optional (not in package.json); createWorld() resolves null without
  * it and the caller prints SKIP:   npm i --no-save @electric-sql/pglite
  */
 
 import { randomUUID } from "crypto";
+import { createRequire } from "module";
 import { createHarness, readMigration } from "./pgliteHarness.mjs";
+
+// The client supabase-js 2.75.0 builds for supabase.functions (CommonJS).
+const { FunctionsClient } = createRequire(import.meta.url)("@supabase/functions-js");
 
 export const CUSTOM_TESTS_MIGRATION = "20261204000000_custom_tests.sql";
 /**
- * Files pasted after it that add to it, in order. A world made with
- * { firstFileOnly: true } is the database before any of them was pasted (the
- * app must still work there: api.ts reads a missing function as "cannot say").
+ * Files pasted after it that add to it, in order: had_before (ct_had_before),
+ * then ask (ct_ask_*, admin_ct_ask_* and the "ask" part of the settings row).
+ * A world made with { firstFileOnly: true } is the database before any of
+ * them was pasted (the app must still work there: api.ts reads a missing
+ * function as "cannot say", the gate reads a missing "ask" part as no button).
  */
-export const CUSTOM_TESTS_FOLLOW_UPS = ["20261209000000_custom_tests_had_before.sql"];
+export const CUSTOM_TESTS_FOLLOW_UPS = ["20261209000000_custom_tests_had_before.sql", "20261210000000_custom_tests_ask.sql"];
 /** The migrations custom_tests.sql stands on, in the order custom-tests-db.test.mjs applies them. */
 export const CUSTOM_TESTS_PREDECESSORS = [
   "20260727000000_exam_categories.sql",
@@ -129,6 +201,50 @@ export const CUSTOM_TESTS_PREDECESSORS = [
 export const NETWORK_ERROR = Object.freeze({ message: "TypeError: Failed to fetch", details: "", hint: "", code: "" });
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
+
+// ─── Tokens and edge functions ───────────────────────────────────────────────
+
+/** A JWT-shaped token: real header and claims, a signature nobody checks. */
+function fakeJwt(claims) {
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  return `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}.${Buffer.from("customTestsWorld, not signed").toString("base64url")}`;
+}
+const TOKEN_IAT = 1765324800; // 2025-12-10
+const TOKEN_EXP = 2080684800; // 2035-12-07: never expires inside a test
+/** The public key a guest's requests carry (role anon), as supabase-js sends it. */
+export const WORLD_ANON_KEY = fakeJwt({ iss: "supabase", ref: "customtestsworld", role: "anon", iat: TOKEN_IAT, exp: TOKEN_EXP });
+/** The service-role key an edge function holds. */
+export const WORLD_SERVICE_KEY = fakeJwt({ iss: "supabase", ref: "customtestsworld", role: "service_role", iat: TOKEN_IAT, exp: TOKEN_EXP });
+const SERVICE_CLAIMS = Object.freeze({ iss: "supabase", role: "service_role" });
+export const FUNCTIONS_URL = "http://customtestsworld.local/functions/v1";
+const UNSCRIPTED = "Edge functions are not part of the test world";
+const NETWORK_FAILURE = Symbol("customTestsWorld network failure");
+
+/** A fresh JSON Response, as an edge function answers: fnJson({ ok: true }), fnJson({ ok: false, code: "off" }, 403). */
+export function fnJson(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+}
+
+/** A request that never got an answer (offline, DNS): invoke gives FunctionsFetchError, .context the TypeError. */
+export function fnNetworkFailure(message = "Failed to fetch") {
+  return Object.freeze({ [NETWORK_FAILURE]: true, error: new TypeError(message) });
+}
+
+/**
+ * The body as the function receives it: JSON goes over the wire, so undefined
+ * keys drop and dates become text. FunctionsClient 2.75.0 sends no body at all
+ * for a falsy one, or when the caller's own headers carry "Content-Type".
+ */
+function wireBody(options) {
+  const body = options?.body;
+  const headers = options?.headers;
+  if (!body || (headers && Object.prototype.hasOwnProperty.call(headers, "Content-Type"))) return null;
+
+  if (typeof body === "string") return body;
+  if ((typeof Blob !== "undefined" && body instanceof Blob) || body instanceof ArrayBuffer) return body;
+  if (typeof FormData !== "undefined" && body instanceof FormData) return body;
+  return JSON.parse(JSON.stringify(body));
+}
 
 // ─── The seed, as data ───────────────────────────────────────────────────────
 
@@ -308,9 +424,14 @@ function pgrstError(e, context = {}) {
  * A seeded world, or null when PGlite cannot be loaded.
  * options.settings: a patch for the custom_tests settings row, applied through
  * the admin setter before the world is handed back.
- * options.firstFileOnly: leave out CUSTOM_TESTS_FOLLOW_UPS.
+ * options.ask: a patch for its "ask" part (admin_ct_ask_settings_set), after settings.
+ * options.askTesters: user keys put on the testers list, after ask.
+ * options.firstFileOnly: leave out CUSTOM_TESTS_FOLLOW_UPS (and so cannot take ask / askTesters).
  */
 export async function createWorld(options = {}) {
+  if (options.firstFileOnly && (options.ask || options.askTesters?.length)) {
+    throw new Error("createWorld: ask and askTesters need the ask file, which firstFileOnly leaves out");
+  }
   const h = await createHarness({ migrations: CUSTOM_TESTS_PREDECESSORS, exitIfMissing: false });
   if (!h) return null;
   const db = h.db;
@@ -328,6 +449,7 @@ export async function createWorld(options = {}) {
     await db.exec("RESET ROLE");
     await db.query("select set_config('request.jwt.claims', $1, false)", [claims ? JSON.stringify(claims) : ""]);
     if (claims?.role === "anon") await db.exec("SET ROLE anon");
+    else if (claims?.role === "service_role") await db.exec("SET ROLE service_role");
     else if (claims) await db.exec("SET ROLE authenticated");
     try {
       return await fn();
@@ -645,6 +767,11 @@ export async function createWorld(options = {}) {
 
   /** PostgREST's rpc: resolves { data, error }, never throws for a database error. */
   async function runRpc(userKey, name, args) {
+    return rpcAs(claimsOf(userKey), name, args);
+  }
+
+  /** runRpc under any claims (the service role's included). */
+  async function rpcAs(claims, name, args) {
     const given = Object.entries(args ?? {}).filter(([, v]) => v !== undefined);
     return locked(async () => {
       const notFound = {
@@ -670,7 +797,7 @@ export async function createWorld(options = {}) {
       });
       const invocation = `public.${name}(${list.join(", ")})`;
       try {
-        const rows = await as(claimsOf(userKey), () =>
+        const rows = await as(claims, () =>
           ownerRows(sig.retset ? `select * from ${invocation}` : `select ${invocation} as result`, params)
         );
         return { data: wire(sig.retset ? rows : rows[0]?.result ?? null), error: null };
@@ -828,6 +955,204 @@ export async function createWorld(options = {}) {
     return proxy;
   }
 
+  /** An rpc result as supabase-js resolves it: the HTTP status on the response, not on the error. */
+  function rpcResponse(result, anon) {
+    const status = httpStatus(result.error, anon);
+    const error = result.error && "status" in result.error ? (({ status: _s, ...rest }) => rest)(result.error) : result.error;
+    return { data: result.data, error, count: null, status, statusText: status === 200 ? "OK" : status === 0 ? "" : "Error" };
+  }
+
+  // ── tokens: what a request carries, and whose it is ──────────────────────
+  const tokenOfUser = new Map(); // userKey -> token
+  const userOfToken = new Map(); // token -> userKey
+  function tokenOf(userKey) {
+    claimsOf(userKey);
+    const u = users[userKey];
+    if (!u) return WORLD_ANON_KEY;
+    if (!tokenOfUser.has(userKey)) {
+      const token = fakeJwt({
+        aud: "authenticated",
+        exp: TOKEN_EXP,
+        iat: TOKEN_IAT,
+        iss: "http://customtestsworld.local/auth/v1",
+        sub: u.id,
+        email: u.email,
+        role: "authenticated",
+        user_metadata: { user_type: u.type, full_name: u.name },
+        session_id: `session-${userKey}`,
+      });
+      tokenOfUser.set(userKey, token);
+      userOfToken.set(token, userKey);
+    }
+    return tokenOfUser.get(userKey);
+  }
+
+  /** The client the service-role key gets: rpc as the database role service_role. */
+  function serviceClient() {
+    const client = {
+      calls: [],
+      async rpc(name, args) {
+        const entry = { name, args: args ?? {}, data: undefined, error: undefined };
+        client.calls.push(entry);
+        const result = await rpcAs(SERVICE_CLAIMS, name, args);
+        entry.data = result.data;
+        entry.error = result.error;
+        return rpcResponse(result, false);
+      },
+    };
+    return client;
+  }
+
+  /** The world client a bearer token stands for: its user, the service role, or anon for anything else. */
+  function clientForToken(token) {
+    if (token === WORLD_SERVICE_KEY) return serviceClient();
+    for (const key of Object.keys(users)) if (users[key]) tokenOf(key);
+    const userKey = typeof token === "string" ? userOfToken.get(token) : undefined;
+    return makeClient(userKey ?? "guest");
+  }
+
+  // ── edge functions: scripted handlers behind supabase-js's own FunctionsClient ──
+  const fnHandlers = new Map();
+  const fnCalls = [];
+
+  /** fetch, as the FunctionsClient calls it, answered by `handler` in this process. */
+  function functionFetch(handler, name, userKey, url, init = {}) {
+    const signal = init.signal ?? null;
+    const aborted = () => signal.reason ?? new DOMException("This operation was aborted", "AbortError");
+    // A real fetch never sends a request whose signal is already aborted.
+    if (signal?.aborted) return Promise.reject(aborted());
+    const headers = new Headers(init.headers);
+    // supabase-js's fetchWithAuth: the key and the session's token, unless the caller set them.
+    if (!headers.has("apikey")) headers.set("apikey", WORLD_ANON_KEY);
+    if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${userKey === "guest" ? WORLD_ANON_KEY : tokenOf(userKey)}`);
+    const method = init.method ?? "GET";
+    let request;
+    try {
+      request = new Request(url, { method, headers, body: init.body, signal: signal ?? undefined });
+    } catch (e) {
+      return Promise.reject(e); // what fetch itself rejects with (a GET with a body, say)
+    }
+    let body = init.body ?? null;
+    if (typeof body === "string" && /^application\/json\b/i.test(headers.get("Content-Type") ?? "")) {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        // not JSON after all: the raw text
+      }
+    }
+    const token = /^Bearer\s+(\S+)\s*$/i.exec(headers.get("Authorization") ?? "")?.[1] ?? null;
+    const ctx = { name, body, headers, signal, userKey, token, request };
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const settle = (fn, value) => {
+        if (settled) return; // after an abort, the late answer is dropped
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+        fn(value);
+      };
+      const onAbort = () => settle(reject, aborted());
+      signal?.addEventListener("abort", onAbort, { once: true });
+      Promise.resolve()
+        .then(() => handler(ctx))
+        .then(
+          (answer) => {
+            if (answer instanceof Response) return settle(resolve, tiedToSignal(answer, signal, aborted));
+            if (answer && answer[NETWORK_FAILURE]) return settle(reject, answer.error);
+            const misuse = new TypeError(
+              `world.functions: the handler for ${name} answered ${answer === null ? "null" : typeof answer}; ` +
+                "return a Response, fnJson(body, status) or fnNetworkFailure(), or throw"
+            );
+            if (!settled) console.error(misuse.message);
+            settle(reject, misuse);
+          },
+          (thrown) => settle(reject, thrown)
+        );
+    });
+  }
+
+  /**
+   * A real fetch ties the response body to the request's signal: an abort after
+   * the answer came, before its body is read (an error's .context, say), makes
+   * the read reject with the abort reason. Once the body is read, an abort
+   * changes nothing. The handler's Response, passed on with that tie.
+   */
+  function tiedToSignal(response, signal, aborted) {
+    if (!signal || response.body === null || response.bodyUsed || response.status < 200 || response.status > 599) return response;
+    const reader = response.body.getReader();
+    let finished = false;
+    let onAbort = null;
+    const stop = () => {
+      finished = true;
+      if (onAbort) signal.removeEventListener("abort", onAbort);
+    };
+    const stream = new ReadableStream({
+      start(controller) {
+        onAbort = () => {
+          if (finished) return;
+          stop();
+          controller.error(aborted());
+          reader.cancel().catch(() => {});
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+      },
+      async pull(controller) {
+        if (finished) return;
+        let chunk;
+        try {
+          chunk = await reader.read();
+        } catch (e) {
+          if (!finished) {
+            stop();
+            controller.error(e);
+          }
+          return;
+        }
+        if (finished) return;
+        if (chunk.done) {
+          stop();
+          controller.close();
+        } else controller.enqueue(chunk.value);
+      },
+      cancel(reason) {
+        stop();
+        return reader.cancel(reason);
+      },
+    });
+    return new Response(stream, { status: response.status, statusText: response.statusText, headers: response.headers });
+  }
+
+  /** client.functions.invoke for a client whose current user is `userKey`. */
+  async function invokeFunction(userKey, name, options) {
+    fnCalls.push({ name, body: wireBody(options), userKey });
+    const handler = fnHandlers.get(name);
+    if (!handler) return { data: null, error: { message: UNSCRIPTED } };
+    const functionsClient = new FunctionsClient(FUNCTIONS_URL, {
+      headers: { "X-Client-Info": "customTestsWorld" },
+      customFetch: (url, init) => functionFetch(handler, name, userKey, url, init),
+    });
+    return functionsClient.invoke(name, options ?? {});
+  }
+
+  const functions = {
+    /** Script an edge function; returns a function that removes this handler again. */
+    handle(name, handler) {
+      if (typeof name !== "string" || !name) throw new Error("world.functions.handle: a function name");
+      if (typeof handler !== "function") throw new Error(`world.functions.handle(${name}): a handler function`);
+      fnHandlers.set(name, handler);
+      return () => {
+        if (fnHandlers.get(name) === handler) fnHandlers.delete(name);
+      };
+    },
+    calls: fnCalls,
+    reset() {
+      fnHandlers.clear();
+      fnCalls.length = 0;
+    },
+    url: FUNCTIONS_URL,
+    json: fnJson,
+    networkFailure: fnNetworkFailure,
+  };
+
   /**
    * A supabase-js shaped client for one user. Each call to world.supabase()
    * makes a fresh one (its own session state, call log and controls).
@@ -857,7 +1182,7 @@ export async function createWorld(options = {}) {
     const session = () =>
       signedIn
         ? {
-            access_token: `test-token-${u.id}`,
+            access_token: tokenOf(userKey),
             refresh_token: `test-refresh-${u.id}`,
             token_type: "bearer",
             expires_in: 3600,
@@ -914,10 +1239,8 @@ export async function createWorld(options = {}) {
         }
         entry.data = result.data;
         entry.error = result.error;
-        const status = httpStatus(result.error, !signedIn || !u);
         // supabase-js puts the status on the response; the error keeps only what the body said.
-        const error = result.error && "status" in result.error ? (({ status: _s, ...rest }) => rest)(result.error) : result.error;
-        return { data: result.data, error, count: null, status, statusText: status === 200 ? "OK" : status === 0 ? "" : "Error" };
+        return rpcResponse(result, !signedIn || !u);
       },
       /** Every from() read lands in client.reads: { table, error }. failNext / hold take "from:<table>". */
       from(table) {
@@ -982,7 +1305,9 @@ export async function createWorld(options = {}) {
       },
       removeChannel: async () => "ok",
       removeAllChannels: async () => [],
-      functions: { invoke: async () => ({ data: null, error: { message: "Edge functions are not part of the test world" } }) },
+      // Scripted through world.functions; an unscripted name answers as it always has.
+      // Never inside locked(): a handler calls rpc on this same world while invoke waits.
+      functions: { invoke: (name, options) => invokeFunction(signedIn && u ? userKey : "guest", name, options) },
     };
     return client;
   }
@@ -1071,6 +1396,21 @@ export async function createWorld(options = {}) {
     unpublish: (paperKey) => sql("update public.exams set is_published = false where id = $1", [paperId(paperKey)]),
     publish: (paperKey) => sql("update public.exams set is_published = true where id = $1", [paperId(paperKey)]),
     setSettings: (patch) => call("admin", "admin_custom_test_settings_set", { p_settings: patch }),
+    setAsk: (patch) => call("admin", "admin_ct_ask_settings_set", { p_settings: patch }),
+    async setAskTester(userKey, on = true) {
+      claimsOf(userKey);
+      const u = users[userKey];
+      if (!u) throw new Error(`setAskTester: ${userKey} has no account`);
+      const reply = await call("admin", "admin_ct_ask_tester_set", { p_email: u.email, p_on: on });
+      if (reply?.ok !== true) throw new Error(`setAskTester(${userKey}, ${on}) refused: ${reply?.reason ?? JSON.stringify(reply)}`);
+      return reply.testers;
+    },
+    functions,
+    anonKey: WORLD_ANON_KEY,
+    serviceKey: WORLD_SERVICE_KEY,
+    tokenOf,
+    clientForToken,
+    serviceClient,
     // Sittings go with their tests (ON DELETE CASCADE).
     resetCustomTests: async () => {
       await sql("delete from public.custom_tests");
@@ -1080,5 +1420,7 @@ export async function createWorld(options = {}) {
   };
 
   if (options.settings) await world.setSettings(options.settings);
+  if (options.ask) await world.setAsk(options.ask);
+  for (const key of options.askTesters ?? []) await world.setAskTester(key, true);
   return world;
 }

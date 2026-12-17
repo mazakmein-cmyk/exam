@@ -20,12 +20,20 @@
  * A key the row does not carry, or carries out of range, means its default —
  * read with the server's own ranges (custom_test__settings in the migration),
  * so the client never offers a limit the server would not honour.
+ *
+ * "Create custom test with AI" (docs/custom-tests-ask.md 9.1): the gate gains
+ * `ask` only when the row has an `ask` part, read by ask/settings.ts. The
+ * day's remembered "on" is stored and rebuilt without it, and lastKnownGate()
+ * returns its gate without it, so no button that says "AI" is drawn before a
+ * read has succeeded on this visit. A later re-read that fails keeps the last
+ * good gate, `ask` included: that is the hook's own (query.data stays).
  */
 import { supabase } from "@/integrations/supabase/client";
 import { APP_SETTINGS_TABLE } from "@/lib/appSettings";
 import type { CtGate, CtLimits, CtSettings } from "./types";
 import { CT_DEFAULT_LIMITS, CUSTOM_TESTS_SETTINGS_KEY } from "./types";
 import { localDay } from "./format";
+import { readAskSettings } from "./ask/settings";
 
 export const CT_GATE_LOADING: CtGate = { state: "loading", sharing: false, limits: CT_DEFAULT_LIMITS };
 
@@ -62,11 +70,21 @@ export function gateFromSetting(value: unknown): CtGate {
         max_saved: limit(s.max_saved, "max_saved"),
     };
     // The server reads a switch only when it is a JSON boolean; anything else is its default (true).
-    return {
+    const gate: CtGate = {
         state: s.enabled === false ? "off" : "on",
         sharing: s.sharing !== false,
         limits,
     };
+    // The `ask` part only when the row has one: no key is "not installed", never "off".
+    if (Object.prototype.hasOwnProperty.call(value, "ask")) gate.ask = readAskSettings((value as { ask?: unknown }).ask);
+    return gate;
+}
+
+/** The gate without its `ask` part: what is remembered, and what stands in after a failed read. */
+function withoutAsk(gate: CtGate): CtGate {
+    const plain = { ...gate };
+    delete plain.ask;
+    return plain;
 }
 
 /** A read of the settings row that did not get an answer. Never "absent". */
@@ -101,8 +119,9 @@ function gateStorage(): GateStorage | null {
     }
 }
 
-function remember(gate: CtGate, storage: GateStorage | null, now: number) {
-    sessionGate = gate;
+function remember(read: CtGate, storage: GateStorage | null, now: number) {
+    sessionGate = read;
+    const gate = withoutAsk(read);
     if (!storage) return;
     try {
         if (gate.state === "on") storage.setItem(GATE_STORAGE_KEY, JSON.stringify({ day: localDay(now), gate }));
@@ -114,10 +133,11 @@ function remember(gate: CtGate, storage: GateStorage | null, now: number) {
 
 /**
  * What to show when a read has failed: the last gate read this session, else
- * an "on" this phone saw today, else null (keep showing 'loading').
+ * an "on" this phone saw today, else null (keep showing 'loading'). Never with
+ * an `ask` part.
  */
 export function lastKnownGate(storage: GateStorage | null = gateStorage(), now: number = Date.now()): CtGate | null {
-    if (sessionGate) return sessionGate;
+    if (sessionGate) return withoutAsk(sessionGate);
     if (!storage) return null;
     try {
         const raw = storage.getItem(GATE_STORAGE_KEY);

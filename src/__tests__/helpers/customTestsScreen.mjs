@@ -32,7 +32,7 @@
  *               { path, export }                          the same, spelled out
  *               { code: "export default function P() {…}" }  an inline TSX module
  *                                                         ("@/…" imports resolve)
- *   stubs     { "import specifier": "TSX source" } — stands in for a module, matched by
+ *   stubs     { "import specifier": "TSX source" or { contents, loader } } — stands in for a module, matched by
  *             the specifier exactly as the importing file spells it (e.g. a neighbour
  *             slice's "@/components/customTests/test/TestActions" not on disk yet)
  *   bundle.entries[EntryName] is what was taken; bundle.React, bundle.flushSync,
@@ -387,7 +387,11 @@ export async function bundleScreens({ name, entries, stubs = {} }) {
           if (stubKeys.length) {
             const filter = new RegExp("^(" + stubKeys.map(escapeRegExp).join("|") + ")$");
             b.onResolve({ filter }, (args) => ({ path: args.path, namespace: "ct-stub" }));
-            b.onLoad({ filter: /.*/, namespace: "ct-stub" }, (args) => ({ contents: stubs[args.path], loader: "tsx", resolveDir: ROOT }));
+            // A stub is TSX source, or { contents, loader } for a plain .ts module (TSX cannot parse `<T>(x) =>`).
+            b.onLoad({ filter: /.*/, namespace: "ct-stub" }, (args) => {
+              const s = stubs[args.path];
+              return typeof s === "string" ? { contents: s, loader: "tsx", resolveDir: ROOT } : { contents: s.contents, loader: s.loader ?? "tsx", resolveDir: ROOT };
+            });
           }
           b.onResolve({ filter: /^ct-inline:/ }, (args) => ({ path: args.path.slice("ct-inline:".length), namespace: "ct-inline" }));
           b.onLoad({ filter: /.*/, namespace: "ct-inline" }, (args) => ({ contents: inline.get(args.path), loader: "tsx", resolveDir: ROOT }));

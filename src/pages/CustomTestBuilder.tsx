@@ -18,11 +18,16 @@
  *   ?quick=quick10 | subject:<key>   a Start fast row (UX 4.11)
  *   ?from=<testId>     "New questions, same recipe"
  *   ?category=<key>    the hub chip's exam, ticked for a fresh draft
+ *   ?ask=1             "Create custom test with AI" handed over a spec in
+ *                      sessionStorage (ct-ask-spec-v1; docs/custom-tests-ask.md 9.3)
  *
- * The three shortcut parameters are read once, turned into the draft, and
- * removed from the URL with `replace`, so Back and a reload do not apply them
- * a second time. When the draft they replace had choices in it, a toast says
- * so and offers Undo.
+ * The shortcut parameters are read once, turned into the draft, and removed
+ * from the URL with `replace`, so Back and a reload do not apply them a
+ * second time. When the draft they replace had choices in it, a toast says so
+ * and offers Undo. The hand-off's spec is removed together with ?ask=1, and
+ * only once its boot has run: after a failed read both stay, so Try again or
+ * a reload finds the spec again. No spec (or one that cannot be used) leaves
+ * the saved draft alone and says "Your typed request did not come through."
  *
  * The steps take no props and read the same draft. Everything the old "Your
  * test" drawer and rail did has a home on the steps themselves: topics are
@@ -63,7 +68,10 @@ import { useStartFlow } from "@/components/customTests/builder/StartButton";
 import { ctKeys, useCustomTestsGate } from "@/hooks/use-custom-tests";
 import { ctGet, ctQuestions, ctTree, isRefused } from "@/lib/customTests/api";
 import { hasChanges, isPristine, makeClientToken, PREFER_NOT_MAX } from "@/lib/customTests/draft";
-import { quickDraft, recipeDraft } from "@/lib/customTests/quick";
+import { askDraft, quickDraft, recipeDraft } from "@/lib/customTests/quick";
+import { readHandoff, removeHandoff } from "@/lib/customTests/ask/handoff";
+import { ASK_URL_PARAM } from "@/lib/customTests/ask/types";
+import { handoffNoSpec } from "@/lib/customTests/ask/copy";
 import { bankCategories, defaultLanguage, findCategory } from "@/lib/customTests/tree";
 import type { CtBankCategoryRef } from "@/lib/customTests/tree";
 import { ctRoutes, isCtId, isCtStep } from "@/lib/customTests/routes";
@@ -77,6 +85,8 @@ const NEXT: Record<CtStep, CtStep | null> = { exam: "choose", choose: "setup", q
 /** The hub's chip remembers the exam it last showed (UX 3.1). */
 const HUB_CATEGORY_KEY = "ct-hub-cat";
 const MESSAGE_MS = 10_000;
+/** BuilderProvider replaceDraft's label for the change a replace makes (what the "replaced" toast undoes). */
+const REPLACE_LABEL = "Started a new test";
 const TREE_STALE_MS = 5 * 60_000;
 /** custom_test_questions looks up at most this many ids a call. */
 const CARDS_PER_CALL = 100;
@@ -124,6 +134,15 @@ async function cardsOf(scope: CtScope, ids: string[]): Promise<CtQuestion[] | nu
 function hubCategory(): string | null {
     try {
         return window.localStorage.getItem(HUB_CATEGORY_KEY);
+    } catch {
+        return null;
+    }
+}
+
+/** Where the hand-off's spec waits; null when the browser blocks site data (reading the property can throw). */
+function sessionStore(): Storage | null {
+    try {
+        return window.sessionStorage;
     } catch {
         return null;
     }
@@ -212,6 +231,7 @@ const BuilderScreen = () => {
     const quick = params.get("quick");
     const from = params.get("from");
     const categoryParam = params.get("category");
+    const ask = params.get(ASK_URL_PARAM) === "1";
 
     const categories = bankCategories(bank);
     const multiExam = categories.length > 1;
@@ -221,44 +241,93 @@ const BuilderScreen = () => {
     const [askStartOver, setAskStartOver] = useState(false);
     const startOverButton = useRef<HTMLButtonElement>(null);
 
-    // ── The shortcuts: ?quick=, ?from=, ?category= (read once, then removed) ──
-    const [booting, setBooting] = useState(() => !!(quick || from || categoryParam));
+    // ── The shortcuts: ?quick=, ?from=, ?category=, ?ask=1 (read once, then removed) ──
+    const [booting, setBooting] = useState(() => !!(quick || from || categoryParam || ask));
     const [bootFailed, setBootFailed] = useState(false);
     const [missingTest, setMissingTest] = useState(false);
+    /** ?ask=1 with no spec to use: the saved draft is left alone and the page says so. */
+    const [askMissed, setAskMissed] = useState(false);
     const [bootRound, setBootRound] = useState(0);
     const bootDone = useRef(-1);
     // The shortcut as the URL held it on arrival. While a failed shortcut waits
     // for Try again, the step guard below moves a fresh draft to the first step
     // and the URL loses its ?quick=/?from=, so the retry reads them from here.
-    const arrival = useRef({ quick, from, category: categoryParam, step: raw });
+    const arrival = useRef({ quick, from, category: categoryParam, ask, step: raw });
 
-    const replaced = useCallback(
-        () =>
-            toast({
-                title: "Started a new test. Your earlier choices were replaced.",
-                duration: 6000,
-                action: (
-                    <ToastAction altText="Undo" onClick={b.undo}>
-                        Undo
-                    </ToastAction>
-                ),
-            }),
-        [toast, b.undo],
-    );
+    // The "replaced" toast's Undo takes back the replace, and only that: the
+    // provider's undo undoes whatever the last change is NOW, so once another
+    // undoable change (Start over, a cleared filter) or an Undo has moved the
+    // draft on, the toast's Undo would undo the wrong thing — the toast goes.
+    const lastChange = useRef(draft.lastChange);
+    lastChange.current = draft.lastChange;
+    const replacedToast = useRef<{ dismiss: () => void } | null>(null);
+    const undo = b.undo;
+    const replaced = useCallback(() => {
+        const shown = toast({
+            title: "Started a new test. Your earlier choices were replaced.",
+            duration: 6000,
+            action: (
+                <ToastAction
+                    altText="Undo"
+                    onClick={() => {
+                        if (lastChange.current?.label === REPLACE_LABEL) undo();
+                    }}
+                >
+                    Undo
+                </ToastAction>
+            ),
+        });
+        replacedToast.current = { dismiss: shown.dismiss };
+    }, [toast, undo]);
+    useEffect(() => {
+        // Runs after the replace has rendered (its last change is then the replace's).
+        if (replacedToast.current && draft.lastChange?.label !== REPLACE_LABEL) {
+            replacedToast.current.dismiss();
+            replacedToast.current = null;
+        }
+    }, [draft.lastChange]);
 
     useEffect(() => {
         if (!bank || bootDone.current === bootRound) return;
         bootDone.current = bootRound;
-        const { quick, from, category: categoryParam, step: arrivedOn } = arrival.current;
-        if (!quick && !from && !categoryParam) {
+        const { quick, from, category: categoryParam, ask, step: arrivedOn } = arrival.current;
+        if (!quick && !from && !categoryParam && !ask) {
             setBooting(false);
             return;
         }
 
         let landOn: CtStep | undefined = isCtStep(arrivedOn) ? arrivedOn : undefined;
-        const stripParams = () => navigate(ctRoutes.builder({ step: landOn }), { replace: true });
+        const stripParams = () => {
+            // The hand-off's spec and ?ask=1 go together, once its boot has run.
+            if (ask) removeHandoff(sessionStore());
+            navigate(ctRoutes.builder({ step: landOn }), { replace: true });
+        };
 
         const run = async (): Promise<void> => {
+            if (ask) {
+                // "See your test" in the window (contract 9.3). No spec (blocked storage,
+                // a new tab, a link typed by hand), one that cannot be read, or one this
+                // library can no longer honour: the saved draft stays exactly as it is, and
+                // the page lands where ?step=setup lands, saying so. Every ending lands
+                // there, whatever step the address named (or none: a link typed by hand).
+                landOn = "setup";
+                const spec = readHandoff(sessionStore());
+                const known = !!spec && spec.categories.every((key) => findCategory(bank, key)?.languages.some((l) => l.code === spec.language));
+                if (!spec || !known) {
+                    setAskMissed(true);
+                    return;
+                }
+                // The exams without filters and without nodes: a filter cannot make a chosen topic look gone.
+                const scope = treeScope(spec.categories, spec.language);
+                const tree = await queryClient.fetchQuery({ queryKey: ctKeys.tree(scope), queryFn: () => ctTree(scope), staleTime: TREE_STALE_MS });
+                const result = isRefused(tree) ? null : askDraft(spec, { bank, tree, token: makeClientToken() });
+                if (!result) {
+                    setAskMissed(true);
+                    return;
+                }
+                if (b.replaceDraft(result.draft, result.messages).replacedChanges) replaced();
+                return;
+            }
             if (quick) {
                 const cat = shortcutCategory(bank, categoryParam, draft.categories);
                 const language = cat ? defaultLanguage(bank, [cat.key]) : null;
@@ -346,10 +415,11 @@ const BuilderScreen = () => {
             b.setCategories([categories[0].key]);
             return;
         }
-        if (step && step !== raw) navigate(ctRoutes.builder({ step }), { replace: true });
+        // A hand-off whose read failed keeps ?ask=1 (and its spec) while it waits for Try again, so a reload finds it too.
+        if (step && step !== raw) navigate(ctRoutes.builder({ step, ask: ask && bootFailed }), { replace: true });
         // b.setCategories changes identity with the draft; the values below are what decide.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bank, booting, validCats.join(","), draft.categories.join(","), needsAutoExam, step, raw]);
+    }, [bank, booting, validCats.join(","), draft.categories.join(","), needsAutoExam, step, raw, ask, bootFailed]);
 
     // ── Slide direction: forward unless the step went back ───────────────────
     const [motion, setMotion] = useState<{ step: CtStep | null; direction: "forward" | "back" }>({ step, direction: "forward" });
@@ -448,6 +518,7 @@ const BuilderScreen = () => {
             )}
             {/* The test page's own words for a test that is not there. */}
             {missingTest && <Notice tone="amber" text="We couldn't find that test." />}
+            {askMissed && <Notice tone="amber" text={handoffNoSpec} />}
             {b.restoredLine && (
                 <Notice
                     tone="info"
@@ -479,7 +550,7 @@ const BuilderScreen = () => {
         </>
     );
 
-    const hasTop = bootFailed || missingTest || !!b.restoredLine || restartStub || (step !== "setup" && b.messages.length > 0);
+    const hasTop = bootFailed || missingTest || askMissed || !!b.restoredLine || restartStub || (step !== "setup" && b.messages.length > 0);
 
     // Before the first tree, every count is a 0 the bank does not hold ("Everything
     // in SSC MTS · 0 questions"): the bar shimmers in its place (UX 5, Loading) — unless

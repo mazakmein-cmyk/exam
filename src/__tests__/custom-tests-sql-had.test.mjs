@@ -208,7 +208,10 @@ console.log("\n[4] the two files together\n");
 // ═════════════════════════════════════════════════════════════════════════════
 
 await test("the world pastes this file after the first one (CUSTOM_TESTS_FOLLOW_UPS)", async () => {
-  eq(CUSTOM_TESTS_FOLLOW_UPS, [HAD_FILE]);
+  // On the list exactly once, and never the first file itself; later files may follow it.
+  eq(CUSTOM_TESTS_FOLLOW_UPS.filter((f) => f === HAD_FILE).length, 1, "this file is on the list once");
+  assert(!CUSTOM_TESTS_FOLLOW_UPS.includes(CUSTOM_TESTS_MIGRATION), "the first file is pasted before the list, not on it");
+  eq(await world.sql("select to_regprocedure('public.ct_had_before(uuid[])') is not null as there"), [{ there: true }], "and the world has it");
 });
 
 await test("the first file pasted again afterwards still passes its own self-check, and this function keeps its lock", async () => {

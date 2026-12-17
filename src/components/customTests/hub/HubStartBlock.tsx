@@ -6,6 +6,8 @@
  *   Pick the topics, how many questions and how long.
  *   630 questions from 7 SSC MTS papers
  *   [ Build a test → ]
+ *   [ Create custom test with AI ]   (only when the page passes `ask`)
+ *   Type what you want. The AI finds questions from papers already on MockSetu.
  *   READY-MADE TESTS …           (StartFast)
  *   No ranks, no marks — just right and wrong.
  *
@@ -21,6 +23,12 @@
  * likely came for — Build a test steps down to an outline (`emphasis`).
  * At the daily limit the button is drawn off (grey, not a half-faded purple
  * that reads as "loading") under the same amber notice Set up shows.
+ *
+ * "Create custom test with AI" (docs/custom-tests-ask.md 9.1) is one more slot,
+ * directly under Build a test and above the ready-made tests: the page decides
+ * whether it is there (ask/settings.ts askButton) and whether it is drawn off;
+ * the block draws it (AskButton), never in the filled purple style. With no
+ * `ask` the block is exactly what it was before the slot existed.
  */
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -28,6 +36,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 // By file, not the kit's index (which drags in the maths renderer): see CustomTests.tsx.
 import Notice from "@/components/customTests/kit/Notice";
+import AskButton from "@/components/ctAsk/AskButton";
 import { cn } from "@/lib/utils";
 
 export type HubStartBlockProps = {
@@ -43,16 +52,24 @@ export type HubStartBlockProps = {
     onBlockedAction?: (() => void) | null;
     /** The ready-made tests (StartFast). */
     startFast: ReactNode;
+    /**
+     * "Create custom test with AI", under Build a test; null or absent draws
+     * nothing. `off` draws it off under the daily-limit line, as Build a test is.
+     */
+    ask?: { off: boolean; onOpen: () => void } | null;
     className?: string;
 };
 
-const BUTTON = "h-12 w-full rounded-xl text-base font-semibold transition-all duration-200 motion-reduce:transition-none";
+// 48 px on one line; with larger system text the label wraps (the Button base is whitespace-nowrap) instead of
+// pushing the hub wider than the screen ("Log in to build a test" did at 320 px with 150 % text).
+const BUTTON =
+    "h-auto min-h-12 w-full whitespace-normal rounded-xl text-center text-base font-semibold [text-wrap:balance] transition-all duration-200 motion-reduce:transition-none";
 const FILLED = cn(BUTTON, "bg-[#6C3EF4] text-white shadow-lg shadow-[#6C3EF4]/25 hover:bg-[#5B2FE3] hover:shadow-[#6C3EF4]/35");
 const OUTLINE = cn(BUTTON, "border-2 border-[#6C3EF4] bg-card text-[#5B2FE3] hover:bg-[#6C3EF4]/[0.06]");
 /** Off, and looking off: no purple at half strength. */
 const OFF = cn(BUTTON, "border border-border bg-muted text-muted-foreground shadow-none disabled:opacity-100");
 
-const HubStartBlock = ({ fact, primary, emphasis = "filled", blockedLine, onBlockedAction, startFast, className }: HubStartBlockProps) => {
+const HubStartBlock = ({ fact, primary, emphasis = "filled", blockedLine, onBlockedAction, startFast, ask, className }: HubStartBlockProps) => {
     const blockedId = "ct-hub-blocked";
     return (
         <section aria-labelledby="ct-hub-heading" className={cn("grid gap-6 lg:grid-cols-12 lg:gap-10", className)}>
@@ -91,6 +108,8 @@ const HubStartBlock = ({ fact, primary, emphasis = "filled", blockedLine, onBloc
                         </Link>
                     </Button>
                 )}
+
+                {ask && <AskButton onOpen={ask.onOpen} off={ask.off} offReasonId={ask.off && blockedLine ? blockedId : undefined} />}
             </div>
 
             <div className="space-y-4 lg:col-span-7">

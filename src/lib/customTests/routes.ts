@@ -6,8 +6,16 @@
  * pointing at `/custom-test/…`; they all build their links here instead, and
  * src/App.tsx declares the same six patterns.
  *
- * Pure: no React, no Supabase.
+ * Pure: no React, no Supabase, and NO import from ./ask/ at run time: src/App.tsx reads the route patterns
+ * from here, so this file is in the app's first chunk, and one import of ask/types.ts would carry every
+ * constant of "Create custom test with AI" (about 8 kB) into every page's first load (ct-ask-gate pins it).
  */
+
+/**
+ * The URL flag for "Create custom test with AI": on the hub (/custom-tests?ask=1) and on the builder
+ * (/custom-tests/new?step=setup&ask=1). Defined here for the reason above; ask/types.ts re-exports it.
+ */
+export const ASK_URL_PARAM = "ask";
 
 export const CT_STEPS = ["exam", "choose", "questions", "setup"] as const;
 export type CtStep = (typeof CT_STEPS)[number];
@@ -34,6 +42,13 @@ export type CtBuilderLink = {
     category?: string;
     /** Step "questions" only: open on the Pinned or the Removed view. */
     view?: "pinned" | "removed";
+    /** "Create custom test with AI" handed a spec over (sessionStorage ct-ask-spec-v1): `ask=1`. */
+    ask?: boolean;
+};
+
+/** The hub's own link; `ask` opens the "Create custom test with AI" window over it (?ask=1). */
+export type CtHubLink = {
+    ask?: boolean;
 };
 
 export function isCtStep(value: unknown): value is CtStep {
@@ -52,7 +67,7 @@ export function isCtId(value: unknown): value is string {
 }
 
 export const ctRoutes = {
-    hub: () => CT_BASE,
+    hub: (link: CtHubLink = {}) => (link.ask ? `${CT_BASE}?${ASK_URL_PARAM}=1` : CT_BASE),
     builder: (link: CtBuilderLink = {}) => {
         const params = new URLSearchParams();
         if (link.step) params.set("step", link.step);
@@ -60,6 +75,7 @@ export const ctRoutes = {
         if (link.from) params.set("from", link.from);
         if (link.category) params.set("category", link.category);
         if (link.view) params.set("view", link.view);
+        if (link.ask) params.set(ASK_URL_PARAM, "1");
         const query = params.toString();
         return query ? `${CT_BASE}/new?${query}` : `${CT_BASE}/new`;
     },

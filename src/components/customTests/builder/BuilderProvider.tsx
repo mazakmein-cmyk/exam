@@ -762,12 +762,17 @@ export function BuilderProvider({ children, step = "choose", storage, initialDra
     const moveSection = useCallback((key: string, dir: -1 | 1) => runSections((d) => moveSectionOp(d, ctx, key, dir)), [runSections, ctx]);
     const startSectionsAgain = useCallback(() => runSections((d) => startSectionsAgainOp(d, ctx)), [runSections, ctx]);
 
+    // The draft as it is now, for an undo held since an earlier render: the
+    // "replaced" toast keeps the undo of the render before its replace.
+    const currentDraft = useRef(draft);
+    currentDraft.current = draft;
     const undo = useCallback(() => {
         // The notices that change raised go with it: they would no longer be true.
-        const undone = draft.lastChange;
+        // The reducer undoes the current last change, so the notices are read from the same one.
+        const undone = currentDraft.current.lastChange;
         if (undone) setMessages((list) => list.filter((m) => m.change !== undone));
         dispatch({ type: "undo" });
-    }, [draft.lastChange]);
+    }, []);
     const startOver = useCallback(() => {
         setRestoredShown(false);
         dispatch({ type: "startOver", token: makeClientToken() });
@@ -777,11 +782,10 @@ export function BuilderProvider({ children, step = "choose", storage, initialDra
         (next: CtDraft, extra: string[] = []) => {
             const replacedChanges = hasChanges(draft);
             setRestoredShown(false);
-            dispatch({
-                type: "replace",
-                draft: replacedChanges ? { ...next, lastChange: { label: "Started a new test", undo: { ...draft, lastChange: null } } } : next,
-            });
-            notify(extra);
+            const change: CtLastChange | null = replacedChanges ? { label: "Started a new test", undo: { ...draft, lastChange: null } } : null;
+            dispatch({ type: "replace", draft: change ? { ...next, lastChange: change } : next });
+            // Tied to the replace: its Undo takes these lines away with the draft they describe.
+            notify(extra, change);
             return { replacedChanges };
         },
         [draft, notify],

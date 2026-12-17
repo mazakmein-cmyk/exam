@@ -104,7 +104,7 @@ const MyTests = ({ list, newTestsBlocked, sharing, onStart, starting }: MyTestsP
 
     return (
         <section aria-labelledby="ct-my-tests" className="space-y-4">
-            <h2 id="ct-my-tests" tabIndex={-1} className="scroll-mt-6 text-lg font-bold tracking-tight text-foreground tabular-nums focus:outline-none">
+            <h2 id="ct-my-tests" tabIndex={-1} className="scroll-mt-20 text-lg font-bold tracking-tight text-foreground tabular-nums focus:outline-none">
                 {myTestsHeading(count, list.limits.max_saved)}
             </h2>
             <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

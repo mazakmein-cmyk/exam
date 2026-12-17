@@ -611,6 +611,511 @@ await step("a sitting the runner starts and submits by itself still moves the ca
   await ui.waitFor(() => ui.text().includes("State graded 3"), { label: "graded after submit" });
 });
 
+// ─── [9] ─────────────────────────────────────────────────────────────────────
+console.log("\n[9] The ask file: settings, testers, tokens, the service role");
+
+const ASK_FILE = "20261210000000_custom_tests_ask.sql";
+const ASK_FUNCTIONS = [
+  "ct_ask_status()",
+  "ct_ask_begin()",
+  "ct_ask_note(text[])",
+  "ct_ask__finish(date, text[], text, integer, integer, integer)",
+  "admin_ct_ask_settings_set(jsonb)",
+  "admin_ct_ask_stats()",
+  "admin_ct_ask_tester_set(text, boolean)",
+];
+const ASK_DEFAULT = { mode: "off", per_student: 20, per_day: 500 };
+const askPartOf = async (w) => (await w.sql("select value -> 'ask' as ask from public.app_settings where key = 'custom_tests'"))[0].ask;
+const presentAskFunctions = async (w) =>
+  (await w.sql(`select f from unnest($1::text[]) as f where to_regprocedure('public.' || f) is not null`, [ASK_FUNCTIONS])).map((r) => r.f);
+/** The claims inside a JWT-shaped token. */
+const claimsIn = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+
+await step("a default world has the ask file after had_before: all seven functions, and the ask part exactly as the file leaves it (off)", async () => {
+  const { CUSTOM_TESTS_FOLLOW_UPS } = await import("./helpers/customTestsWorld.mjs");
+  eq(CUSTOM_TESTS_FOLLOW_UPS, ["20261209000000_custom_tests_had_before.sql", ASK_FILE]);
+  eq(await presentAskFunctions(world), ASK_FUNCTIONS);
+  eq(await askPartOf(world), ASK_DEFAULT);
+  eq(await world.call("studentA", "ct_ask_status"), { ok: true, mode: "off", on_for_me: false, left: 0, stop: null });
+});
+
+await step("a firstFileOnly world has none of the ask functions and no ask part; it refuses ask options", async () => {
+  const { createWorld: make } = await import("./helpers/customTestsWorld.mjs");
+  let refused = "";
+  try {
+    await make({ firstFileOnly: true, ask: { mode: "on" } });
+  } catch (e) {
+    refused = e.message;
+  }
+  assert(/firstFileOnly/.test(refused), `ask with firstFileOnly is refused before anything boots (got: ${refused || "no error"})`);
+  const bare = await make({ firstFileOnly: true });
+  try {
+    eq(await presentAskFunctions(bare), []);
+    eq(await askPartOf(bare), null, "no ask key in the settings row");
+    eq((await bare.supabase("studentA").rpc("ct_ask_status")).error?.code, "PGRST202", "the app's 'not pasted'");
+  } finally {
+    await bare.close();
+  }
+});
+
+await step("setAsk and setAskTester go through the admin functions; testers mode turns the window on for the tester alone", async () => {
+  try {
+    eq(await world.setAsk({ mode: "testers", per_student: 3 }), { mode: "testers", per_student: 3, per_day: 500 });
+    eq(await askPartOf(world), { mode: "testers", per_student: 3, per_day: 500 }, "written to the row");
+    eq((await world.call("studentA", "ct_ask_status")).on_for_me, false, "not on the list yet");
+    eq(await world.setAskTester("studentA"), [{ email: world.users.studentA.email }]);
+    eq(await world.call("studentA", "ct_ask_status"), { ok: true, mode: "testers", on_for_me: true, left: 3, stop: null });
+    eq((await world.call("studentB", "ct_ask_status")).on_for_me, false, "studentB is not a tester");
+    let refused = "";
+    try {
+      await world.setAskTester("creator");
+    } catch (e) {
+      refused = e.message;
+    }
+    assert(/not_student/.test(refused), `a creator cannot be a tester (got: ${refused || "no error"})`);
+    eq(await world.setAskTester("studentA", false), [], "removed");
+    eq((await world.call("studentA", "ct_ask_status")).on_for_me, false);
+    let bad = "";
+    try {
+      await world.setAsk({ per_day: 5001 });
+    } catch (e) {
+      bad = e.message;
+    }
+    assert(/per_day/.test(bad), `a limit out of range is the setter's own error (got: ${bad || "no error"})`);
+  } finally {
+    await world.setAsk(ASK_DEFAULT);
+  }
+  eq(await askPartOf(world), ASK_DEFAULT, "put back");
+  eq((await world.sql("select count(*)::int as n from public.ct_ask_testers"))[0].n, 0);
+});
+
+await step("createWorld({ ask, askTesters }) sets both before the world is handed back, after settings", async () => {
+  const { createWorld: make } = await import("./helpers/customTestsWorld.mjs");
+  const w = await make({ settings: { max_tests_per_day: 7 }, ask: { mode: "testers", per_day: 9 }, askTesters: ["studentB"] });
+  try {
+    const row = (await w.sql("select value from public.app_settings where key = 'custom_tests'"))[0].value;
+    eq([row.max_tests_per_day, row.ask], [7, { mode: "testers", per_student: 20, per_day: 9 }]);
+    eq(await w.call("studentB", "ct_ask_status"), { ok: true, mode: "testers", on_for_me: true, left: 9, stop: null });
+    eq((await w.call("studentA", "ct_ask_status")).on_for_me, false);
+  } finally {
+    await w.close();
+  }
+});
+
+await step("tokens: JWT-shaped, a user's carries role authenticated and their sub; a guest's is the anon key; the session sends the same", async () => {
+  const t = world.tokenOf("studentA");
+  eq(t.split(".").length, 3, "three parts");
+  assert(/^[A-Za-z0-9_-]+$/.test(t.split(".")[1]), "base64url claims, as the edge function reads them");
+  const c = claimsIn(t);
+  eq([c.role, c.sub, c.email, c.aud], ["authenticated", world.ids.users.studentA, world.users.studentA.email, "authenticated"]);
+  eq((await world.supabase("studentA").auth.getSession()).data.session.access_token, t, "the session's access token");
+  eq(world.tokenOf("studentA"), t, "stable");
+  assert(world.tokenOf("studentB") !== t, "one token a user");
+  eq(world.tokenOf("guest"), world.anonKey);
+  eq([claimsIn(world.anonKey).role, claimsIn(world.serviceKey).role], ["anon", "service_role"]);
+  assert(!("sub" in claimsIn(world.anonKey)), "the anon key names nobody");
+});
+
+await step("clientForToken: the token's user; the service key -> the service client; the anon key, an unknown or a forged token -> anon", async () => {
+  const b = world.clientForToken(world.tokenOf("studentB"));
+  eq((await b.auth.getUser()).data.user.id, world.ids.users.studentB);
+  eq((await b.rpc("ct_ask_status")).data, { ok: true, mode: "off", on_for_me: false, left: 0, stop: null }, "runs as studentB");
+  const t = world.tokenOf("studentB");
+  const [head, body] = t.split(".");
+  const forged = `${head}.${body}.${Buffer.from("someone else's signature").toString("base64url")}`;
+  const claims = { ...claimsIn(t), sub: world.ids.users.studentA };
+  const swapped = `${head}.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.${t.split(".")[2]}`;
+  for (const [label, token] of [["the anon key", world.anonKey], ["a forged signature", forged], ["swapped claims", swapped], ["junk", "not-a-token"], ["nothing", null]]) {
+    const anon = world.clientForToken(token);
+    const r = await anon.rpc("ct_ask_status");
+    eq([r.data, r.error?.code, r.status], [null, "42501", 401], `${label}: anon, so auth.uid() is null and ct_ask_status is not granted`);
+    eq((await anon.auth.getUser()).data.user, null, `${label}: no user`);
+  }
+  const s = world.clientForToken(world.serviceKey);
+  eq((await s.rpc("ct_ask__finish", { p_day: null, p_keys: [], p_model: null, p_ms: null, p_tokens_in: null, p_tokens_out: null })).data, { ok: true }, "the service key");
+});
+
+await step("serviceClient runs as service_role: it may call ct_ask__finish, which a student and a guest are refused (PostgREST's 42501)", async () => {
+  await world.sql("delete from public.ct_ask_tally");
+  const svc = world.serviceClient();
+  const args = { p_day: null, p_keys: ["ok", "slot:primary:good"], p_model: "gemini-test", p_ms: 1200, p_tokens_in: 10, p_tokens_out: 4 };
+  const r = await svc.rpc("ct_ask__finish", args);
+  eq([r.data, r.error, r.status], [{ ok: true }, null, 200]);
+  const tally = Object.fromEntries((await world.sql("select key, n::int as n from public.ct_ask_tally")).map((x) => [x.key, x.n]));
+  eq(tally, { ok: 1, "slot:primary:good": 1, "speed:1_to_2_5s": 1, tokens_in: 10, tokens_out: 4 });
+  eq(svc.calls.map((c) => [c.name, c.error]), [["ct_ask__finish", null]], "logged");
+  const student = await world.supabase("studentA").rpc("ct_ask__finish", args);
+  eq([student.data, student.error?.code, student.status], [null, "42501", 403], "a student");
+  assert(/permission denied for function ct_ask__finish/.test(student.error.message), student.error.message);
+  const guest = await world.supabase("guest").rpc("ct_ask__finish", args);
+  eq([guest.error?.code, guest.status], ["42501", 401], "a guest");
+  eq((await svc.rpc("ct_ask__finish", { ...args, p_tokens: 3 })).error?.code, "PGRST202", "an argument it does not declare");
+  const { p_ms: _drop, ...missing } = args;
+  eq((await svc.rpc("ct_ask__finish", missing)).error?.code, "PGRST202", "a required argument missing");
+  eq((await world.sql("select sum(n)::int as n from public.ct_ask_tally"))[0].n, 17, "the refused calls wrote nothing");
+  await world.sql("delete from public.ct_ask_tally");
+  await world.sql("delete from public.ct_ask_state");
+});
+
+// ─── [10] ────────────────────────────────────────────────────────────────────
+console.log("\n[10] Edge functions: world.functions behind supabase-js's own FunctionsClient");
+
+const { fnJson, fnNetworkFailure } = await import("./helpers/customTestsWorld.mjs");
+const later = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Resolves fn(), or rejects when it has not settled in `ms` (a deadlock shows as this). */
+const within = (ms, p, label) => {
+  let timer;
+  return Promise.race([p, new Promise((_, rej) => (timer = setTimeout(() => rej(new Error(`${label}: still waiting after ${ms} ms`)), ms)))]).finally(() => clearTimeout(timer));
+};
+const unhandled = [];
+process.on("unhandledRejection", (e) => unhandled.push(e));
+
+await step("an unscripted function answers exactly as before, and every invoke is logged with its caller", async () => {
+  world.functions.reset();
+  const r = await world.supabase("studentA").functions.invoke("custom-test-ask", { body: { message: "10 questions", skip: undefined } });
+  eq(r, { data: null, error: { message: "Edge functions are not part of the test world" } });
+  eq(Object.keys(r).sort(), ["data", "error"], "no response key, as before");
+  await world.supabase("guest").functions.invoke("exam-group-suggest");
+  eq(world.functions.calls, [
+    { name: "custom-test-ask", body: { message: "10 questions" }, userKey: "studentA" },
+    { name: "exam-group-suggest", body: null, userKey: "guest" },
+  ]);
+});
+
+await step("a 2xx JSON Response -> { data: parsed, error: null }; the handler gets the wire body, the caller, its token and a real Request", async () => {
+  world.functions.reset();
+  const seen = [];
+  world.functions.handle("echo", async (ctx) => {
+    seen.push({ ...ctx, read: await ctx.request.json() });
+    return fnJson({ ok: true, got: ctx.body });
+  });
+  const ac = new AbortController();
+  const r = await world.supabase("studentA").functions.invoke("echo", { body: { a: 1, gone: undefined, when: new Date(0) }, signal: ac.signal });
+  eq([r.data, r.error], [{ ok: true, got: { a: 1, when: "1970-01-01T00:00:00.000Z" } }, null]);
+  eq(r.response.status, 200, "and the response, as supabase-js gives it");
+  const [ctx] = seen;
+  eq([ctx.name, ctx.userKey, ctx.token], ["echo", "studentA", world.tokenOf("studentA")]);
+  eq([ctx.headers.get("Authorization"), ctx.headers.get("apikey"), ctx.headers.get("Content-Type")], [`Bearer ${world.tokenOf("studentA")}`, world.anonKey, "application/json"]);
+  eq([ctx.request.method, ctx.request.url, ctx.read], ["POST", `${world.functions.url}/echo`, { a: 1, when: "1970-01-01T00:00:00.000Z" }]);
+  assert(ctx.signal === ac.signal, "the caller's own signal reaches the handler");
+  eq(world.functions.calls.map((c) => [c.name, c.userKey, c.body]), [["echo", "studentA", { a: 1, when: "1970-01-01T00:00:00.000Z" }]]);
+});
+
+await step("another 2xx gives text; a non-2xx gives FunctionsHttpError with the Response unread as .context; x-relay-error gives FunctionsRelayError", async () => {
+  world.functions.reset();
+  world.functions.handle("text", () => new Response("plain words", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+  world.functions.handle("bare", () => new Response("no type"));
+  world.functions.handle("refuse", () => fnJson({ ok: false, code: "off" }, 403));
+  world.functions.handle("gateway", () => new Response(null, { status: 401 }));
+  world.functions.handle("relay", () => new Response("relay", { status: 200, headers: { "x-relay-error": "true" } }));
+  const A2 = world.supabase("studentA");
+  eq((await A2.functions.invoke("text", { body: {} })).data, "plain words");
+  eq((await A2.functions.invoke("bare", { body: {} })).data, "no type");
+  const r = await A2.functions.invoke("refuse", { body: { x: 1 } });
+  eq([r.data, r.error?.name, r.error?.message], [null, "FunctionsHttpError", "Edge Function returned a non-2xx status code"]);
+  assert(r.error.context instanceof Response, "context is the Response");
+  eq([r.error.context.status, r.error.context.bodyUsed], [403, false], "status kept, body unread");
+  eq(await r.error.context.json(), { ok: false, code: "off" }, "the app reads the body itself");
+  assert(r.response === r.error.context, "response is the same Response");
+  const g = await A2.functions.invoke("gateway", { body: {} });
+  eq([g.error?.name, g.error.context.status], ["FunctionsHttpError", 401]);
+  const relay = await A2.functions.invoke("relay", { body: {} });
+  eq([relay.data, relay.error?.name], [null, "FunctionsRelayError"]);
+});
+
+await step("fnNetworkFailure() and a throw are FunctionsFetchError with .context the error and no status; a wrong answer is loud", async () => {
+  world.functions.reset();
+  const boom = new Error("socket hang up");
+  world.functions.handle("offline", () => fnNetworkFailure());
+  world.functions.handle("throws", async () => {
+    await later(5);
+    throw boom;
+  });
+  world.functions.handle("wrong", () => ({ ok: true }));
+  const A2 = world.supabase("studentA");
+  const off = await A2.functions.invoke("offline", { body: {} });
+  eq([off.data, off.error?.name, off.error?.message], [null, "FunctionsFetchError", "Failed to send a request to the Edge Function"]);
+  assert(off.error.context instanceof TypeError && off.error.context.message === "Failed to fetch", String(off.error.context));
+  eq(off.error.context.status, undefined, "no status: the app reads it as 'never answered'");
+  const t = await A2.functions.invoke("throws", { body: {} });
+  eq([t.error?.name, t.error?.context === boom], ["FunctionsFetchError", true]);
+  const logged = [];
+  const original = console.error;
+  console.error = (m) => logged.push(String(m));
+  let w;
+  try {
+    w = await A2.functions.invoke("wrong", { body: {} });
+  } finally {
+    console.error = original;
+  }
+  eq(w.error?.name, "FunctionsFetchError", "a plain object is not a reply");
+  assert(/return a Response, fnJson/.test(w.error.context.message) && logged.some((m) => /handler for wrong/.test(m)), `said so: ${logged.join(" | ")}`);
+});
+
+await step("an abort before the handler answers resolves at once as supabase-js does (FunctionsFetchError, .context the AbortError); the late answer is dropped", async () => {
+  world.functions.reset();
+  const log = [];
+  world.functions.handle("slow", async ({ signal }) => {
+    await later(250);
+    log.push(`answered, aborted=${signal?.aborted}`);
+    return fnJson({ ok: true, late: true });
+  });
+  world.functions.handle("slow-throw", async () => {
+    await later(120);
+    throw new Error("after the abort");
+  });
+  const A2 = world.supabase("studentA");
+  const ac = new AbortController();
+  const t0 = Date.now();
+  const pending = A2.functions.invoke("slow", { body: {}, signal: ac.signal });
+  setTimeout(() => ac.abort(), 30);
+  const r = await pending;
+  assert(Date.now() - t0 < 200, `resolved at the abort, not at the answer (${Date.now() - t0} ms)`);
+  eq([r.data, r.error?.name, r.error?.context?.name], [null, "FunctionsFetchError", "AbortError"]);
+  eq(Object.keys(r).sort(), ["data", "error"], "an aborted invoke has no response key (FunctionsClient.js)");
+  const ac2 = new AbortController();
+  const p2 = A2.functions.invoke("slow-throw", { body: {}, signal: ac2.signal });
+  ac2.abort();
+  eq((await p2).error?.context?.name, "AbortError");
+  // A reason of the caller's own is what fetch rejects with; supabase-js wraps it the same way.
+  const ac3 = new AbortController();
+  const reason = new Error("gave up");
+  const p3 = A2.functions.invoke("slow", { body: {}, signal: ac3.signal });
+  ac3.abort(reason);
+  const r3 = await p3;
+  eq([r3.error?.name, r3.error?.context === reason], ["FunctionsFetchError", true]);
+  await later(300);
+  eq(log, ["answered, aborted=true", "answered, aborted=true"], "the handler ran on and saw the abort");
+  eq(unhandled.length, 0, `nothing unhandled: ${unhandled.map(String).join(" | ")}`);
+});
+
+await step("a signal aborted before invoke: the handler is never called, the invoke is still logged", async () => {
+  world.functions.reset();
+  let ran = false;
+  world.functions.handle("never", () => {
+    ran = true;
+    return fnJson({});
+  });
+  const ac = new AbortController();
+  ac.abort();
+  const r = await world.supabase("studentA").functions.invoke("never", { body: { n: 1 }, signal: ac.signal });
+  eq([r.error?.name, r.error?.context?.name, ran], ["FunctionsFetchError", "AbortError", false]);
+  eq(world.functions.calls.map((c) => c.name), ["never"]);
+});
+
+await step("invoke never takes the database queue: a handler calls rpc as the caller (world.rpc and clientForToken) while the client waits", async () => {
+  world.functions.reset();
+  world.functions.handle("in-process", async ({ userKey, token }) => {
+    const direct = await world.rpc(userKey, "ct_ask_status");
+    const viaToken = await world.clientForToken(token).rpc("ct_ask_status");
+    const finished = await world.serviceClient().rpc("ct_ask__finish", { p_day: null, p_keys: ["ok"], p_model: null, p_ms: null, p_tokens_in: null, p_tokens_out: null });
+    return fnJson({ direct: direct.data, viaToken: viaToken.data, finished: finished.data });
+  });
+  const A2 = world.supabase("studentA");
+  // An rpc of the client's own in flight at the same moment, too.
+  const [r, own] = await within(8000, Promise.all([A2.functions.invoke("in-process", { body: {} }), A2.rpc("custom_test_bank")]), "invoke + rpc");
+  const status = { ok: true, mode: "off", on_for_me: false, left: 0, stop: null };
+  eq([r.error, r.data], [null, { direct: status, viaToken: status, finished: { ok: true } }]);
+  eq(own.data.role, "student");
+  const g = await within(8000, world.supabase("guest").functions.invoke("in-process", { body: {} }), "guest");
+  eq(g.data.viaToken, null, "the guest's token is anon: ct_ask_status refused");
+  await world.sql("delete from public.ct_ask_tally");
+  await world.sql("delete from public.ct_ask_state");
+});
+
+await step("the caller follows the client: a guest sends the anon key, signOut turns a student into a guest, signInAs into the next student; invoke headers win", async () => {
+  world.functions.reset();
+  const seen = [];
+  world.functions.handle("who", ({ userKey, token }) => {
+    seen.push([userKey, token]);
+    return fnJson({});
+  });
+  await world.supabase("guest").functions.invoke("who", { body: {} });
+  const c = world.supabase("studentA");
+  await c.functions.invoke("who", { body: {} });
+  await c.auth.signInAs("studentB");
+  await c.functions.invoke("who", { body: {} });
+  await c.auth.signOut();
+  await c.functions.invoke("who", { body: {} });
+  await world.supabase("studentA").functions.invoke("who", { body: {}, headers: { Authorization: "Bearer handmade" } });
+  eq(seen, [
+    ["guest", world.anonKey],
+    ["studentA", world.tokenOf("studentA")],
+    ["studentB", world.tokenOf("studentB")],
+    ["guest", world.anonKey],
+    ["studentA", "handmade"],
+  ]);
+});
+
+await step("handle() returns an unhandle; reset() forgets every handler and empties calls (the same array)", async () => {
+  world.functions.reset();
+  const calls = world.functions.calls;
+  const off = world.functions.handle("tmp", () => fnJson({ n: 1 }));
+  eq((await A.functions.invoke("tmp", { body: {} })).data, { n: 1 });
+  off();
+  eq((await A.functions.invoke("tmp", { body: {} })).error?.message, "Edge functions are not part of the test world");
+  world.functions.handle("tmp", () => fnJson({ n: 2 }));
+  world.functions.reset();
+  eq((await A.functions.invoke("tmp", { body: {} })).error?.message, "Edge functions are not part of the test world");
+  assert(world.functions.calls === calls, "the same array");
+  eq(calls.length, 1, "only the call after reset");
+});
+
+// ─── [11] (review) ───────────────────────────────────────────────────────────
+console.log("\n[11] (review) A hostile second pass: identities under load, the wire, aborts after the answer");
+
+/** Who the database thinks is calling: current_user, auth.uid(), auth.role(). */
+await world.sql(`
+  create or replace function public.zz_world_whoami() returns jsonb language sql stable as $$
+    select jsonb_build_object('user', current_user, 'uid', auth.uid(), 'role', auth.role(),
+                              'claims', nullif(current_setting('request.jwt.claims', true), ''))
+  $$
+`);
+await world.sql("grant execute on function public.zz_world_whoami() to anon, authenticated, service_role");
+const whoIs = (who) => (who.user === "service_role" ? "service" : who.user === "anon" && who.uid === null ? "anon" : `${who.user}:${who.uid}`);
+const asUser = (key) => `authenticated:${world.ids.users[key]}`;
+
+await step("(review) no role or claim leaks: a function's service-role and token calls interleave with three pages' own calls on the one queue", async () => {
+  world.functions.reset();
+  world.functions.handle("whoami", async ({ token }) => {
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      const [svc, mine] = await Promise.all([world.serviceClient().rpc("zz_world_whoami"), world.clientForToken(token).rpc("zz_world_whoami")]);
+      seen.push(whoIs(svc.data), whoIs(mine.data));
+      await later(1);
+    }
+    return fnJson(seen);
+  });
+  const B = world.supabase("studentB");
+  const G = world.supabase("guest");
+  const Adm = world.supabase("admin");
+  const page = [];
+  for (let i = 0; i < 12; i++) page.push(A.rpc("zz_world_whoami"), G.rpc("zz_world_whoami"), Adm.rpc("zz_world_whoami"));
+  const [fromB, fromGuest, ...mine] = await within(20000, Promise.all([B.functions.invoke("whoami", { body: {} }), G.functions.invoke("whoami", { body: {} }), ...page]), "interleaved");
+  eq(fromB.data, Array.from({ length: 6 }, () => ["service", asUser("studentB")]).flat(), "the function for studentB");
+  eq(fromGuest.data, Array.from({ length: 6 }, () => ["service", "anon"]).flat(), "the function for a guest");
+  eq(mine.map((r) => whoIs(r.data)), Array.from({ length: 12 }, () => [asUser("studentA"), "anon", asUser("admin")]).flat(), "the pages");
+  const svc = (await world.serviceClient().rpc("zz_world_whoami")).data;
+  eq([svc.uid, svc.role, JSON.parse(svc.claims).role], [null, "service_role", "service_role"], "the service role names nobody");
+  eq(await world.sql("select current_user::text as u, coalesce(current_setting('request.jwt.claims', true), '') as c"), [{ u: (await world.sql("select session_user::text as s"))[0].s, c: "" }], "nothing left behind");
+});
+
+await step("(review) only the service key is the service role: forged service claims, a user token re-signed as service_role and every page client run as anon or their user", async () => {
+  const [head, , sig] = world.tokenOf("studentA").split(".");
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const otherSig = Buffer.from("someone else's signature").toString("base64url");
+  const forgedService = `${head}.${part(claimsIn(world.serviceKey))}.${otherSig}`;
+  assert(sig !== otherSig && forgedService !== world.serviceKey, "really another token");
+  const promoted = `${head}.${part({ ...claimsIn(world.tokenOf("studentA")), role: "service_role" })}.${sig}`;
+  for (const [label, token] of [["service claims, another signature", forgedService], ["a user token claiming service_role", promoted], ["the service key with a space", ` ${world.serviceKey}`]]) {
+    eq(whoIs((await world.clientForToken(token).rpc("zz_world_whoami")).data), "anon", label);
+  }
+  for (const key of ["studentA", "studentB", "creator", "admin", "guest"]) {
+    const who = whoIs((await world.supabase(key).rpc("zz_world_whoami")).data);
+    eq(who, key === "guest" ? "anon" : asUser(key), key);
+    eq(whoIs((await world.clientForToken(world.tokenOf(key)).rpc("zz_world_whoami")).data), who, `${key} by token`);
+  }
+  const refused = await world.clientForToken(promoted).rpc("ct_ask__finish", { p_day: null, p_keys: ["ok"], p_model: null, p_ms: null, p_tokens_in: null, p_tokens_out: null });
+  eq([refused.error?.code, refused.status], ["42501", 401], "a forged token cannot finish");
+});
+
+await step("(review) the wire: a caller's own Content-Type makes supabase-js send no body — the handler and functions.calls both see null", async () => {
+  world.functions.reset();
+  world.functions.handle("wire", async (ctx) => fnJson({ body: ctx.body, text: await ctx.request.text() }));
+  const r = await A.functions.invoke("wire", { body: { a: 1 }, headers: { "Content-Type": "application/json" } });
+  eq(r.data, { body: null, text: "" }, "FunctionsClient 2.75.0 drops it");
+  const lower = await A.functions.invoke("wire", { body: { a: 1 }, headers: { "content-type": "application/json" } });
+  eq(lower.data.body, { a: 1 }, "a lower-case header is not 'Content-Type' to supabase-js: the body goes");
+  await A.functions.invoke("unscripted-wire", { body: { a: 1 }, headers: { "Content-Type": "application/json" } });
+  eq(world.functions.calls.map((c) => c.body), [null, { a: 1 }, null], "calls agree with the wire, handled or not");
+});
+
+await step("(review) other 2xx types as supabase-js reads them: octet-stream -> Blob, event-stream -> the Response itself", async () => {
+  world.functions.reset();
+  world.functions.handle("bin", () => new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "application/octet-stream" } }));
+  world.functions.handle("sse", () => new Response("data: hi\n\n", { headers: { "Content-Type": "text/event-stream" } }));
+  const bin = await A.functions.invoke("bin", { body: {} });
+  assert(bin.data instanceof Blob, "a Blob");
+  eq([...new Uint8Array(await bin.data.arrayBuffer())], [1, 2, 3]);
+  const sse = await A.functions.invoke("sse", { body: {}, signal: new AbortController().signal });
+  assert(sse.data instanceof Response && sse.data === sse.response, "the Response");
+  eq(await sse.data.text(), "data: hi\n\n");
+});
+
+await step("(review) an abort AFTER the answer: an unread error body then rejects with the reason; a body already read, or data already parsed, stays", async () => {
+  world.functions.reset();
+  world.functions.handle("refuse", () => fnJson({ ok: false, code: "off" }, 403));
+  world.functions.handle("fine", () => fnJson({ ok: true }));
+  const readError = async (r) => {
+    try {
+      await r.error.context.json();
+      return "read";
+    } catch (e) {
+      return e;
+    }
+  };
+  const ac = new AbortController();
+  const r = await A.functions.invoke("refuse", { body: {}, signal: ac.signal });
+  eq([r.error?.name, r.error.context.status, r.error.context.bodyUsed], ["FunctionsHttpError", 403, false], "answered, body unread");
+  ac.abort();
+  eq((await readError(r))?.name, "AbortError", "the abort errors the unread body, as a real fetch's");
+  const ac2 = new AbortController();
+  const r2 = await A.functions.invoke("refuse", { body: {}, signal: ac2.signal });
+  const reason = new Error("phone gave up");
+  ac2.abort(reason);
+  eq((await readError(r2)) === reason, true, "the caller's own reason");
+  const ac3 = new AbortController();
+  const r3 = await A.functions.invoke("refuse", { body: {}, signal: ac3.signal });
+  eq(await r3.error.context.json(), { ok: false, code: "off" }, "read before the abort");
+  ac3.abort();
+  const again = await readError(r3);
+  assert(again instanceof TypeError && r3.error.context.bodyUsed, `readable exactly once (got ${again})`);
+  const ac4 = new AbortController();
+  const r4 = await A.functions.invoke("fine", { body: {}, signal: ac4.signal });
+  ac4.abort();
+  eq([r4.data, r4.error], [{ ok: true }, null], "parsed data is kept");
+  const r5 = await A.functions.invoke("refuse", { body: {} });
+  eq(await r5.error.context.json(), { ok: false, code: "off" }, "no signal: nothing tied");
+  await later(20);
+  eq(unhandled.length, 0, `nothing unhandled: ${unhandled.map(String).join(" | ")}`);
+});
+
+await step("(review) an abort with a reason that is not an Error: fetch rejects with it and supabase-js wraps it (no AbortError special case)", async () => {
+  world.functions.reset();
+  world.functions.handle("slow2", async () => {
+    await later(200);
+    return fnJson({ late: true });
+  });
+  const ac = new AbortController();
+  const p = A.functions.invoke("slow2", { body: {}, signal: ac.signal });
+  ac.abort("stop");
+  const r = await p;
+  eq([r.data, r.error?.name, r.error?.context], [null, "FunctionsFetchError", "stop"]);
+  assert("response" in r && r.response === undefined, "the catch-all branch of FunctionsClient.js");
+  await later(250);
+});
+
+await step("(review) the ask part survives the first file's setter, and setAsk keeps the first file's settings", async () => {
+  const before = (await world.sql("select value from public.app_settings where key = 'custom_tests'"))[0].value;
+  const day = before.max_tests_per_day;
+  const other = day === 7 ? 8 : 7;
+  try {
+    await world.setAsk({ mode: "testers", per_student: 4 });
+    await world.setSettings({ max_tests_per_day: other });
+    eq(await askPartOf(world), { mode: "testers", per_student: 4, per_day: 500 }, "setSettings left the ask part alone");
+    await world.setAsk({ per_day: 30 });
+    const row = (await world.sql("select value from public.app_settings where key = 'custom_tests'"))[0].value;
+    eq([row.max_tests_per_day, row.ask], [other, { mode: "testers", per_student: 4, per_day: 30 }], "setAsk left the rest alone");
+  } finally {
+    await world.setSettings({ max_tests_per_day: day });
+    await world.setAsk(ASK_DEFAULT);
+  }
+  eq((await world.sql("select value from public.app_settings where key = 'custom_tests'"))[0].value, before, "put back");
+});
+
+await world.sql("drop function public.zz_world_whoami()");
+world.functions.reset();
+
 await world.close();
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) {

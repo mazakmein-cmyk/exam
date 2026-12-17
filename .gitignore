@@ -41,3 +41,8 @@ supabase/.temp/
 .env*
 # ...but .env.example carries no values and documents what a build needs.
 !.env.example
+
+# Test bundles. The screen suites (src/__tests__/helpers/customTestsScreen.mjs)
+# write .ct-screen-<name>.bundle.mjs beside package.json while they run and
+# delete it when they end; a run that is killed leaves a 3-5 MB file behind.
+.ct-screen-*.bundle.mjs

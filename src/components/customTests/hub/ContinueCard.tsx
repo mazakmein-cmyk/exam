@@ -94,7 +94,7 @@ const ContinueCard = ({ test, onResume, busy, wide = false, className }: Continu
                     onClick={onResume}
                     disabled={busy}
                     aria-busy={busy || undefined}
-                    className="h-11 rounded-xl bg-[#6C3EF4] px-5 font-semibold text-white shadow-md shadow-[#6C3EF4]/20 hover:bg-[#5B2FE3]"
+                    className="h-auto min-h-11 max-w-full flex-wrap gap-[min(0.5rem,8px)] rounded-xl bg-[#6C3EF4] px-[min(1.25rem,20px)] py-2 font-semibold text-white shadow-md shadow-[#6C3EF4]/20 hover:bg-[#5B2FE3]"
                 >
                     {busy && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
                     Resume

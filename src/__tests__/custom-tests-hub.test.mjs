@@ -7,7 +7,9 @@
  *        read first); Build a test asks "which exam?" once — an exam already
  *        said (the chip, or the one remembered) goes straight to its topics;
  *        Quick 10 and the subject rows are the tree's and link to the builder
- *        on Set up
+ *        on Set up; the block's order is heading → the fact → Build a test →
+ *        Create custom test with AI (only when the "ask" part says so; its
+ *        states and history are ct-ask-hub's) → ready-made tests
  *   [2]  one exam: "{q} questions from {p} SSC MTS papers", "READY-MADE TESTS ·
  *        SSC MTS", Build a test goes straight to choose
  *   [3]  a saved, untaken test: its card, "My custom tests · 1", Start opens a
@@ -126,6 +128,9 @@ const banned = () => ui.text().match(BANNED)?.[0];
 const linkNamed = (name) => ui.getAllByRole("link").find((a) => (name instanceof RegExp ? name.test(a.textContent) : a.textContent.includes(name)));
 const before = (a, b) => !!(a.compareDocumentPosition(b) & 4); // b follows a
 const ready = () => ui.waitFor(() => ui.text().includes("Start a new test"), { label: "the start block", timeout: 8000 });
+/** The AI button's words (src/lib/customTests/ask/copy.ts buttonLabel, buttonHint). */
+const AI_BUTTON = "Create custom test with AI";
+const AI_HINT = "Type what you want. The AI finds questions from papers already on MockSetu.";
 /** What the old start block made a student read before the button; none of it comes back. */
 const OLD_START = ["Practise exactly what you need", "BUILD YOUR OWN", "Build your own", "Choose what to practise", "See the questions", "Set it up and start"];
 
@@ -158,6 +163,29 @@ await step("the start block: one heading, one line, the bank's numbers, the butt
   assert(!/[①②③]/.test(ui.text()), "no numbered steps");
   assert(ui.text().includes("No ranks, no marks — just right and wrong."), "the closing line");
   assert(!ui.text().includes("My custom tests"), "no list on a first visit");
+  // The world's "ask" part is off: no second button, and nothing under Build a test but the ready-made tests.
+  assert(!ui.queryByRole("button", { name: AI_BUTTON }), "the ask part off: no Create custom test with AI");
+});
+
+await step("the order with the AI button on: heading → fact → Build a test → Create custom test with AI → ready-made tests", async () => {
+  await world.setAsk({ mode: "on" });
+  try {
+    mountHub("studentA");
+    await ready();
+    const ask = await ui.waitFor(() => ui.queryByRole("button", { name: AI_BUTTON }), { label: "the AI button", timeout: 8000 });
+    await ui.waitFor(() => linkNamed("Quick 10"), { label: "Quick 10" });
+    const heading = ui.getByRole("heading", { name: "Start a new test" });
+    const factLine = ui.document.querySelector("[data-hub-fact]");
+    const build = linkNamed("Build a test");
+    const hint = ui.getByText(AI_HINT);
+    assert(before(heading, factLine) && before(factLine, build) && before(build, ask) && before(ask, hint) && before(hint, linkNamed("Quick 10")), "heading → fact → Build a test → Create custom test with AI (its line under it) → ready-made tests");
+    // The same column as Build a test (the 5/12 one from 1024 px), not the ready-made tests' column.
+    const column = (el) => el.closest(".lg\\:col-span-5");
+    assert(column(ask) && column(ask) === column(build), "beside Build a test, in its column");
+    for (const s of OLD_START) assert(!ui.text().includes(s), `still nothing to read first: "${s}"`);
+  } finally {
+    await world.setAsk({ mode: "off" });
+  }
 });
 
 await step("Ready-made tests: the exam chip, Quick 10 and the tree's subject rows, linking to Set up, each saying the test it opens", async () => {
@@ -279,6 +307,21 @@ await step("a saved test: its card, the count, the same start block as a first v
   eq(rows[0].submitted_at, null, "and is open");
 });
 
+// (final review) The site's top bar is fixed and 60 px tall (Navbar h-[60px]). A jump to "My custom tests" (the
+// limit line's button, and the AI window's "Open My tests") left the heading 24 px from the top, under the bar:
+// the student saw cards with no heading and no focus ring. The heading's scroll margin must clear the bar.
+await step("'My custom tests' lands below the site's fixed top bar: the heading's scroll margin clears the bar", async () => {
+  const { readFileSync } = await import("node:fs");
+  const bar = /fixed top-0[\s\S]*?\bh-\[(\d+)px\]/.exec(readFileSync("src/components/Navbar.tsx", "utf8").replace(/\r\n/g, "\n"));
+  assert(bar, "the Navbar is fixed with a set height");
+  mountHub("studentA");
+  await ready();
+  const heading = await ui.waitFor(() => ui.document.getElementById("ct-my-tests"), { label: "My custom tests" });
+  const mt = (heading.getAttribute("class") ?? "").split(/\s+/).map((c) => /^scroll-mt-(\d+)$/.exec(c)).find(Boolean);
+  assert(mt, `a scroll margin on the heading: ${heading.getAttribute("class")}`);
+  assert(Number(mt[1]) * 4 >= Number(bar[1]) + 16, `scroll-mt-${mt[1]} = ${Number(mt[1]) * 4} px: the heading lands under the ${bar[1]} px top bar`);
+});
+
 await step("an open timed sitting: Continue with how far it got and the time left", async () => {
   mountHub("studentA");
   await ready();
@@ -340,6 +383,42 @@ await step("a submitted sitting with wrong answers: Your mistakes above the star
   ui.getByRole("button", { name: "Same questions again" });
   ui.click(ui.getByRole("button", { name: "New questions" }));
   await ui.waitFor(() => ui.location() === ctRoutes.builder({ step: "setup", from: t1.id }), { label: "New questions → builder" });
+});
+
+// (fix round 8, W-9) The shared Button's base is whitespace-nowrap and the card's button had a fixed h-11: with
+// larger system text its label could not wrap, and a returning student's whole hub was laid out wider than the
+// phone (344 px at 320 px with 150 % text, 457 px at 360 px with 200 %). jsdom has no layout: the classes the
+// button really renders with are pinned here, the widths on the hub-returning-320-150 / -360-200 shots.
+await step("larger text: a returning student's 'Practise my N wrong' wraps inside the screen; at normal size one line of at least 44 px", async () => {
+  mountHub("studentA");
+  await ready();
+  await ui.waitFor(() => ui.queryByRole("button", { name: "Practise my 2 wrong" }), { label: "Practise my 2 wrong" });
+  const cls = (ui.getByRole("button", { name: "Practise my 2 wrong" }).getAttribute("class") ?? "").split(/\s+/);
+  for (const c of ["whitespace-normal", "h-auto", "min-h-11", "text-center"]) assert(cls.includes(c), `"Practise my 2 wrong" has ${c}: ${cls.join(" ")}`);
+  for (const c of ["whitespace-nowrap", "h-11", "h-10"]) assert(!cls.includes(c), `"Practise my 2 wrong" has no ${c}: ${cls.join(" ")}`);
+});
+
+// (fix round 8, W-10) Resume had h-11 px-5 on the shared Button (gap-2, an icon of 1rem): its side padding, gap and
+// arrow grew with the text, and at 360 px with 200 % text it was 237 px in a 198 px card, past the card's left edge.
+// The padding and the gap now stop at their normal 20 px and 8 px, and the button keeps to its card (wrapping the
+// arrow under the word only when the spinner also stands in it). jsdom has no layout: the classes are pinned here,
+// the rectangle on the hub-returning-360-200-resume shot.
+await step("larger text: Resume stays inside its Continue card; at normal size one line of at least 44 px", async () => {
+  const [{ updated_at: was }] = await world.sql("select updated_at from public.custom_tests where id = $1", [t1.id]);
+  const start = await world.call("studentA", "custom_test_start", { p_test_id: t1.id });
+  try {
+    assert(start?.attempt?.id, `custom_test_start opened a sitting: ${JSON.stringify(start)}`);
+    mountHub("studentA");
+    await ready();
+    await ui.waitFor(() => ui.queryByRole("button", { name: "Resume" }), { label: "Resume" });
+    const cls = (ui.getByRole("button", { name: "Resume" }).getAttribute("class") ?? "").split(/\s+/);
+    for (const c of ["max-w-full", "flex-wrap", "h-auto", "min-h-11", "px-[min(1.25rem,20px)]", "gap-[min(0.5rem,8px)]"]) assert(cls.includes(c), `Resume has ${c}: ${cls.join(" ")}`);
+    for (const c of ["h-11", "px-5", "h-10", "px-4", "gap-2"]) assert(!cls.includes(c), `Resume has no ${c}: ${cls.join(" ")}`);
+  } finally {
+    // The cleanup never hides the step's own failure: with no sitting opened there is none to delete.
+    if (start?.attempt?.id) await world.sql("delete from public.custom_test_attempts where id = $1", [start.attempt.id]);
+    await world.sql("update public.custom_tests set updated_at = $2 where id = $1", [t1.id, was]);
+  }
 });
 
 await step("tapping the card opens the test page", async () => {

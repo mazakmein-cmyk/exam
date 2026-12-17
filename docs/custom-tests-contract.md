@@ -5,11 +5,13 @@ What the database does for custom tests, and every rule behind it. Read with
 
 - **JSON shapes** live in `src/lib/customTests/types.ts`. That file is the contract for every key
   name. Where anything here or in the UX spec disagrees with it, the file wins.
-- **One migration, and one small follow-up.** The feature is
+- **One migration, and two follow-ups.** The feature is
   `supabase/migrations/20261204000000_custom_tests.sql`. A second file,
   `20261209000000_custom_tests_had_before.sql`, adds one read-only function (`ct_had_before`, 3.1)
-  and changes nothing in the first; it is pasted after it, and the app works without it. What
-  follows is about the first file unless it says otherwise.
+  and changes nothing in the first; it is pasted after it, and the app works without it. A third,
+  `20261210000000_custom_tests_ask.sql`, adds "Create custom test with AI" (section 6); it too is
+  pasted after the first and the app works without it. What follows is about the first file
+  unless it says otherwise.
   Requires `20260828000000_exam_analytics_summary.sql` (`grade_mock_answer`),
   `20260843000000_marks_scored_in_db.sql` (`mock_has_answer`),
   `20260918000000_app_settings_paper_year_max.sql` (`app_settings`),
@@ -396,3 +398,34 @@ candidates).
 6. A custom attempt appearing in `attempts`, `responses` or anything that reads them.
 7. A second test or a second quota use from a retried create.
 8. A creator account, or a signed-out visitor, building or taking a test.
+
+## 6. The third file: "Create custom test with AI"
+
+`20261210000000_custom_tests_ask.sql` (code name `ask`). Everything about it — shapes, limits,
+the tally keys, the edge function, the window — is in `docs/custom-tests-ask.md` (section 6 for
+the SQL); `src/lib/customTests/ask/types.ts` holds its keys and wins where the two differ. In
+short:
+
+- **Adds** an `ask` part to the `custom_tests` settings row (`{mode, per_student, per_day}`,
+  starting `mode: "off"`, added only when absent), and four tables of its own: `ct_ask_usage`,
+  `ct_ask_tally`, `ct_ask_state`, `ct_ask_testers`. It changes nothing of the first two files and
+  refuses to run before the first.
+- **The browser calls two functions**, through `api.ts`:
+  **`ct_ask_status()`** → `AskStatus`, and **`ct_ask_note(p_keys text[])`** → `AskNoteResult`.
+- **The edge function `custom-test-ask` calls two more**, never the browser: `ct_ask_begin` (no
+  arguments; with the caller's token, once per message the AI reads) and `ct_ask__finish`
+  (arguments `p_day date, p_keys text[], p_model text, p_ms integer, p_tokens_in integer,
+  p_tokens_out integer`; with the service role). `api.ts` has no wrapper for either.
+- **Three admin functions**, each behind the admin gate: `admin_ct_ask_settings_set`,
+  `admin_ct_ask_stats` and `admin_ct_ask_tester_set`. The browser calls them only from
+  `src/lib/customTests/ask/admin.ts`.
+- **Grants**: `ct_ask_status`, `ct_ask_begin`, `ct_ask_note` and the three admin functions to
+  `authenticated`; `ct_ask__finish` to `service_role` only; every one revoked from `PUBLIC` and
+  `anon` by name. Its tables are written only through its functions; a student may read her own
+  `ct_ask_usage` rows.
+- **Pasted** after the first file (either side of the second), then
+  `20261206000000_security_hardening.sql` again, last. Safe to paste twice; it ends with a
+  self-check that raises if a function, grant, table, policy or the settings part is missing.
+- `src/__tests__/custom-tests-contract.test.mjs` holds the two browser wrappers to the SQL, keeps
+  the edge function's two out of `api.ts`, and checks every `rpc` the edge function makes
+  against this file's argument names.

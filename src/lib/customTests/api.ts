@@ -6,6 +6,7 @@
  * src/__tests__/custom-tests-contract.test.mjs holds every name and argument
  * here to the SQL. One function, ct_had_before, comes from a later file
  * (20261209000000_custom_tests_had_before.sql); the app works without it.
+ * So do ct_ask_status and ct_ask_note (20261210000000_custom_tests_ask.sql).
  *
  * Two kinds of "no":
  *   - an expected refusal (`{ok: false, reason}`: not enabled, daily limit,
@@ -46,6 +47,7 @@ import type {
 } from "./types";
 import { CUSTOM_TESTS_MIGRATION } from "./types";
 import type { CtPatch } from "./runnerState";
+import type { AskNoteResult, AskPhoneKey, AskStatus } from "./ask/types";
 
 export type CtApiErrorKind = "missing" | "auth" | "network" | "unknown";
 
@@ -256,6 +258,51 @@ export async function ctHadBefore(ids: string[]): Promise<CtHadBefore | CtRefuse
         }
         throw e;
     }
+}
+
+// ── Create custom test with AI (docs/custom-tests-ask.md 6.3) ───────────────
+//
+// Both functions come from a later file (20261210000000_custom_tests_ask.sql).
+// Where it is not pasted yet, "no such function" is "cannot say" (null) and is
+// not asked again for five minutes, as for ct_had_before: never an error on
+// screen. Any other failure throws a CtApiError, as every wrapper does.
+
+/** When each ct_ask_* function was last found missing; 0 = never. */
+const askMissingAt = { ct_ask_status: 0, ct_ask_note: 0 };
+
+async function askOrCannotSay<T>(fn: keyof typeof askMissingAt, run: () => Promise<T>): Promise<T | null> {
+    if (askMissingAt[fn] && Date.now() - askMissingAt[fn] < HAD_BEFORE_ASK_AGAIN_MS) return null;
+    try {
+        const reply = await run();
+        askMissingAt[fn] = 0;
+        return reply;
+    } catch (e) {
+        if (isCtApiError(e) && e.kind === "missing") {
+            askMissingAt[fn] = Date.now();
+            return null;
+        }
+        throw e;
+    }
+}
+
+/**
+ * The window for this student today: `on_for_me`, how many messages are
+ * `left` and why none are (`stop`). Writes nothing. Null = cannot say (the
+ * file not pasted): the window reads on the phone alone.
+ */
+export function ctAskStatus(): Promise<AskStatus | CtRefused | null> {
+    return askOrCannotSay("ct_ask_status", () => call<AskStatus | CtRefused>("ct_ask_status", undefined));
+}
+
+/**
+ * Count what the phone read by itself (the fixed keys of ASK_TALLY_PHONE_KEYS;
+ * the server counts the first ASK_NOTE_KEYS_MAX). An empty list is never sent
+ * (contract 13, decision 7): it would use one of the day's notes for nothing,
+ * so it is null without a request. Null too when the file is not pasted.
+ */
+export function ctAskNote(keys: AskPhoneKey[]): Promise<AskNoteResult | CtRefused | null> {
+    if (!keys.length) return Promise.resolve(null);
+    return askOrCannotSay("ct_ask_note", () => call<AskNoteResult | CtRefused>("ct_ask_note", { p_keys: keys }));
 }
 
 // ── Building (3.2) ───────────────────────────────────────────────────────────

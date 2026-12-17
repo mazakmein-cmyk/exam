@@ -15,6 +15,8 @@
  * Types only. No runtime code lives here, so anything may import it.
  */
 
+import type { AskSettings } from "./ask/types";
+
 export const CUSTOM_TESTS_MIGRATION = "20261204000000_custom_tests.sql";
 /** The `app_settings` key. The row existing is how the client knows the feature is installed. */
 export const CUSTOM_TESTS_SETTINGS_KEY = "custom_tests";
@@ -69,6 +71,12 @@ export type CtGate = {
     state: "loading" | "absent" | "off" | "on";
     sharing: boolean;
     limits: CtLimits;
+    /**
+     * "Create custom test with AI": present only when the settings row has an
+     * `ask` part (its SQL pasted), read by docs/custom-tests-ask.md 6.1. Never
+     * remembered for the day: a gate rebuilt after a failed first read has none.
+     */
+    ask?: AskSettings;
 };
 
 // ── Refusals ─────────────────────────────────────────────────────────────────

@@ -68,7 +68,7 @@ const MistakesCard = ({ card, wide = false, className }: MistakesCardProps) => {
                         setWanted(true);
                         setOpen(true);
                     }}
-                    className="h-11 rounded-xl px-4 font-semibold hover:bg-background hover:text-foreground [@media(hover:hover)]:hover:bg-muted"
+                    className="h-auto min-h-11 whitespace-normal py-2 text-center [text-wrap:balance] rounded-xl px-4 font-semibold hover:bg-background hover:text-foreground [@media(hover:hover)]:hover:bg-muted"
                 >
                     Practise my {fmtInt(card.attempt.wrong)} wrong
                 </Button>

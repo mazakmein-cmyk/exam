@@ -34,6 +34,7 @@ import SEO from "@/components/SEO";
 import ExamCategoriesPanel from "@/components/admin/ExamCategoriesPanel";
 import ExamGroupsPanel from "@/components/admin/ExamGroupsPanel";
 import CustomTestsSettings from "@/components/admin/CustomTestsSettings";
+import CustomTestsAskSettings from "@/components/admin/CustomTestsAskSettings";
 // Compares SHA-256 digests, so no operator address ships in the bundle. The
 // check is cosmetic — every RPC re-authorises server-side. See lib/adminRoute.ts.
 import { isAdminEmail } from "@/lib/adminRoute";
@@ -3671,6 +3672,7 @@ const AdminDashboard = () => {
                             {/* Custom tests — the switch and limits for tests students
                                 build. Loads by itself; names its migration until pasted. */}
                             <CustomTestsSettings />
+                            <CustomTestsAskSettings />
                             </div>
 
                             <ExamGroupsPanel

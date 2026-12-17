@@ -19,10 +19,21 @@
  * "student accounts" screen. Requests: the bank for everyone, then the list
  * and the hub exam's tree for a student — the tree under the builder's own
  * cache key, so going on to build costs nothing more.
+ *
+ * "Create custom test with AI" (docs/custom-tests-ask.md 9.1–9.3): its button
+ * sits under Build a test when ask/settings.ts askButton says so, from the
+ * settings row the hub already reads; the one new request, ct_ask_status(), is
+ * made only in testers mode for a signed-in student. The window (AskWindow) is
+ * mounted once for a signed-in student and its `open` follows the address:
+ * /custom-tests?ask=1, pushed by the hub with the router state {ctAsk: true}
+ * so the phone's Back closes it. A guest's tap goes to log in with the plain
+ * hub as the return link and a one-time note (ct-ask-open) that opens the
+ * window on the way back, if it is still allowed and under 15 minutes old.
  */
-import { lazy, useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Lock, PauseCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,6 +55,7 @@ import StartFast from "@/components/customTests/hub/StartFast";
 import ContinueCard from "@/components/customTests/hub/ContinueCard";
 import MistakesCard from "@/components/customTests/hub/MistakesCard";
 import MyTests from "@/components/customTests/hub/MyTests";
+import AskWindow from "@/components/ctAsk/AskWindow";
 import {
     START_FAST_MIN,
     categoryQuestions,
@@ -60,7 +72,13 @@ import {
 } from "@/components/customTests/hub/hubModel";
 import { useStartTest } from "@/components/customTests/test/TestActions";
 import { useCtBank, useCtList, useCtTree, useCustomTestsGate } from "@/hooks/use-custom-tests";
-import { isCtApiError, isRefused } from "@/lib/customTests/api";
+import { supabase } from "@/integrations/supabase/client";
+import { ctAskStatus, isCtApiError, isRefused } from "@/lib/customTests/api";
+import { askButton } from "@/lib/customTests/ask/settings";
+import type { AskButtonAnswer } from "@/lib/customTests/ask/settings";
+import { takeOpenNote, writeOpenNote } from "@/lib/customTests/ask/handoff";
+import type { AskStorage } from "@/lib/customTests/ask/handoff";
+import { ASK_ROUTER_STATE_KEY, ASK_URL_PARAM } from "@/lib/customTests/ask/types";
 import { dailyLimitLine, pickMistakesCard } from "@/lib/customTests/quick";
 import { ctRoutes } from "@/lib/customTests/routes";
 import { paceFor } from "@/lib/customTests/setup";
@@ -91,6 +109,63 @@ function useMedia(query: string): boolean {
 }
 
 /**
+ * Whether a session is present on this phone; null until auth has said. The
+ * bank's role trails an account change by a moment (its cache is dropped just
+ * after the auth event), so the AI button reads both: signed in with a bank
+ * that still says "guest" is not known yet, and is waited for.
+ */
+function useSignedIn(): boolean | null {
+    const [signedIn, setSignedIn] = useState<boolean | null>(null);
+    useEffect(() => {
+        let live = true;
+        let heard = false;
+        let unsubscribe: (() => void) | null = null;
+        const set = (value: boolean) => {
+            if (live) setSignedIn(value);
+        };
+        try {
+            const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+                heard = true;
+                set(!!session?.user);
+            });
+            unsubscribe = () => data?.subscription?.unsubscribe();
+            // An event heard first is newer than what getSession read.
+            supabase.auth.getSession().then(
+                ({ data: read }) => {
+                    if (!heard) set(!!read?.session?.user);
+                },
+                () => {
+                    if (!heard) set(false);
+                },
+            );
+        } catch {
+            // No auth on this client: nobody is signed in.
+            set(false);
+        }
+        return () => {
+            live = false;
+            unsubscribe?.();
+        };
+    }, []);
+    return signedIn;
+}
+
+/** sessionStorage, or null where the browser blocks it. */
+function sessionStore(): AskStorage | null {
+    try {
+        return typeof window !== "undefined" && window.sessionStorage ? window.sessionStorage : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The longest the window's "Log in" waits for this phone's sign-out before it goes to log in anyway. */
+const SIGN_OUT_WAIT_MS = 3000;
+
+/** The answer while auth has not said who is here: nothing shown, nothing decided. */
+const ASK_NOT_KNOWN: AskButtonAnswer = { button: "hidden", callStatus: false, settled: false };
+
+/**
  * The paused and creator screens keep the whole library frame (header, tabs)
  * with the message where the hub's content would be: a student who meets them
  * without warning sees the page they asked for, not a lone card that looks
@@ -107,7 +182,9 @@ const HubMessage = ({ icon, title, line, children }: { icon: ReactNode; title: s
 
 const CustomTests = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const gate = useCustomTestsGate();
+    const signedIn = useSignedIn();
     const installed = gate.state === "on" || gate.state === "off";
 
     const bankQuery = useCtBank(installed);
@@ -125,6 +202,7 @@ const CustomTests = () => {
     const listQuery = useCtList(isStudent);
     const list = listQuery.data && !isRefused(listQuery.data) ? listQuery.data : null;
     const listOff = !!listQuery.data && isRefused(listQuery.data) && listQuery.data.reason === "not_enabled";
+    const gateState = listOff ? "off" : state;
 
     const [chosen, setChosen] = useState<string | null>(null);
     const [stored] = useState(readHubCategory);
@@ -206,6 +284,119 @@ const CustomTests = () => {
     const blockedLine = isStudent ? dailyLimitLine(today, limits.max_tests_per_day) : null;
     const sharing = (list?.sharing ?? true) && (bank?.sharing ?? true) && gate.sharing;
 
+    // ── Create custom test with AI (docs/custom-tests-ask.md 9.1–9.3) ─────────
+    // The gate as this page knows it: the bank's "off" wins over a memoised "on".
+    const askGate = useMemo(() => ({ ...gate, state: gateState }), [gate, gateState]);
+    const askInput = { gate: askGate, signedIn: signedIn === true, role, atTestLimit: !!blockedLine };
+    // Whether ct_ask_status() must be asked never depends on its own answer.
+    const statusWanted = signedIn !== null && askButton({ ...askInput, tester: null }).callStatus;
+    const statusQuery = useQuery({
+        queryKey: ["custom-tests", "ask-status"],
+        queryFn: ctAskStatus,
+        enabled: statusWanted,
+        staleTime: 5 * 60_000,
+        retry: false,
+    });
+    // Testers mode: on the list only when the call said so. Failed, refused or
+    // "cannot say" (the file not pasted) is not on the list.
+    let tester: boolean | null = null;
+    if (statusWanted && !statusQuery.isPending) {
+        const status = statusQuery.data;
+        tester = !!status && !isRefused(status) && status.on_for_me === true;
+    }
+    const askAnswer = signedIn === null ? ASK_NOT_KNOWN : askButton({ ...askInput, tester });
+    // The day's test limit is the list's word for a student; wait for it.
+    const askSettled = askAnswer.settled && !(isStudent && listQuery.isPending);
+    // The window itself: a signed-in student whose button is on (not drawn off).
+    const askAllowed = askSettled && askAnswer.button === "shown" && signedIn === true && role === "student";
+    // A failed bank read decides too: the window cannot open on it.
+    const askDecided = askSettled || (signedIn !== null && bankQuery.isError && !bank);
+    const askInUrl = new URLSearchParams(location.search).get(ASK_URL_PARAM) === "1";
+    const askMarked = (location.state as Record<string, unknown> | null)?.[ASK_ROUTER_STATE_KEY] === true;
+    // Never open before everything is known, and only on an entry this page pushed.
+    const askOpen = askInUrl && askMarked && askAllowed;
+    const askPush = () => navigate(ctRoutes.hub({ ask: true }), { state: { [ASK_ROUTER_STATE_KEY]: true } });
+    // A guest (or a student signed out mid-window) logs in first. The return
+    // link is the plain hub: the login page sends a signed-in student on to it
+    // on every visit, Back included, so a link with ?ask=1 would reopen the
+    // window each time. The note opens it once, on the way back.
+    const askLogin = () => {
+        writeOpenNote(sessionStore());
+        navigate(loginTo(ctRoutes.hub()));
+    };
+    // The window's "Log in" (the function or the gateway answered 401 while this phone still holds a session:
+    // a clock far behind, a session ended on the server). The login page sends anyone it finds signed in straight
+    // back, into an empty window, so this link alone first ends the session this phone holds; the guest's path
+    // has none to end. The note is written once that has settled (after the hub's own SIGNED_OUT work: the window
+    // goes, the address is the plain hub), and a sign-out that fails or never answers still goes to log in.
+    const loggingOut = useRef(false);
+    const askLoginAgain = () => {
+        if (loggingOut.current) return;
+        loggingOut.current = true;
+        const ended = Promise.resolve()
+            .then(() => supabase.auth.signOut({ scope: "local" }))
+            .catch(() => undefined);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waited = new Promise<void>((done) => {
+            timer = setTimeout(done, SIGN_OUT_WAIT_MS);
+        });
+        void Promise.race([ended, waited]).then(() => {
+            clearTimeout(timer);
+            loggingOut.current = false;
+            askLogin();
+        });
+    };
+    const openAsk = () => {
+        // Open, or being decided: a second tap does nothing.
+        if (askInUrl) return;
+        if (signedIn !== true || role !== "student") askLogin();
+        else askPush();
+    };
+    // Close and Escape: back one entry when this page pushed it, else the plain hub.
+    // One Back per entry: in a browser the Back lands a moment later, and a
+    // second Close (or Escape) before it must not go back past the hub. It
+    // replaces the address instead, which ends on the hub either way. A new
+    // entry (Back, Forward, a tap) clears the latch.
+    const closedOn = useRef<string | null>(null);
+    useEffect(() => {
+        closedOn.current = null;
+    }, [location.key]);
+    const closeAsk = () => {
+        if (askMarked && closedOn.current !== location.key) {
+            closedOn.current = location.key;
+            navigate(-1);
+        } else navigate(ctRoutes.hub(), { replace: true });
+    };
+
+    // Arriving on ?ask=1: once everything is known, not allowed → the plain
+    // hub; allowed and marked (a reload) → open; allowed by a link → the plain
+    // hub, then ?ask=1 with the mark on top, so Back and Close land on the hub.
+    // Absent is StudentOnly's (it replaces the entry with the library).
+    const askHandled = useRef<string | null>(null);
+    useEffect(() => {
+        if (!askInUrl || gateState === "absent" || !askDecided) return;
+        if (askAllowed && askMarked) return;
+        if (askHandled.current === location.key) return;
+        askHandled.current = location.key;
+        navigate(ctRoutes.hub(), { replace: true });
+        if (askAllowed) navigate(ctRoutes.hub({ ask: true }), { state: { [ASK_ROUTER_STATE_KEY]: true } });
+    }, [askInUrl, askMarked, askAllowed, askDecided, gateState, location.key, navigate]);
+
+    // The guest's note: taken (and so removed) once on every visit, whatever
+    // happens next; acted on once everything is known.
+    const noteTaken = useRef(false);
+    const [noteWaiting, setNoteWaiting] = useState(false);
+    useEffect(() => {
+        if (noteTaken.current) return;
+        noteTaken.current = true;
+        if (takeOpenNote(sessionStore())) setNoteWaiting(true);
+    }, []);
+    useEffect(() => {
+        if (!noteWaiting || gateState === "absent" || !askDecided) return;
+        setNoteWaiting(false);
+        if (askAllowed && !askInUrl) navigate(ctRoutes.hub({ ask: true }), { state: { [ASK_ROUTER_STATE_KEY]: true } });
+    }, [noteWaiting, askDecided, askAllowed, askInUrl, gateState, navigate]);
+
     const language = scope?.language ?? null;
     const quickOk = categoryQuestions(category, language) >= START_FAST_MIN;
     const subjects = subjectRows(tree);
@@ -218,15 +409,18 @@ const CustomTests = () => {
     const examKnown = !several || [chosen, stored].some((key) => !!key && categories.some((c) => c.key === key));
     const buildLink = ctRoutes.builder({ step: examKnown ? "choose" : "exam", category: category?.key });
 
+    // The hub's exam choice: the chip's, and the AI window's exam tap.
+    const chooseCategory = (key: string) => {
+        setChosen(key);
+        writeHubCategory(key);
+    };
+
     const startFast = category && (
         <StartFast
             groups={bank?.groups ?? []}
             category={category}
             several={several}
-            onCategory={(key) => {
-                setChosen(key);
-                writeHubCategory(key);
-            }}
+            onCategory={chooseCategory}
             quickHref={quickOk && quickLink ? (isStudent ? quickLink : loginTo(quickLink)) : null}
             subjects={isStudent && tree ? subjects.rows : null}
             subjectHref={(key) => ctRoutes.builder({ step: "setup", quick: `subject:${key}`, category: category.key })}
@@ -286,6 +480,7 @@ const CustomTests = () => {
                     blockedLine={blockedLine}
                     onBlockedAction={list && list.tests.length > 0 ? goToMyTests : null}
                     startFast={startFast}
+                    ask={askAnswer.button === "hidden" ? null : { off: askAnswer.button === "drawn_off", onOpen: openAsk }}
                 />
 
                 {isStudent && (listQuery.isError || (listQuery.data && isRefused(listQuery.data) && !listOff)) && (
@@ -297,7 +492,6 @@ const CustomTests = () => {
     }
 
     // Paused, or a creator account: the library frame stays, the message takes the content's place.
-    const gateState = listOff ? "off" : state;
     const known = gateState !== "absent" && gateState !== "loading" && role !== null;
     if (known && (gateState === "off" || role === "creator")) {
         const paused = gateState === "off";
@@ -343,6 +537,21 @@ const CustomTests = () => {
             <LazyDialogHost open={joinOpen}>
                 <JoinLiveExamDialog open={joinOpen} onOpenChange={setJoinOpen} />
             </LazyDialogHost>
+            {/* Mounted once and kept while the hub is: the thread lives inside it. */}
+            {signedIn === true && isStudent && bank && (
+                <AskWindow
+                    open={askOpen}
+                    onClose={closeAsk}
+                    bank={bank}
+                    limits={limits}
+                    category={examKnown && category ? category.key : null}
+                    onCategory={chooseCategory}
+                    onLogin={askLoginAgain}
+                    // What "My custom tests" shows (MyTests draws nothing on an empty list): true = saved tests,
+                    // false = the list is loaded and empty, null = loading or the read failed (the hub cannot say).
+                    myTests={list ? list.tests.length > 0 : null}
+                />
+            )}
         </StudentOnly>
     );
 };

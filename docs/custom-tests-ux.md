@@ -92,6 +92,16 @@ it. Read with `docs/custom-tests-plan.md` (decisions, constraints) and
     Sections 1, 2, 3.1–3.9, 4.9, 4.12, 5, 6, 7 and 12 below were brought to the code the same day.
     Where older text further down still says "Set up" it means Your test (the screen's name in
     the URL and the code is still `setup`), and "Start fast" means the ready-made tests.
+20. **A second way in: "Create custom test with AI" (2026-12-11).** The hub's start block gains one
+    more button, under Build a test, and a window that opens over the hub. The student types the
+    test they want in their own words (English, Hinglish, Hindi); the window turns it into the
+    builder's own choices, asks only for what is missing, and "See your test →" opens **Your test**
+    already filled. It writes no questions and is not a chat bot, and says both on its first
+    screen. **Section 13 is the specification.** Nothing in the builder changed except that it can
+    be opened already filled (`?ask=1`, 13.7) and that the "Started a new test" toast's Undo (Quick 10's
+    too) now acts only while that replace is still the last change, the toast closing once it is not; the hub's block is unchanged when the button is
+    not there. The words and the module shapes are in `docs/custom-tests-ask.md` sections 11 and
+    14; the reasons are in `docs/custom-tests-ask-plan.md`.
 
 ---
 
@@ -180,6 +190,10 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 │ and how long.                        │
 │ 630 questions from 7 SSC MTS papers  │ a plain line, tabular digits
 │ [         Build a test  →          ] │
+│ ( ✦ Create custom test with AI     ) │ only when it is on (13.2)
+│ Type what you want. The AI finds     │ one muted line
+│ questions from papers already on     │
+│ MockSetu.                            │
 │ READY-MADE TESTS · SSC MTS           │
 │ ┌──────────────────────────────────┐ │ each row one target,
 │ │ Quick 10                       › │ │ min-h 56, divided
@@ -200,6 +214,10 @@ border-t shadow-lg`, bottom safe-area padding). Gutter 16 px at every width. Bui
 - **The start block is the same on every visit**: the heading "Start a new test", the line "Pick the topics, how many
   questions and how long.", the fact, the button, the ready-made tests. No badge above the heading, no box round the fact and
   no numbered ①②③ to read first (amendment 19): the builder is two screens and explains itself.
+- **"Create custom test with AI"** is a second button directly under Build a test, with one muted line under it. It is there
+  only when the admin has switched it on for this student, and it is never filled purple (13.2). The block's order is
+  heading → line → fact → Build a test → Create custom test with AI → ready-made tests; with the button absent the block is
+  exactly what is drawn here without it.
 - **The fact** is one plain line. One category: "{q} questions from {p} {category} papers". Several: "{q} questions from {p}
   papers in {e} exams" ("12,480 questions from 140 papers in 22 exams"). **Build a test** → `/custom-tests/new` with the hub
   chip's category: step `choose` when the bank has one category or the student's exam is known (the chip was used, or the
@@ -1026,6 +1044,9 @@ These words are part of the copy deck (section 7).
 | Share link dead | Landing | heading "This link doesn't work any more." and the reason under it: "Rahul may have stopped sharing it, or it was copied wrong." (no name known: "The person who shared it may have stopped sharing it, or it was copied wrong.") | [Build your own test] |
 | Sharing off | Test page, result; landing | Share hidden; "Sharing is paused right now." with "Shared tests can't be opened for now. You can still build your own from real exam papers." | [Build your own test] |
 | Draft restored | Builder | "Picked up where you left off: Reasoning." | (Start over) |
+| AI button, daily limit | Hub | the button is grey and disabled under the amber line; its muted line stays | — |
+| AI window did not load | The window | "This did not load. Check your internet, close this and open it again." under the title, in place of the conversation | Close, then open it again |
+| AI hand-off did not come through | Builder | "Your typed request did not come through. Build your test here." (amber, stays while the page is open) | the builder as usual |
 | Unexpected error | Anywhere | "Something went wrong. Your choices are kept." | (Try again) |
 
 ## 6. Component inventory
@@ -1036,7 +1057,10 @@ S = shared across screens. No component nests a drawer or sheet in another; ever
 |---|---|---|
 | `useCustomTestsGate` S | — | Reads `app_settings.custom_tests` once (dbFeatures pattern) → `absent \| off \| on`, sharing, limits |
 | `LibraryTabs` S | `active` | Library tab row incl. Custom; < 400 px labels and Join line |
-| `HubStartBlock` | `fact, primary, emphasis, blockedLine, startFast` | "Start a new test", its line, the fact as a plain line, the Build button, the ready-made rows; the same on every visit, fixed order |
+| `HubStartBlock` | `fact, primary, emphasis, blockedLine, startFast, ask?` | "Start a new test", its line, the fact as a plain line, the Build button, `AskButton` when `ask` is given (`{ off, onOpen }`), the ready-made rows; the same on every visit, fixed order |
+| `AskButton` | `onOpen, off?, offReasonId?, className?` | "Create custom test with AI" and its muted line; tinted, never filled; grey and disabled when `off`, described by the amber line (13.2) |
+| `AskWindow` | `open, onClose, bank, limits, category, onCategory, onLogin` | The frame: Radix dialog (whole screen < 768, 440 px panel from 768), title, Close, "Loading…"; loads `AskHost` and `AskBody` lazily; follows the on-screen keyboard (13.3, 13.12) |
+| `AskHost`, `AskBody` | `AskWindowProps + onReady` / `handle, keyboard, visibleHeight?, onClose, closeTo` | The host keeps the conversation while the hub is on screen and draws nothing; the body draws it: `AskThread` (the log), `AskOpening`, `AskAnswers`, `AskSummary`, `AskBox` (13.4–13.9) |
 | `ExamPickerList` S | `bank, selected, mode:'single'\|'multi', onChange` | Groups + categories with counts; hub drawer (single), exam step (multi) |
 | `TestCard` S | `test, onAction` | Card with state buttons and missing / all-gone badges |
 | `BuilderFrame`, `TestBar` | `step, examChip, top, footer, receipt, children` / `bar, showBack, onBack, onPrimary, errorLine` | ExamIntro-style frame of two steps, one 720 px column at every width, focus to heading on step change; pinned bar: the receipt as a paragraph (said once to a screen reader 600 ms after it settles), "‹ Back" and the primary. Opens nothing (`RecipeList`, the "Your test" drawer and rail, was deleted 2026-12-10: 3.8) |
@@ -1077,6 +1101,11 @@ Placeholders in braces; numbers `en-IN`. Section 5's "Exact words" column is par
   "From {name} ·" · "Start test" · "Resume" · "Same questions again" · "New questions" (also on a card whose questions are all
   gone) · "Share" · "Rename" · "Delete" · "Show all {n} tests" · "{a} of {t} available" · "No questions left" · "Log in to build
   a test" · "Which exam?" · "Search exams".
+- **Create custom test with AI:** the hub's words are "Create custom test with AI" and "Type what you want. The AI finds
+  questions from papers already on MockSetu."; every word of the window is quoted in 13 from
+  `src/lib/customTests/ask/copy.ts`, and the whole list is `docs/custom-tests-ask.md` section 11. Your test, after the
+  hand-off, opens with "Made from what you typed. Check it, then start." and, when the mode was not said, "Exam mode — change
+  it below" (13.7).
 - **Builder frame, bar:** "Step {n} of 2" with the screen's name from 400 px: "· Exam" / "· Topics" / "· Questions" / "· Your
   test" (the two steps are read out "Topics" and "Your test") · "Back" (a word beside the arrow) · "Close" (aria) · "Choose
   topics →" · "Continue →" · "Done" · "Start test" · "Building your test…" · "Clear filters" · "Go to my
@@ -1661,3 +1690,515 @@ Decisions these rules have already made about words (the copy deck follows them)
 | "Show 137 questions" (the Filters panel's button) | "Done · 137 questions" | it closes the panel and shows topics, not questions; "See the 137 questions" on Your test is the one that shows them |
 | "of 27 available · 1 always included" beside the number | "of 27 available" | the Topics card right above already says "1 always included · 1 left out" |
 | "Picked up where you left off: Reasoning, 25 Q." | "Picked up where you left off: Reasoning." | "25 Q" was the size of the test, right above a bar that says "Reasoning · 28 questions": two counts of one topic to the eye (rule 5) |
+
+## 13. Create custom test with AI: the second button and the window
+
+Added 2026-12-11 (amendment 20), written from the code as built. The reasons are in `docs/custom-tests-ask-plan.md` (9.1 the button,
+9.2 the window); the shapes, the codes and every word are in `docs/custom-tests-ask.md` (sections 8, 9, 11, 14); the words below are
+quoted from `src/lib/customTests/ask/copy.ts`. The admin's card for it (Settings tab, after the Custom tests card) is not a student
+screen and is not drawn here, as amendment 9.
+
+### 13.1 The idea, in a student's words
+
+"I type the test I want, the way I would say it to a friend: *percentage ke 20 sawal 15 min*. It sets up the test. If something is
+missing it asks me, one thing at a time, with answers to tap. Then I press 'See your test' and I am on Your test, with everything
+filled in. I can change anything there before I start."
+
+Two things are said on the first screen and never change: **"This is not a chat bot."** and **"The AI does not write questions."**
+The window finds questions in the papers already on MockSetu, through the same builder as everything else; it never makes one. It
+understands English, Hinglish and Hindi written in English letters. Typing always works; every question also has answers to tap.
+
+### 13.2 The button
+
+Where: in the hub's start block, directly **under Build a test** and above the ready-made tests (3.1).
+
+```
+│ [         Build a test  →          ] │ filled purple (or outline, 3.2)
+│ ( ✦ Create custom test with AI     ) │ tinted, thin border, min-h-12
+│ Type what you want. The AI finds     │ muted, 14 px, wraps
+│ questions from papers already on     │
+│ MockSetu.                            │
+```
+
+- **The words.** "Create custom test with AI" on the button; under it "Type what you want. The AI finds questions from papers already
+  on MockSetu." The line is the button's description for a screen reader.
+- **The look.** The same width and height as Build a test (`min-h-12`, 48 px on one line, full width, `rounded-xl`, 16 px semibold),
+  with a small sparkle icon (decorative) before the words. A light purple tint, a thin purple border, purple words. **With larger
+  system text the label wraps, centred and balanced, onto a second or third line** (the height is a minimum, not fixed), and so do
+  the labels of Build a test and of a guest's "Log in to build a test" above it, so the hub is never wider than the screen. The
+  same holds for a returning student's cards: with big text on a small phone, the "Practise my N wrong" button on the Your
+  mistakes card breaks onto two or three lines, so the page never scrolls sideways, and the purple Resume button stays inside its
+  Continue card. At 360 px with 200 % text Resume is one line. Right after you tap it, while it loads, its arrow moves under the
+  word. On the narrowest phones (320 px) with 200 % text, the arrow sits under the word all the time. At normal size both look
+  exactly the same as before (contract decision 107). It is **never the filled purple
+  button**: the hub keeps one filled purple button per screen (amendment 15), whether that is Build a test or Resume, so the second
+  way in reads as a second way in, beside either.
+- **Who sees it** (the admin's switch, "Who sees it"):
+  - *On*: every student, and guests.
+  - *Testers only*: a signed-in student on the admin's list. The button appears a moment after the rest of the block, when the
+    question "is this student on the list?" has been answered. A student who is not on the list, a guest, and a student whose
+    answer failed never see it.
+  - *Off*, the feature's SQL not pasted, or the settings not read yet: nobody. No gap is left in the block.
+  - A creator never sees it. While the hub is still finding out who is signed in, nothing is drawn: the button never flashes in
+    and out.
+- **Drawn off.** At the daily test limit it is grey, not purple at half strength, and cannot be pressed, exactly as Build a test is,
+  and the hub's amber line ("You've built 20 tests today, the daily limit …", 5) is named as its reason. Its muted line stays.
+- **A tap** opens the window over the hub (13.3). A second tap while it is open does nothing. **A guest's tap** goes to log in; after
+  logging in the student lands on the hub and the window opens by itself, as if they had just tapped, if that was under 15 minutes
+  ago. It never opens by itself later than that.
+- **An admin switch turned Off** while a page is open leaves the button on that page until the settings are read again; the next
+  read removes it, and the AI is not used meanwhile (the server refuses).
+
+### 13.3 The window
+
+- **A window over the hub, not a screen.** A phone: the whole screen, appearing at once, without a slide. From 768 px: a panel 440
+  px wide, up to 720 px tall, in the middle, over the dimmed hub. It is a dialog in both sizes, never a bottom sheet: a sheet can be
+  dragged away, which fights with the box and the keyboard. Reduced motion: it appears and goes at once.
+- **Header.** The title "Create custom test with AI" on the left, Close (✕, a 44 px target) on the right. Nothing else.
+- **While it loads.** The frame is part of the hub, so it appears at once. Under the header it says "Loading…" until the rest has
+  arrived; the first time this can wait up to 1.5 seconds for the answer to "may the AI read this student's messages?", so that
+  the line under the box (13.9) is never first drawn in one wording and then the other.
+- **If the rest does not arrive** (a weak network, or the site was updated while the hub was open): "This did not load. Check your
+  internet, close this and open it again." under the title, in place of the conversation. The hub is not affected. The next time it is opened it tries again; a
+  conversation that was in progress is kept when only the drawing failed.
+- **Where it sits in the history.** Opening pushes `/custom-tests?ask=1`, so the phone's Back closes it. Close, Escape and Back all
+  end on the hub (13.11).
+
+### 13.4 The first screen
+
+Focus goes to the title, **not** to the box: the on-screen keyboard would cover the opening before it was read.
+
+**An exam is known** (the library has one exam, or the student's exam is already remembered by the hub, 2):
+
+```
+│ Create custom test with AI         ✕ │
+├──────────────────────────────────────┤
+│ Type the test you want for SSC MTS,  │
+│ like this:                           │ medium weight
+│ ┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐  │ dashed purple frame, semibold
+│   Topic, how many questions, how     │
+│   many minutes                       │
+│ └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘  │
+│ The AI does not write questions. It  │ muted
+│ finds them in the papers already on  │
+│ MockSetu.                            │
+│ This is not a chat bot. It cannot    │
+│ solve doubts or explain answers.     │
+│ You can check and change your test   │
+│ before you start it.                 │
+│ ┌──────────────────────────────────┐ │ three examples, one tap each,
+│ │ Percentage, 15 questions, 20 min │ │ min-h 44
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Percentage ke 15 sawal, 20 minute│ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Reasoning, 25 questions, no timer│ │
+│ └──────────────────────────────────┘ │
+├──────────────────────────────────────┤
+│ ┌────────────────────────┐ ┌───────┐ │ the box, then Send
+│ │ Topic, questions, min… │ │ Send  │ │
+│ └────────────────────────┘ └───────┘ │
+│ Google's AI may read this. Do not    │ 13.9
+│ type name, phone, e-mail.            │
+```
+
+- The **examples are made from the student's own exam**: a real chapter and numbers the exam can fill, never asking for more questions
+  than it holds; the third is a subject with no timer. **A tap on an example sends it as typed**, exactly like typing it. They
+  appear when the exam's topics have loaded, not before; if the topics cannot be loaded the thread says "The topics of SSC MTS did
+  not load. Send or tap again." and the opening stands without examples.
+- The three muted sentences are said **once per conversation**, never again for a second exam or after Undo.
+- **The examples stand only on the opening of the exam the conversation is about now.** If another exam is named or tapped later,
+  the earlier opening keeps its words but its three examples are not drawn (they were made for that exam, and a tap on one would
+  be read against the new exam); no new opening is added. "Undo that" back to the first exam brings its examples back,
+  ready to tap.
+
+**No exam is settled** (several exams, none remembered): the three sentences come first, alone, then the question.
+
+```
+│ The AI does not write questions. It  │
+│ finds them in the papers already on  │
+│ MockSetu.                            │
+│ This is not a chat bot. It cannot …  │
+│ You can check and change your test … │
+│ Which exam?                          │ semibold
+│ ┌──────────────────────────────────┐ │ one tap each; the whole list,
+│ │ SSC MTS                          │ │ it scrolls
+│ │ JEE Main                         │ │
+```
+
+- "Which exam?" has no default: it stays open until an exam is tapped or named. A student who types instead is not asked twice;
+  see 13.8 ("Tap your exam first. What you typed is kept.").
+- Tapping an exam is the hub's own exam choice, so the hub behind the window (its exam chip, its ready-made tests, Build a test)
+  follows it, and so does the next visit. After the tap the opening for that exam appears (its first line, the format, the three
+  examples, which can be tapped at once) **without** the three sentences again, and every message typed earlier is read again for
+  that exam (13.6).
+
+### 13.5 A message and its reply
+
+```
+│        ┌───────────────────────────┐ │
+│        │ percentage ke 20 sawal    │ │ what the student sent: right,
+│        └───────────────────────────┘ │ light purple
+│ Reading what you typed…              │ while it is read
+```
+
+- **While a message is read.** "Reading what you typed…" at the end of the thread; after 3 seconds "Still reading. This can take a few
+  seconds." The answers and extra answers of the earlier reply are not drawn while reading, so nothing stale can be tapped.
+  The box takes no second message until the first is answered (Enter held down, or two quick taps, sends one).
+- **A reply** is, in this order: its **lines** (short, one idea each: what was set, a limit that changed a number, a word it could
+  not place); the **extra answers** its lines offer (13.6); **the test so far** in one muted line, "SSC MTS · Percentage · 20
+  questions · no timer" (the parts that are known, in the summary's order; shown under the last reply only, after a message or a tap,
+  never beside the summary card or an ending); then **the one question** it needs answered, in semibold, with its answers under
+  the thread (13.6). At most one question is open.
+- **The order of questions**, when several are due: "Which exam?" → "What do you want to practise?" or "Which one?" → "Do you mean
+  30 questions or 30 min?" or "Do you mean 2 hours or 2 min?" → "How big?", "How many?" or "How long?". Nothing already given is
+  asked again.
+- **A number typed as the answer.** With "How big?" open, "20" makes 20 questions; with "How long?" open, 20 minutes. Not when the
+  same message names the other kind: with "How long?" open, "20 ganit ke sawal" asks "Do you mean 20 questions or 20 min?" instead
+  of setting 20 minutes, and with "How big?" open, "20 kuch mast minute" asks the same (contract decision 104). A word like
+  "second" is not taken as time here: "20, second attempt hai" with "How big?" open is 20 questions. A negative mark is never the
+  answer: "galat par minus 1", "माइनस 1" or "-1" gets "Marks and negative marking cannot be set yet." and the question is asked
+  again (decision 103). An answer typed beside such words still counts: with "How many?" open, "20 negative marking ke saath" makes 20
+  questions and also says that marks cannot be set (decision 106). A number above 5 is never taken for the mark, unless "%",
+  "percent" or "per cent" follows it: with "How many?" open, "negative marking 25" makes 25 questions, while "negative marking 25%"
+  only says that marks cannot be set and asks again ("negative marking 25 per cent" sets nothing either, and also says it could
+  not understand "per cent") (decision 106). A number with a word for questions or time before it stays that count or time beside
+  a negative mark ("sawal 20 -1" is 20 questions), but not a mark per question: "har prashn 1 negative marking" and "sawal 0.25
+  negative marking" only say that marks cannot be set (decision 103).
+- **"Wrong" in a marking scheme is not the filter.** "galat" or "wrong" said about marks does not switch on "only questions you got
+  wrong": "20 sawal 30 min negative marking for wrong answers", "galat par minus 1", "galat karne par minus 1", "+4 for right, -1 for
+  wrong", "sahi +4 galat -1" and "negative marking for a wrong answer" set no filter (contract decision 105). "galat sawal do",
+  "jo galat kiye the wo 20 sawal" and "galat -2 sawal" still ask for the questions the student got wrong, and so does "galat -20"
+  (a minus sign before a number above 5 is not a mark). So do "galat 20 negative marking" and "my wrong answers 20 -1": a number
+  above 5 between the wrong word and the marks is never the mark, so the wrong word there means the questions the student got
+  wrong.
+- **Lines the student may see in a reply** (copy deck, `docs/custom-tests-ask.md` 11): "Only 16 questions in these two chapters —
+  set to 16." · "100 is the most in one test — set to 100." · "300 min is the most — set to 300 min." · "Could not find
+  'thermodynamics' in SSC MTS." · "Could not understand 'thermodynamics'." (all the words of one message in one line: "Could not
+  understand '12th' and '90% cutoff'."; four or more: the first three, then "and other words.") · "You haven't got any questions
+  wrong yet." · "No 2021 papers yet." · "Nothing in these topics fits those filters, so they are dropped." · "They are mixed: 20
+  questions. To set a number for each, open More options on Your test." · "Not answered, so the usual choice was used." (after
+  the same question was missed twice) · "Part of what you typed cannot be set here."
+- **Messages typed before an exam is chosen** (13.4). While "Which exam?" is open, what the student types is **kept**: up to five
+  messages, the first and the newest four. "ok", "haan" and the like add nothing to what is kept, and the same message sent again
+  straight after is kept once. Each answer says "Tap your exam first. What you typed is kept." (13.8). Once an exam is tapped or
+  typed, every kept message is read again for that exam, in the order typed, and the answer is **one** reply: the lines the readings
+  said (each once, in order), the links, "Use Practice mode", "Only questions not seen before" and "Make a short test on one subject"
+  where a line offered them, and the question, answers and card of the last reading. A line that a number or the time was cut
+  ("Only 5 questions in Percentage — set to 5.", "100 is the most in one test — set to 100.", "300 min is the most — set to 300 min.",
+  "They are mixed: …") that a later message made untrue is left out: "percentage 20 sawal", then "maths", gives Maths with 20
+  questions and no "Only 5" line. "100 is the most in one test — set to 100." stays as long as the number of questions is still
+  the one it set, whatever the later messages did to the topics: "maths 500 sawal", then "reasoning", gives 100 questions and
+  that line; "maths 500 sawal", then "20 sawal", gives 20 questions and no such line (contract decision 101). If one of the messages turns out to be about distress, the one reply is the helpline line alone,
+  exactly as for that message on its own; what the other messages set is still kept. No question is left waiting behind that
+  helpline reply: a student who then types "haan" gets "Could not understand that." and the question that is due, shown this
+  time, and one who types "20" is asked "Do you mean 20 questions or 20 min?" (contract decision 97). One kept message is answered
+  as it always was.
+  If the exam's topics cannot be loaded part way, what was understood so far is shown as one reply, then
+  "The topics of … did not load." A window closed during this shows nothing of it (13.11). "Undo that" after the exam tap goes back
+  to "Which exam?" with the messages still kept, and any typed since stay kept after them (still once each). Tapping an exam again
+  then reads them again, but a message that already went to Google once is not sent again: the phone reads it alone this time, also
+  when another exam is tapped (contract decision 98). A student who typed "physics 20 sawal kuch mast sa", tapped JEE Main, tapped
+  "Undo that" and tapped JEE Main again uses one of the day's messages, not two. What the AI said such a message was comes back
+  with it: if the first tap gave the helpline answer, so does the next one, always; the stress line and the off-topic line come
+  back too, unless the phone itself already ends that message another way. None of it sends the message to Google again
+  (contract decision 99). A stress, off-topic,
+  distress or personal-details message on its own is answered as usual and leaves the kept messages as they were. **"Make a short
+  test on one subject"** lets go of them: it is the student's newest and complete choice, so what was typed before is never read
+  into it ("Undo that" brings the messages back).
+- **A tapped answer is newer than what was typed before it.** If the student taps "Use Practice mode" or "Only questions not seen
+  before" while messages wait for the exam, those messages, read after the exam is tapped, do not change that setting back;
+  everything else they say still counts. A message typed after the tap does change it, and "Undo that" on the tap gives the messages
+  their say again.
+- **A message typed under "Read on your phone. Nothing is sent to Google." (13.9) is never sent to Google**, not even when it is read
+  again later (a kept message, a new day), whatever the line says by then.
+- **A line under the answers.** "Do you mean 30 questions or 30 min?" offers only the minutes when the test already has
+  every question its topics hold, and says why under the answers: "Percentage has only 5 questions." ("These topics have only 5
+  questions." for several).
+- **A request with nothing in it** ("make a test") is not called a mistake: the next question comes alone, without "Could not
+  understand that."
+- **A reply that already says why** is not called a mistake either: when a line says what of the message cannot be done or was not
+  found ("You have no earlier tests saved yet.", "Could not find 'xyz' in SSC MTS."), "Could not understand that." and "Type like
+  this: …" are not added under it. A message with no such line that cannot be read still gets both.
+- **Personal details.** A message that holds a phone number, an e-mail or the like is never sent anywhere and never shown back in
+  the thread: the reply is "Do not type phone numbers, e-mail or other personal details here. Type like this: Percentage, 15
+  questions, 20 min."
+
+### 13.6 Answers: what can be tapped, and what a tap does
+
+Every answer says what it does ("10 questions", not "10"). At most five answers are in view, except the exam list, the topics list
+and the subject list, which show everything and scroll. All of them are 44 px high at least and wrap inside a 360 px screen.
+
+| Kind | Look | A tap |
+|---|---|---|
+| **One answer to pick** ("Which exam?", "How big?", "How long?" …) | full-width outlined buttons, purple border at 30%: "SSC MTS" · "25 questions · 34 min" · "25 questions · no timer" · "22 questions · fits 30 min" · "All 12 questions · 16 min" · "34 min · like the real exam" · "No timer" · "30 questions" · "All 5 questions" · "30 min" · "2 hours" · "2 min" | answers it at once; the tap appears as the student's own message ("25 questions · 34 min") and the next reply follows |
+| **Several to tick** ("What do you want to practise?", "Which one?") | a list of tick boxes with the name and its count, "Percentage (9 questions)"; "Everything (180 questions)" is a plain button, one tap | nothing happens on a tick. Once anything is ticked, one button appears: "Practise this one" (one ticked) or "Practise these 3". It sticks to the bottom edge of the conversation while the list scrolls, and sits under the last answer once the end of the list is in view, so it never covers an answer. It sends what is ticked |
+| **Extra answers** (they belong to a line of the reply, not to the question) | the same outlined buttons, **right under the reply's lines**, above the test so far: "Add all of Numerical and Mathematical Ability (180 questions)" under the "Only N" line · "Use Practice mode" under "This cannot solve doubts or explain answers. In Practice mode you see the right answer after each question." · "Only questions not seen before" under "It cannot make new questions. Your test uses questions from papers already on MockSetu." · "Make a short test on one subject" under the stress line | does that thing, as a tap does. Only the **newest** reply's extra answers can be tapped |
+| **Skip** | a text link under the answers: "Skip — finish on Your test", once the topics are known | hands over to Your test with what is still missing set as the builder sets it (25 questions, or fewer if the topics hold fewer; the suggested time) |
+| **Links** | text links under the answers: "Open the mock library" (for a full paper) · "Open My tests" (for "Your earlier tests are in My tests.", only when the hub shows saved tests under "My custom tests") · "Log in" (the server refused the student's session while this phone still holds one) | the library opens in place of the window, and Back does not bring the window back · the window closes and the hub scrolls to "My custom tests", which stands below the fixed top bar, focus on its heading · the phone's session is ended first, then the student goes to the login page and, after logging in, back to the hub, where the window opens by itself once (13.2, 13.8) |
+| **"Undo that"** | a text link, beside the others, while the last step can be undone | takes the last message's or tap's change back, as the student's own "Undo that" in the thread |
+
+A tick list starts with nothing ticked every time its question changes. After a tap on an answer, an extra answer or a link, the
+answers it came from are gone, so focus stays inside the window, on the conversation (13.12).
+
+**"Again".** A student who asks for "the same test as last time" gets a line that is true for them. With at least one saved test:
+"Your earlier tests are in My tests." and the link "Open My tests". With none (the hub's "My custom tests" list is loaded and
+empty, so the hub draws no such block): "You have no earlier tests saved yet." and no link. While the hub cannot say (its list is
+still loading, or could not be read): "Your earlier tests are in My tests." and no link. What the hub shows when the next message
+is read decides; it never changes a line already in the thread.
+
+### 13.7 When nothing is missing: the summary card and the hand-off
+
+```
+│ ┌──────────────────────────────────┐ │
+│ │ SSC MTS · Percentage · 5         │ │ the test, in one line
+│ │ questions · 7 min                │ │
+│ │ [       See your test →        ] │ │ filled purple, h-12
+│ └──────────────────────────────────┘ │ a purple-tinted card
+│ Undo that                            │
+```
+
+- The card says the whole test in one line ("SSC MTS · Percentage · 5 questions · 7 min", or "· no timer"), and has one button,
+  **"See your test →"**. A test with nothing in it is never handed over.
+- **The tap** writes what was understood where the builder reads it (`sessionStorage`, on this phone only) and **replaces** the
+  window's place in the history with `/custom-tests/new?step=setup&ask=1`. The student lands on **Your test**, which opens with
+  "Made from what you typed. Check it, then start." and, when the mode was not said, "Exam mode — change it below"; the topics,
+  the number, the time and the mode are on their usual controls, and every one can be changed there (rule 12). The phone's Back
+  from Your test goes to the hub, not to an empty window.
+- If the phone already held a draft, the builder's "Started a new test. Your earlier choices were replaced." toast (6 seconds) offers Undo, as
+  for Quick 10; Undo brings the old draft back and takes the hand-off's lines away with it. Undo only works while that replace is
+  the last change.
+- If the hand-off cannot be read ("Your typed request did not come through. Build your test here."), the student is on the builder
+  as it would have been, with that line in amber. If the topics could not be read, "Try again" is there and a reload finds the
+  hand-off again. A topic removed from the library since the student typed is left out, and Your test names it: "Some topics in
+  this test no longer exist: Old Topic."
+- A filter in the request ("sirf pyq", "wrong wala", a year) is part of the hand-off. "Only questions not seen before" and Practice
+  mode are on Your test too.
+- The card is a summary, not a control: the exam, topics, number and time only. After "Use Practice mode" or "Only questions not
+  seen before" the card (and the test-so-far line) does not name them; Your test does (13.13).
+- **A screen reader hears the card.** The card stands outside the conversation's live region, so the newest reply also says the
+  card's line, hidden from sight, in the same words, while the card is on screen (a complete message, the last answer tapped, an
+  extra answer tapped beside the card). Never in an older reply, after Undo, or while a message is being read. "See your test →" is
+  not repeated there: it stays reachable as the card's button. The same is done for a question's note ("Percentage has only 5
+  questions."), after the question.
+
+### 13.8 Endings and failures: every line
+
+An **ending** stops the message where it is, with one line, with the exams to tap again when none is settled. A **failure** keeps what
+the phone understood and says how to carry on. No line says "I", "please" or ends with an exclamation mark.
+
+| When | The words | Under it |
+|---|---|---|
+| Distress | "That sounds really hard. You can talk to someone right now, free, at any hour: Tele-MANAS, call 14416." with **14416** a link that calls (`tel:14416`) | nothing else, ever: no question, no card, no other line |
+| Stress | "Exams are heavy. One small step helps." | the extra answer "Make a short test on one subject"; its tap asks "What do you want to practise?" with the subjects, one tap each (with no exam settled, "Which exam?" first), then the card for a 10-question test at the suggested time. Messages kept while "Which exam?" was open are let go by this tap (13.5) |
+| Off topic | "This only makes tests. Type like this: Percentage, 15 questions, 20 min." (no exam settled: "This only makes tests." alone, as the example needs the exam) | the exams, when none is settled |
+| Personal details | "Do not type phone numbers, e-mail or other personal details here. Type like this: Percentage, 15 questions, 20 min." (no exam settled: the first sentence alone) | as above |
+| An exam the library lacks | "MockSetu has no NEET questions yet. You can practise:" (no name: "MockSetu has no questions for that exam yet. You can practise:") | the library's exams, one tap each |
+| No exam settled, none named (also over a settled exam while a message is kept) | "Tap your exam first. What you typed is kept." | the exams, one tap each; the message is kept with the earlier ones (up to five, 13.5) and read for the exam tapped or typed |
+| The builder cannot do it | "Difficulty cannot be chosen yet." · "Marks and negative marking cannot be set yet." · "This cannot solve doubts or explain answers. In Practice mode you see the right answer after each question." · "It cannot make new questions. Your test uses questions from papers already on MockSetu." · "Full papers are in the mock library." · "Questions are in English only for now." · "Your earlier tests are in My tests." (or, for a student with no saved test, "You have no earlier tests saved yet.", 13.6) · "Part of what you typed cannot be set here." | the answer or link that fits (13.6). When the message also holds a topic, a number or a time, reading goes on with the rest; when it holds none of these (years, a filter or a mode alone do not count), the message ends there, with the exams when none is settled. "Part of what you typed cannot be set here." alone never ends a message |
+| Google's AI is busy | "Google's AI is busy right now." | then, when something was understood, "Here is what MockSetu understood. Check it before you start." else "Type like this: Percentage, 15 questions, 20 min. Or close this window and tap Build a test." (with no example: "Or close this window and tap Build a test."). Every failure line ends this way: on a phone the window covers the whole screen, and Build a test is behind it |
+| The AI could not read it | "The AI could not read this." | as above |
+| The student's messages for the day are used | "You have sent 20 messages to the AI today, the most for one day. You get 20 more tomorrow." (the admin's number). When the admin has set that number to 0, the student has sent nothing, so the line is "The AI cannot read more messages today." instead (contract decision 108); if the admin changes the settings during the day, that sentence can then be said twice in one conversation, once for each limit (known and accepted) | as above; said once, then the phone reads alone |
+| The site's messages for the day are used | "The AI cannot read more messages today." | as above; said once |
+| The server refused the session (a 401) while the page still holds one | "Log in again to use the AI." | as above, with "Log in": that link ends the session this phone holds, then opens the login page (13.6). If ending it fails or takes over 3 seconds the student still reaches the login page. A sign-out the page itself sees is not this row: it closes the window (13.11) |
+| The day's test limit is met in the middle | "You have reached today's limit for custom tests. Try again tomorrow." | the box is switched off: it takes no typing, a screen reader is told it is unavailable, it keeps focus, and nothing more can be sent. Nothing else is offered after it: no "Undo that", no question, no answer buttons (not even "Make a short test on one subject" from an earlier message), no Skip. "Open My tests" or "Open the mock library", if an earlier message brought them, stay and work. It stays so until the page is loaded again (contract decision 109) |
+| The exam's topics did not load | "The topics of SSC MTS did not load. Send or tap again." | the student's message is kept; the next send or tap tries again |
+
+When the AI cannot be used for a student (the limit, the switch off, a failed check), **nothing breaks**: the phone reads the message
+alone and the line under the box says so (13.9). If something unexpected goes wrong inside a step, the thread gets the same
+"did not load" line instead of silence (it names topics even when the cause is another), and the next press works.
+
+### 13.9 The box and the line under it
+
+- **The box.** One line high, 300 characters, growing as the student types up to about five lines (`max-h-32`, 128 px) and then scrolling inside itself.
+  While the on-screen keyboard is open the cap is lower (`max-h-20`, 80 px), so the reply being answered stays in view above the box.
+  Empty, it says "Topic, questions, minutes" in 14 px; typed text is 16 px (a smaller size makes iPhones zoom the page). Its
+  accessible name is "Type here: topic, questions, minutes". **Send** (44 px) is dimmed until there is something to send.
+- **Keys.** Enter sends. Shift+Enter is a new line. An Enter pressed while a typing helper is composing a word never sends: either
+  the browser says it is composing (`isComposing`), or the key's code is 229, because Safari ends the composition before the Enter
+  that picks the word. The text stays in the box. An Android keyboard that sends Enter as code 229 adds a line instead of sending;
+  Send sends.
+- **What is typed is kept** while the window is closed and opened again. A message that was being read when the window closed
+  comes back into the box, once.
+- **Under the box, always, one line that is true for this student now:**
+  - "Google's AI may read this. Do not type name, phone, e-mail." A tap opens the full text — "Do not type your name, phone number
+    or e-mail. Google's AI (Gemini) may read what you type. Google may use it to make its products better, and people at Google
+    may read it. MockSetu does not save what you type." — which is **already open the first time** this line is shown on this
+    phone, then a tap away (the line is a button, 44 px, `aria-expanded`, which says what is shown). **While the on-screen keyboard is
+    open the full text is not drawn**, so the question stays in view on a small phone; the short line stays and is still the button,
+    and the text is back when the keyboard closes if it was open (a tap on the line with the keyboard open marks the text open; it
+    shows once the keyboard closes).
+  - "Read on your phone. Nothing is sent to Google." when the AI will not be used for this student for now: their messages for the
+    day are used, the site's are, the switch went off, the check failed, the session ended, or the exam's topics are too many to
+    send (the outline does not fit, contract section 3). While the answer is still out the line says the first
+    wording, because a message sent at that moment may be read by Google. **The line shown when Send is pressed is final for that
+    message:** typed under "Read on your phone. Nothing is sent to Google.", it is never sent, also if it is read again later (13.5).
+- The thread and the box are hidden from the page's analytics recording (`data-clarity-mask`): they hold what the student typed.
+
+### 13.10 After the hand-off: Your test
+
+See 13.7. What the builder shows is the builder's own (3.9): the window never sets anything the builder cannot show. The builder
+reads a request it cannot use (for example an exam since removed) as "Your typed request did not come through. Build your test
+here.", never as a half-filled test.
+
+### 13.11 Closing, opening again, leaving
+
+- **Close, Escape and the phone's Back** all end on the hub. From 768 px a click on the dimmed hub outside the panel closes it
+  too, the same way as Close (the dialog's own rule; nothing is lost, see the next point). Close goes back one entry when the hub pushed the window; a second
+  press before the first has landed replaces the address with the hub instead, so two quick presses cannot leave the hub.
+- **Focus goes back** to the "Create custom test with AI" button that was tapped (or pressed), after Close, Escape or the phone's
+  Back; when the window was opened from the address (a reload, a link, Back or Forward) and nothing had focus, to the hub's button.
+  "Open My tests" lands on the "My custom tests" heading instead, even when a button opened the window. If the opener has left the
+  page, focus goes to the hub's button; if that button is off (the day's limit), focus is left where the browser puts it.
+- **Opening it again** shows the same conversation, the card and the typed text, for as long as the hub stays on screen. Leaving
+  the hub ends the conversation. A different account signing in starts a new one. **So does a sign-out the page sees**: the window
+  closes with it, the address goes to the plain hub, and nothing of the conversation is kept; signing in again starts an empty one.
+- A message being read when the window closes is cancelled as a whole (also a run of kept messages being read again, 13.5): the
+  conversation goes back to what it was before that message, and its words come back into the box.
+- **On close**, when the phone itself answered some messages, the window tells the server how many (counts only, never the
+  words), once.
+- **A reload** with the window open opens it again with an empty conversation; a link with `?ask=1` opens it only for a student
+  who may use it, else lands on the plain hub.
+
+### 13.12 The keyboard, focus and the screen reader
+
+- **The on-screen keyboard.** On a phone the window's height follows the visible part of the screen, so the box stays above the
+  keyboard. When the visible height is under three quarters of the screen the keyboard is "open": the summary card shrinks to its
+  one line (no button) so the box and the line under it stay in view; "See your test →" comes back when the keyboard closes. From
+  768 px there is no such rule. The window takes the visible height at once, with no slide (contract decision 79). The full
+  privacy text is not drawn and the box takes its lower cap while the keyboard is open (13.9), so on a small phone (320 × 380, or
+  320 × 300) the question stays readable above the box and nothing is cut off.
+- **Pinch zoom is not the keyboard.** A student who pinch-zooms the page to read the 14 px text makes the visible area smaller
+  too. While the page is zoomed (over 1.01 times) the window does not follow the visible area at all: the panel stays the whole
+  screen, nothing counts as the keyboard, and "See your test →" stays.
+- **Scrolling.** After every change the newest item scrolls into view **from its top**: the opening's first line, a reply's lines and
+  its question. Scrolling to the very bottom would show a 360 px screen the last answers alone, with the question that asks them
+  above the fold. Smooth, except under reduced motion. The same happens when the on-screen keyboard opens, changes height or
+  closes: the reply the student is about to answer stays in view above the box instead of going under the keyboard.
+- **A hardware keyboard.** Tab goes through what is on the screen in page order: the examples or the answers, the box, Send, the
+  line under the box, then Close. Enter sends, Shift+Enter makes a new line, Escape closes.
+- **Focus.** On open: the title (not the box). The dialog keeps focus inside, closes on Escape and returns focus to the button that
+  opened it (13.11: the dialog has no trigger of its own, so the window puts it back itself); "Open My tests" instead lands on the
+  hub's "My custom tests" heading. After a tap the answers it came from are gone: focus goes to the conversation as a whole, not
+  to the newest reply and not to the page behind. When the day's test limit is met mid-chat, the box is switched off (`readOnly`
+  and `aria-disabled`, never `disabled`), so it keeps focus and focus does not fall out of the window.
+- **Screen reader.** The window is a dialog named "Create custom test with AI". The conversation is one polite live region named
+  "Conversation" (`role="log"`), so each reply, "Reading what you typed…" and each trouble line is read as it arrives. "Loading…"
+  is a status; "This did not load…" an alert. Every button is named by its words; Close is "Close"; the helpline link is named
+  "14416". The box is named "Type here: topic, questions, minutes". A button that cannot be used yet (Send with nothing typed,
+  an example while the box cannot take a message) says so with `aria-disabled` and keeps focus. The summary card's line and a
+  question's note are said inside the newest reply, hidden from sight (13.7), because the card and the note stand outside the live
+  region.
+- **Large text (200 %).** Long names wrap inside the screen (nothing widens it), every target is at least 44 px, the helpline number
+  inside its line is the one smaller target. On the hub the three buttons (Build a test or "Log in to build a test", and the AI
+  button) wrap too, and so do a returning student's "Practise my N wrong" and Resume, so the hub is never wider than the screen
+  (13.2). The promise is for phones, 320 and 360 px; the one exception there is 320 px with 200 % text, where the site's own top
+  bar makes the page 344 px wide (13.13). At 768 px with 200 % text the library's tab row above the hub makes the page wider; that
+  row is older than this feature.
+
+### 13.13 Known and accepted
+
+- The phone alone does not read a known name with an unknown word beside it ("jaldi se percentage ke sawal do" answers "Could not
+  understand 'jaldi' and 'percentage'." and asks what to practise); the AI reads it. A wrong number is worse than being asked. The
+  phone's own word list is short on purpose: "पिछली बार वाला टेस्ट" or "pichli baar" is not read as "again" by the phone; the AI
+  reads them.
+- An extra answer stands after **all** the lines of its reply, not under its own line when another line follows it.
+- A thread that cannot start twice in a row with the same text does not bring the second copy back into the box.
+- Another account signing in while the window is open: a tap made in that instant goes to the restarted conversation.
+- **Settled (it was open before):** "Open My tests" for a student with no saved test. The window now says "You have no earlier tests
+  saved yet." with no link for such a student (13.6); with the hub's list still unknown it gives the old line and no link.
+- **Settled (it was open before):** a click outside the panel from 768 px closes the window, the same way as Close (13.11). Nothing
+  is lost: the thread and the unsent text come back on the next open.
+- **Settled (it was open before):** after "Use Practice mode" or "Only questions not seen before" the test-so-far line and the summary
+  card name the exam, topics, questions and minutes only, not the mode or the filter; "Your test" shows them (13.7).
+- **Settled:** after a tap, focus goes to the conversation as a whole, not to the newest reply (13.12). A phone held sideways that is
+  768 px wide or more gets the panel, not the whole screen (13.3). A refused request to the function still counts in the admin
+  card's figures.
+- **Settled (it was open before):** when several kept messages are answered by the helpline line alone (13.5), no question waits
+  behind it unseen: the student's next "haan" sets nothing and gets the question shown, and a bare "20" is asked about ("Do you
+  mean 20 questions or 20 min?"), so no summary card appears by surprise. After a single distress message the question the
+  student had already seen stays open, as before (contract decision 97).
+
+Known and accepted, each for its reason:
+
+- Going Back onto the window's history entry after more than five minutes away may show the window for a moment and close it, if
+  the admin has switched the feature Off or the day's test limit was reached meanwhile. The window closes itself as soon as the
+  fresh status arrives, and nothing can be sent in that moment. A reload is not affected (contract decision 41).
+- "maths 10 और reasoning 5 और सवाल" reads like its romanised twin "maths 10 aur reasoning 5 aur sawal", not as a split: nothing is
+  filled wrongly, and that reading was already so.
+- "percentage 5 सवाल और" and "5 सवाल और दो" read like "percentage 5 sawal aur" and "5 sawal aur do": "5 more". With no number of
+  questions known yet, the reply says "Could not understand 'सवाल'." (or 'और') and asks "How big?" again; nothing is set wrongly.
+  After "percentage ke 20 sawal 15 min" the same words make 25 (contract decision 80).
+- A list of number ranges joined by dashes, with no comma between them and ten digits or more in all ("q 101–150 201–250",
+  "1500–2500–3500", "100–200–300–400 marks ke sawal"), is refused as personal details, because it cannot be told from a phone
+  number split by a dash ("91234–95678"). "q 101–150, 201–250" with a comma, "q 1–50 51–100" and "rank 1500–2500" go through.
+  Refusing costs one retyping; a phone number sent to Google cannot be called back (contract decision 32).
+- **Marks and negative marking** (marks cannot be set; contract decisions 102, 103, 105, 106). In each case below the student sees
+  what was set on the one page before the test starts and can change it there.
+  - "ank 20 percentage ke sawal" or "अंक 20 प्रतिशत के सवाल" is read as marks, so the 20 is not the number of questions and the
+    window asks "How big?". "ank 100 ka mock" only says that marks cannot be set. "20 अंकों की श्रृंखला", "ank 1857" and "ank 10
+    10" are read as marks.
+  - "sahi par 4 galat par minus 1": the 4 is taken as a free number, so the window may ask "Do you mean 4 questions or 4 min?".
+    "20 -1" with nothing else is read as a marking scheme: nothing is set and the question is asked again. "maths minus 2
+    chapters" is read as negative marking.
+  - "galat par 1 katega" (a cut word with no marks word) is not read as negative marking: "galat" there asks for the questions
+    the student got wrong.
+  - An answer beside another thing that cannot be done ("20 hard" with "How many?" open) gets that line, and the question is
+    asked again. "5 negative marking" with "How many?" open: the 5 is taken as the mark (1 to 5 always are), and the question is
+    asked again.
+  - When a message ends with the line that marks cannot be set, only the exam it names is kept: a year, a paper type or "galat
+    sawal" typed in the same message is not set ("2024 ka paper -1", "galat sawal do, galat par minus 1", "naye sawal, galat par
+    minus 1"), unless the message also gives a topic, a number of questions or a time.
+  - "sawal −20" typed with the long minus sign while "How long?" is open asks "Do you mean 20 questions or 20 min?"; "2024 -25"
+    and "2023 -24 ka paper", with a space before the dash, take the 25 or 24 as a number, not as a session. "(-1)", "-1 -2",
+    "physics-1" and "paper-1" are not read as negative marking: the number in them is read as a plain number.
+  - Some ways of saying "wrong" in a marking scheme still switch on "only questions you got wrong": a full English sentence with
+    a verb between the words ("each wrong answer carries negative marking", "1 mark is deducted for each wrong answer", "wrong
+    answers will get -1"), "galat ho to minus 1" or "agar galat to minus 1" beside a number of questions, a scheme with no sign
+    and no marks word ("sahi 4 galat 1"), "galti" or "mistakes" ("har galti par minus 1"), and "har galat par 10 number katenge"
+    ("number" is not a marks word, and the 10 is a free number).
+  - The other way round, a few switch it off although they can be read either way: a "no" after the scheme ("galat negative
+    marking ke bina", "galat -1 ke bina", "galat negative marking nahi") sets no filter and says it could not understand "bina"
+    or "nahi"; a number straight before "galat" ("20 galat negative marking") sets no filter and the 20 is read as any number.
+    A sign stuck to the word ("wrong:-1", "galat=-1", "galat(-1)") keeps the filter, and the 1 is read as a plain number.
+  - "sawal 1 negative marking" makes 1 question and "sawal 4 negative marking" 4 questions, beside the marks line.
+  - "25% negative marking" (the percentage before the words) quotes "25%" as not understood beside the marks line. "25 प्रतिशत
+    नेगेटिव मार्किंग" takes "प्रतिशत" for the topic Percentage and the 25 for a free number. After the words, only "%",
+    "percent" and "per cent" make a percentage: "negative marking 25 percentage" picks the topic Percentage and a free 25,
+    "negative marking 25 pratishat" a free 25. "1/4th negative marking" while "How many?" is open takes the 1 as the number of
+    questions.
+  - With AI reading on, a number the phone takes as the answer to "How big?" may also come back from the AI as minutes; the test
+    then has both, for example 20 questions and 20 min. This is older than the last round.
+- "percentage 20 -1 negative marking" takes the 20 into the marking scheme (it cannot be told from "4 -1"); "2 number wale" is a bare
+  number ("number" is too ambiguous to take as marks). A phone number joined by the minus sign U+2212 or a bullet is not caught as
+  personal; nor an ISO date, spaces inside a date or around the "@".
+- A bare number kept and followed by a message that sets a time is let go, and "How many?" is asked: a number is never guessed.
+- When loading the filtered counts fails while several kept messages are read again, each later reading that needs them adds its
+  own "did not load" line, and the question in view can be one an earlier reading asked; the next message or tap settles it. A
+  typed exam that also ends in a line ("jee main full paper") keeps its own reply before the run's one reply, and an earlier
+  reading's "Add all of …" answer is not carried into it.
+- If the AI button that opened the window is off by the time the window closes, focus is left where the browser puts it. With the
+  keyboard open, a tap on the short privacy line only marks the text open; it shows when the keyboard closes.
+- When the server cannot be reached to end the session (a network error or a 5xx), the browser's own sign-out keeps the session, so
+  after the window's "Log in" the login page may send the student back to the hub; the next tap tries again.
+- A student at 320 px with 200 % text gets a page 344 px wide because of the site's own top bar, not because of the hub's buttons.
+- A real browser reload may not send the closing note, so a message's phone counts can be lost; counts made while signed out are
+  not sent.
+- After "Undo that" and a second exam tap, the messages typed before the exam are read on the phone alone (each goes to Google
+  once, 13.5). Words only the AI understood the first time come back as "Could not understand …", so a topic only the AI
+  recognised is not set again. Typing the message again once the exam is chosen sends it, as a new message. The helpline
+  answer, the stress line and the off-topic line are the exception: they come back as they were (13.5). The phone's own counts of
+  such a message are counted again at each tap.
+- With AI reading on, words left over beside a line that says what cannot be done or was not found are not mentioned (13.5): the
+  phone quotes left-over words only when it reads a message alone.
+- With the AI not reading (the student's or the site's messages for the day used, or AI reading stopped), "same test as last
+  time" gets the right line ("You have no earlier tests saved yet.", or "Your earlier tests are in My tests." with its link) and
+  then also "Could not understand 'as'.": the phone names every word it did not use. "same test again", "same test like last
+  time" and "dobara" end cleanly; with AI reading on the extra line does not appear (contract decision 95).
+- After the day's test limit line (13.8) the window stays closed to new messages until the page is loaded again, also the next
+  day if the page was left open overnight. If the AI read an earlier message of the same group of kept messages as distress, the
+  student sees the helpline answer alone, the box off and no limit line (contract decision 109).
+- "Type like this: …" can stand twice in one reply when two kept messages are read together and both lines carry the example
+  (not understood, the AI busy, the AI could not read it, off topic, log in again). Both lines are true; this is older than the
+  last round.
