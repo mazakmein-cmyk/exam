@@ -141,7 +141,11 @@ export type AskThreadItem =
 /** A thread item before it has its id. */
 type AskThreadNew = AskThreadItem extends infer T ? (T extends AskThreadItem ? Omit<T, "id"> : never) : never;
 
-/** The line under the box (plan 9.2): "Google's AI may read this…" or "Read on your phone. Nothing is sent to Google." */
+/**
+ * Whether a message typed now may go to AI reading ("ai") or is read on the phone alone ("phone"). It was the
+ * wording of the line under the box (plan 9.2); that line is one link to the privacy page now (contract,
+ * decision 110) and the state stays: a message typed under "phone" is never sent.
+ */
 export type AskUnder = "ai" | "phone";
 
 export type AskSessionSnapshot = {

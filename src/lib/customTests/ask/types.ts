@@ -716,8 +716,9 @@ export const ASK_SPEC_STORAGE_KEY = "ct-ask-spec-v1";
 /** sessionStorage: a guest's tap, String(Date.now()). Any hub visit removes it. */
 export const ASK_OPEN_NOTE_KEY = "ct-ask-open";
 export const ASK_OPEN_NOTE_MAX_MS = 15 * 60 * 1000;
-/** localStorage: "1" once the full privacy text has been shown open on this phone. */
-export const ASK_PRIVACY_SEEN_KEY = "ct-ask-privacy-v1";
+/** Where the line under the box leads: the privacy page's paragraph on this window (the id is on that page). */
+export const ASK_POLICY_ANCHOR = "create-custom-test-with-ai";
+export const ASK_POLICY_HREF = `/privacy-policy#${ASK_POLICY_ANCHOR}`;
 /**
  * The URL flag on the hub (/custom-tests?ask=1) and on the builder (/custom-tests/new?step=setup&ask=1).
  * It is defined in ../routes.ts, which the app's first chunk loads: routes.ts must not import this file.

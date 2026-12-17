@@ -79,6 +79,14 @@ const PrivacyPolicy = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // A link that names a part of this page (…/privacy-policy#create-custom-test-with-ai) lands on that part. The
+  // browser looks for the part before this page is drawn and finds nothing, so the page goes there itself, once.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       <SEO
@@ -213,10 +221,16 @@ const PrivacyPolicy = () => {
               "With Your Consent: We may share information with third parties when you have given us explicit consent to do so.",
               "Creators see only anonymised aggregate statistics about their published exams — individual student identities, emails, or scores are never disclosed to creators.",
             ]} />
-            {/* The owner approved these words on 2026-12-17 (docs/custom-tests-ask.md, section 12.6). */}
-            <P>
-              <strong>Create custom test with AI.</strong> When you type a request in "Create custom test with AI", the app first reads it on your device. If it cannot, what you typed, the exam's name and its list of topics are sent to Google's Gemini AI service to fill in your test. Your account details (name, e-mail, id) are not attached. A message in which the app finds an e-mail address or a phone number is not sent at all. Google may use what is sent to improve its products, and people at Google may read it after Google has removed the link to our account. So please do not type personal details there. MockSetu does not keep what you type; we keep how many messages you sent each day, for about a week.
-            </P>
+            {/*
+              The owner approved these words on 2026-12-17 (docs/custom-tests-ask.md, section 12.6). The id is where
+              the line under the box of "Create custom test with AI" leads (ASK_POLICY_ANCHOR in
+              src/lib/customTests/ask/types.ts): keep the two the same.
+            */}
+            <div id="create-custom-test-with-ai" className="scroll-mt-24">
+              <P>
+                <strong>Create custom test with AI.</strong> When you type a request in "Create custom test with AI", the app first reads it on your device. If it cannot, what you typed, the exam's name and its list of topics are sent to Google's Gemini AI service to fill in your test. Your account details (name, e-mail, id) are not attached. A message in which the app finds an e-mail address or a phone number is not sent at all. Google may use what is sent to improve its products, and people at Google may read it after Google has removed the link to our account. So please do not type personal details there. MockSetu does not keep what you type; we keep how many messages you sent each day, for about a week.
+              </P>
+            </div>
 
             {/* Cookies */}
             <SectionHeading id="cookies" title="Cookies &amp; Tracking Technologies" />

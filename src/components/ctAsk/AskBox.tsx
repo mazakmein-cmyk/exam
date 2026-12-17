@@ -7,20 +7,19 @@
  * for Clarity (data-clarity-mask). What is typed is kept while the window is
  * closed, and a message the window closed on before it was read comes back.
  *
- * Under it, always, the one line that is true for this student now: "Google's
- * AI may read this. Do not type name, phone, e-mail." when AI reading may be
- * used — a button that opens the full privacy text, shown open the first time
- * on this phone (localStorage ct-ask-privacy-v1) — or "Read on your phone.
- * Nothing is sent to Google." when it will not be. While the on-screen
- * keyboard is open the full text is not drawn and the box takes a lower cap,
- * so the reply being answered stays in view. Every word comes from
+ * Under it, always, one line: "Read our Privacy Policy before using this." —
+ * a link to the privacy page's paragraph on this window, opened in a new tab so
+ * what was typed here is not lost (the owner's ruling of 2026-12-17; before it
+ * the line said what Google may read and opened a longer text). The line is the
+ * same whether AI reading may be used or not; which of the two holds is kept on
+ * it as data-ask-under. While the on-screen keyboard is open the box takes a
+ * lower cap, so the reply being answered stays in view. Every word comes from
  * ask/copy.ts.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { BOX_MAX_CHARS, boxHint, boxPhoneOnly, boxPlaceholder, boxPrivacyFull, boxPrivacyShort, boxSend } from "@/lib/customTests/ask/copy";
-import { markPrivacySeen, privacySeen } from "@/lib/customTests/ask/handoff";
-import type { AskStorage } from "@/lib/customTests/ask/handoff";
+import { BOX_MAX_CHARS, boxHint, boxPlaceholder, boxPolicy, boxSend } from "@/lib/customTests/ask/copy";
+import { ASK_POLICY_HREF } from "@/lib/customTests/ask/types";
 import type { AskUnder } from "@/lib/customTests/ask/turn";
 
 export type AskDraft = { text: string; restored?: string | null };
@@ -39,61 +38,28 @@ export type AskBoxProps = {
     unsent: string | null;
     under: AskUnder;
     /**
-     * The on-screen keyboard is open: the full privacy text gives way (the short line stays, still the button)
-     * and the box and its copy take a lower cap, so the reply being answered stays in view above them.
+     * The on-screen keyboard is open: the box and its copy take a lower cap, so the reply being answered stays
+     * in view above them.
      */
     keyboard?: boolean;
     onSend: (text: string) => Promise<void>;
 };
 
-function localStore(): AskStorage | null {
-    try {
-        return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
-    } catch {
-        return null;
-    }
-}
-
-const Privacy = ({ under, keyboard }: { under: AskUnder; keyboard: boolean }) => {
-    const id = useId();
-    // Open the first time this line is shown on this phone, then a tap away.
-    const [open, setOpen] = useState(() => under === "ai" && !privacySeen(localStore()));
-    // While the keyboard is open the full text is not drawn (it is back when the keyboard closes, if it was open).
-    const shown = open && !keyboard;
-    useEffect(() => {
-        if (under !== "ai") return;
-        const store = localStore();
-        if (!privacySeen(store)) {
-            setOpen(true);
-            markPrivacySeen(store);
-        }
-    }, [under]);
-    if (under === "phone") {
-        return (
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-ask-under="phone">
-                {boxPhoneOnly}
-            </p>
-        );
-    }
-    return (
-        <div className="mt-1" data-ask-under="ai">
-            <button
-                type="button"
-                aria-expanded={shown}
-                aria-controls={id}
-                onClick={() => setOpen(!shown)}
-                className="min-h-11 w-full rounded-lg py-1 text-left text-xs leading-relaxed text-muted-foreground underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-                {boxPrivacyShort}
-            </button>
-            {shown && (
-                <p id={id} className="pb-1 text-xs leading-relaxed text-muted-foreground" data-ask-privacy-full="">
-                    {boxPrivacyFull}
-                </p>
-            )}
-        </div>
-    );
-};
+/**
+ * The line under the box: one link to the privacy page, the same in every state. A new tab, so the thread and
+ * what is typed stay as they are (a link in this tab would leave the hub and lose both). A 44 px row to tap.
+ */
+const Policy = ({ under }: { under: AskUnder }) => (
+    <a
+        href={ASK_POLICY_HREF}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-ask-under={under}
+        className="mt-1 flex min-h-11 w-full items-center rounded-lg py-1 text-xs leading-relaxed text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+        {boxPolicy}
+    </a>
+);
 
 const AskBox = ({ draft, canSend, blocked, unsent, under, keyboard = false, onSend }: AskBoxProps) => {
     // A message the window closed on comes back into an empty box, once: the session keeps `unsent` until
@@ -187,7 +153,7 @@ const AskBox = ({ draft, canSend, blocked, unsent, under, keyboard = false, onSe
                     {boxSend}
                 </button>
             </form>
-            <Privacy under={under} keyboard={keyboard} />
+            <Policy under={under} />
         </div>
     );
 };

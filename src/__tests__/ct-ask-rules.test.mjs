@@ -34,7 +34,7 @@
  *       test limit; the phone's tally keys and noteKeys
  *  [12] handoff.ts: the hand-off spec (rows, except, filters, n, every time
  *       kind, mode, split only when the sections hold it, lines); storage:
- *       the spec, the 15-minute guest note, the privacy flag
+ *       the spec, the 15-minute guest note
  *  [13] askDraft on real trees from the PGlite world: rows, a row the tree
  *       lacks, except, filters, every time kind, split into sections, quick
  *       "ask" / "ask-ai", the null cases, toScope / toCreateInput, and the real
@@ -1125,7 +1125,7 @@ await test("the hand-off spec in storage: write, read, remove; bad JSON, v ≠ 1
   assert.equal(M.readHandoff(null), null);
 });
 
-await test("the guest's note: read and removed together, good for 15 minutes; the privacy flag", () => {
+await test("the guest's note: read and removed together, good for 15 minutes", () => {
   const s = new Store();
   const t0 = 1_800_000_000_000;
   M.writeOpenNote(s, t0);
@@ -1141,11 +1141,9 @@ await test("the guest's note: read and removed together, good for 15 minutes; th
   s.setItem("ct-ask-open", "soon");
   assert.equal(M.takeOpenNote(s, t0), false);
   assert.equal(M.takeOpenNote(Broken, t0), false);
-  assert.equal(M.privacySeen(s), false);
-  M.markPrivacySeen(s);
-  assert.equal(s.getItem("ct-ask-privacy-v1"), "1");
-  assert.equal(M.privacySeen(s), true);
-  assert.equal(M.privacySeen(Broken), false);
+  // (the owner, 2026-12-17) The "privacy text seen" mark went with the text: the line under the box is a link.
+  assert.equal(typeof M.privacySeen, "undefined");
+  assert.equal(typeof M.markPrivacySeen, "undefined");
 });
 
 await test("copy: the ruled lines stand; no line says 'I' or 'real exam papers'", () => {

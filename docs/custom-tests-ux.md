@@ -1757,7 +1757,8 @@ Where: in the hub's start block, directly **under Build a test** and above the r
 - **Header.** The title "Create custom test with AI" on the left, Close (✕, a 44 px target) on the right. Nothing else.
 - **While it loads.** The frame is part of the hub, so it appears at once. Under the header it says "Loading…" until the rest has
   arrived; the first time this can wait up to 1.5 seconds for the answer to "may the AI read this student's messages?", so that
-  the line under the box (13.9) is never first drawn in one wording and then the other.
+  the line under the box (13.9) is never first drawn in one wording and then the other. *(Since 2026-12-17 the line has one
+  wording, 13.9; the wait is kept as it is.)*
 - **If the rest does not arrive** (a weak network, or the site was updated while the hub was open): "This did not load. Check your
   internet, close this and open it again." under the title, in place of the conversation. The hub is not affected. The next time it is opened it tries again; a
   conversation that was in progress is kept when only the drawing failed.
@@ -1799,8 +1800,8 @@ Focus goes to the title, **not** to the box: the on-screen keyboard would cover 
 │ ┌────────────────────────┐ ┌───────┐ │ the box, then Send
 │ │ Topic, questions, min… │ │ Send  │ │
 │ └────────────────────────┘ └───────┘ │
-│ Google's AI may read this. Do not    │ 13.9
-│ type name, phone, e-mail.            │
+│ Read our Privacy Policy before using │ 13.9 (a link)
+│ this.                                │
 ```
 
 - The **examples are made from the student's own exam**: a real chapter and numbers the exam can fill, never asking for more questions
@@ -1911,8 +1912,9 @@ Focus goes to the title, **not** to the box: the on-screen keyboard would cover 
   before" while messages wait for the exam, those messages, read after the exam is tapped, do not change that setting back;
   everything else they say still counts. A message typed after the tap does change it, and "Undo that" on the tap gives the messages
   their say again.
-- **A message typed under "Read on your phone. Nothing is sent to Google." (13.9) is never sent to Google**, not even when it is read
-  again later (a kept message, a new day), whatever the line says by then.
+- **A message typed while the AI is not in use for this student (13.9) is never sent to Google**, not even when it is read
+  again later (a kept message, a new day), whatever holds by then. (Until 2026-12-17 the line under the box said "Read on your
+  phone. Nothing is sent to Google." at such a moment; the rule is the same, the words are gone.)
 - **A line under the answers.** "Do you mean 30 questions or 30 min?" offers only the minutes when the test already has
   every question its topics hold, and says why under the answers: "Percentage has only 5 questions." ("These topics have only 5
   questions." for several).
@@ -2006,7 +2008,7 @@ the phone understood and says how to carry on. No line says "I", "please" or end
 | The exam's topics did not load | "The topics of SSC MTS did not load. Send or tap again." | the student's message is kept; the next send or tap tries again |
 
 When the AI cannot be used for a student (the limit, the switch off, a failed check), **nothing breaks**: the phone reads the message
-alone and the line under the box says so (13.9). If something unexpected goes wrong inside a step, the thread gets the same
+alone (13.9). If something unexpected goes wrong inside a step, the thread gets the same
 "did not load" line instead of silence (it names topics even when the cause is another), and the next press works.
 
 ### 13.9 The box and the line under it
@@ -2021,19 +2023,17 @@ alone and the line under the box says so (13.9). If something unexpected goes wr
   Send sends.
 - **What is typed is kept** while the window is closed and opened again. A message that was being read when the window closed
   comes back into the box, once.
-- **Under the box, always, one line that is true for this student now:**
-  - "Google's AI may read this. Do not type name, phone, e-mail." A tap opens the full text — "Do not type your name, phone number
-    or e-mail. Google's AI (Gemini) may read what you type. Google may use it to make its products better, and people at Google
-    may read it. MockSetu does not save what you type." — which is **already open the first time** this line is shown on this
-    phone, then a tap away (the line is a button, 44 px, `aria-expanded`, which says what is shown). **While the on-screen keyboard is
-    open the full text is not drawn**, so the question stays in view on a small phone; the short line stays and is still the button,
-    and the text is back when the keyboard closes if it was open (a tap on the line with the keyboard open marks the text open; it
-    shows once the keyboard closes).
-  - "Read on your phone. Nothing is sent to Google." when the AI will not be used for this student for now: their messages for the
-    day are used, the site's are, the switch went off, the check failed, the session ended, or the exam's topics are too many to
-    send (the outline does not fit, contract section 3). While the answer is still out the line says the first
-    wording, because a message sent at that moment may be read by Google. **The line shown when Send is pressed is final for that
-    message:** typed under "Read on your phone. Nothing is sent to Google.", it is never sent, also if it is read again later (13.5).
+- **Under the box, always, one line, the same for everyone:** "Read our Privacy Policy before using this." The whole line is a
+  link (underlined, a 44 px row to tap). It opens the privacy page **in a new tab**, at the paragraph "Create custom test with AI"
+  (`/privacy-policy#create-custom-test-with-ai`), so the conversation and what is typed stay as they are in the first tab. The
+  line stays while the on-screen keyboard is open. *(The owner's ruling of 2026-12-17, contract decision 110. Before it the line
+  read "Google's AI may read this. Do not type name, phone, e-mail." and opened a longer text, or "Read on your phone. Nothing is
+  sent to Google." when the AI was not in use; the window no longer says either, the privacy page does.)*
+- **What did not change behind the line.** The window still knows whether the AI may be used for this student right now. It is
+  not used when their messages for the day are used, the site's are, the switch went off, the check failed, the session ended, or
+  the exam's topics are too many to send (the outline does not fit, contract section 3). While that answer is still out, a message
+  may be read by Google. **What held when Send was pressed is final for that message:** typed while the AI was not in use, it is
+  never sent, also if it is read again later (13.5).
 - The thread and the box are hidden from the page's analytics recording (`data-clarity-mask`): they hold what the student typed.
 
 ### 13.10 After the hand-off: Your test
@@ -2066,8 +2066,8 @@ here.", never as a half-filled test.
 - **The on-screen keyboard.** On a phone the window's height follows the visible part of the screen, so the box stays above the
   keyboard. When the visible height is under three quarters of the screen the keyboard is "open": the summary card shrinks to its
   one line (no button) so the box and the line under it stay in view; "See your test →" comes back when the keyboard closes. From
-  768 px there is no such rule. The window takes the visible height at once, with no slide (contract decision 79). The full
-  privacy text is not drawn and the box takes its lower cap while the keyboard is open (13.9), so on a small phone (320 × 380, or
+  768 px there is no such rule. The window takes the visible height at once, with no slide (contract decision 79). The box
+  takes its lower cap while the keyboard is open (13.9), so on a small phone (320 × 380, or
   320 × 300) the question stays readable above the box and nothing is cut off.
 - **Pinch zoom is not the keyboard.** A student who pinch-zooms the page to read the 14 px text makes the visible area smaller
   too. While the page is zoomed (over 1.01 times) the window does not follow the visible area at all: the panel stays the whole
@@ -2178,8 +2178,7 @@ Known and accepted, each for its reason:
   own "did not load" line, and the question in view can be one an earlier reading asked; the next message or tap settles it. A
   typed exam that also ends in a line ("jee main full paper") keeps its own reply before the run's one reply, and an earlier
   reading's "Add all of …" answer is not carried into it.
-- If the AI button that opened the window is off by the time the window closes, focus is left where the browser puts it. With the
-  keyboard open, a tap on the short privacy line only marks the text open; it shows when the keyboard closes.
+- If the AI button that opened the window is off by the time the window closes, focus is left where the browser puts it.
 - When the server cannot be reached to end the session (a network error or a 5xx), the browser's own sign-out keeps the session, so
   after the window's "Log in" the login page may send the student back to the hub; the next tap tries again.
 - A student at 320 px with 200 % text gets a page 344 px wide because of the site's own top bar, not because of the hub's buttons.

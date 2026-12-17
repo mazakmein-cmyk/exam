@@ -34,9 +34,10 @@
  *                         test_limit (nothing to send), the status failing, the
  *                         switch off, a filter that leaves nothing, the note
  *                         failing (nothing shown), the SQL not pasted
- *   [7]  privacy          the line under the box in each state; the full text
- *                         open the first time on this phone only, then a tap
- *                         away; personal details: nothing sent, nothing kept
+ *   [7]  privacy          the line under the box: one link to the privacy
+ *                         page (a new tab), the same in each state; the page
+ *                         carries the part it leads to; personal details:
+ *                         nothing sent, nothing kept
  *   [8]  distress         the helpline line alone, with Gemini off and on;
  *                         nothing sent either way
  *   [9]  kept             the thread, the card and the typed text after close
@@ -81,8 +82,8 @@
  *                         focus back on the button that opened the window
  *                         (else the hub's AI button) [1]; an earlier exam's
  *                         examples not drawn [2]; the blocked box read-only and
- *                         aria-disabled, keeping focus [6]; the full privacy
- *                         text and the tall box give way to the keyboard [7];
+ *                         aria-disabled, keeping focus [6]; the tall box gives
+ *                         way to the keyboard, the line under it stays [7];
  *                         a pinch zoom is not the keyboard [16]; Enter with
  *                         keyCode 229 never sends [17]; the card's line and the
  *                         question's note said in the newest reply [19]; what
@@ -351,7 +352,7 @@ async function aiOn() {
   await world.setAsk({ mode: "on", per_student: 20, per_day: 500 });
 }
 const underState = () => D()?.querySelector("[data-ask-under]")?.getAttribute("data-ask-under") ?? null;
-const fullPrivacy = () => !!D()?.querySelector("[data-ask-privacy-full]");
+const underLine = () => D()?.querySelector("[data-ask-under]") ?? null;
 const accessibleName = (el) => {
   if (el.getAttribute("aria-label")) return el.getAttribute("aria-label");
   const by = el.getAttribute("aria-labelledby");
@@ -857,7 +858,7 @@ await step("the daily test limit mid-chat (test_limit): the line, and nothing to
   eq([replies().length, fnCalls().length, dText().includes(C.readingNow)], [...n, false], "nothing sent");
 });
 
-await step("ct_ask_status fails on open: the window works on the phone, the line under the box says nothing is sent", async () => {
+await step("ct_ask_status fails on open: the window works on the phone (the line under the box is marked so), nothing is sent", async () => {
   await aiOn();
   world.functions.handle("custom-test-ask", () => ok({ intent: "build" }));
   mount({ open: false });
@@ -866,7 +867,7 @@ await step("ct_ask_status fails on open: the window works on the phone, the line
   ui.click(document.querySelector("[data-host-open]"));
   await opened();
   await ui.waitFor(() => underState() === "phone", { timeout: WAIT });
-  eq(squash(D().querySelector("[data-ask-under]").textContent), C.boxPhoneOnly);
+  eq(squash(underLine().textContent), C.boxPolicy);
   await say(`percentage 10 sawal ${MAST}`, () => replies().length >= 1);
   eq(fnCalls().length, 0, "nothing sent");
 });
@@ -908,50 +909,53 @@ await step("ct_ask_note fails on close: nothing is shown, the host carries on", 
 // ═══ [7] privacy ════════════════════════════════════════════════════════════
 section("[7] the line under the box; personal details");
 
-await step("AI may read: the short line; the full text open the first time on this phone, then closed, a tap away", async () => {
+// (the owner, 2026-12-17) The line said "Google's AI may read this. Do not type name, phone, e-mail." and opened
+// a longer text (open the first time on a phone, remembered in localStorage), or "Read on your phone. Nothing is
+// sent to Google." It is one link to the privacy page now, the same in both states; the state stays on it as
+// data-ask-under, and nothing is kept on the phone for it.
+await step("the line under the box: one link to the privacy page's part on this window, in a new tab, a 44 px row; the same words with AI reading on and off; no text to open, nothing kept on the phone", async () => {
+  eq(C.boxPolicy, "Read our Privacy Policy before using this.");
+  eq(T.ASK_POLICY_HREF, `/privacy-policy#${T.ASK_POLICY_ANCHOR}`);
+  const check = (label) => {
+    const lines = [...D().querySelectorAll("[data-ask-under]")];
+    eq(lines.length, 1, `${label}: one line`);
+    const a = lines[0];
+    eq([a.tagName, squash(a.textContent), a.getAttribute("href"), a.getAttribute("target")], ["A", C.boxPolicy, T.ASK_POLICY_HREF, "_blank"], label);
+    eq((a.getAttribute("rel") ?? "").split(/\s+/).filter(Boolean).sort(), ["noopener", "noreferrer"], `${label}: the new tab cannot reach this one`);
+    assert(a.classList.contains("min-h-11") && a.classList.contains("underline"), `${label}: a 44 px row that looks like a link`);
+    assert(!D().querySelector("[data-ask-under] button, button[data-ask-under], [data-ask-privacy-full], [aria-expanded][data-ask-under]"), `${label}: no text to open`);
+    assert(box().closest("form") && !box().closest("form").contains(a), `${label}: outside the form (a tap on it never sends)`);
+  };
   await aiOn();
   mount();
   await opened();
-  eq(underState(), "ai");
-  const btn = D().querySelector("[data-ask-under] button");
-  eq(squash(btn.textContent), C.boxPrivacyShort);
-  assert(fullPrivacy(), "open the first time");
-  eq(squash(D().querySelector("[data-ask-privacy-full]").textContent), C.boxPrivacyFull);
-  eq(btn.getAttribute("aria-expanded"), "true");
-  eq(window.localStorage.getItem(T.ASK_PRIVACY_SEEN_KEY), "1");
-  // Closed and opened again on the same phone: the short line alone.
-  await escape();
-  await ui.waitFor(() => !D(), { timeout: WAIT });
-  ui.click(document.querySelector("[data-host-open]"));
-  await opened();
-  await ui.waitFor(() => underState() === "ai", { timeout: WAIT });
-  assert(!fullPrivacy(), "not open the second time");
-  const again = D().querySelector("[data-ask-under] button");
-  eq(again.getAttribute("aria-expanded"), "false");
-  ui.click(again);
-  await ui.waitFor(() => fullPrivacy(), { timeout: WAIT, label: "a tap opens it" });
-});
-
-await step("a phone that has seen it: not open; the phone line has no toggle and never marks it seen", async () => {
-  await aiOn();
-  mount({ storage: { [T.ASK_PRIVACY_SEEN_KEY]: "1" } });
-  await opened();
-  assert(!fullPrivacy(), "closed");
+  await ui.waitFor(() => underState() === "ai", { timeout: WAIT, label: "AI reading on" });
+  check("AI reading on");
   ui.unmount();
   await world.setAsk({ mode: "off" });
   mount();
   await opened();
-  eq(underState(), "phone");
-  eq(squash(D().querySelector("[data-ask-under]").textContent), C.boxPhoneOnly);
-  assert(!D().querySelector("[data-ask-under] button"), "no toggle");
+  await ui.waitFor(() => underState() === "phone", { timeout: WAIT, label: "AI reading off" });
+  check("AI reading off");
   await sleep(200);
-  eq(window.localStorage.getItem(T.ASK_PRIVACY_SEEN_KEY), null, "the AI line was never shown: not marked");
+  eq(window.localStorage.getItem("ct-ask-privacy-v1"), null, "the old 'seen' mark is no longer written");
 });
 
-// (final review) A small phone, first time, the keyboard open: the box (up to max-h-32) and the open privacy
-// text took nearly all of the visible height, and the question being answered went under them. jsdom has no
-// layout: the rule is pinned here, the heights on the w1-kb320-380 / w1-kb320-300 screenshots.
-await step("(final) the keyboard open: the full privacy text gives way (the short line stays, still the button) and the box and its copy take the lower cap max-h-20; the keyboard closed, the text is back and the box as before", async () => {
+await step("the privacy page carries the part the line leads to: the id on the page is ASK_POLICY_ANCHOR and holds the paragraph on this window; the page goes to a named part by itself; the route exists", () => {
+  const page = read(resolve(ROOT, "src/pages/PrivacyPolicy.tsx"));
+  const open = `<div id="${T.ASK_POLICY_ANCHOR}"`;
+  eq(page.split(open).length - 1, 1, "the id, once");
+  const part = page.slice(page.indexOf(open), page.indexOf(open) + 500);
+  assert(part.includes("<strong>Create custom test with AI.</strong>"), "the id holds the paragraph on this window");
+  assert(part.slice(0, 120).includes("scroll-mt-"), "it stops below the fixed bar");
+  assert(/window\.location\.hash\.slice\(1\);[\s\S]{0,160}document\.getElementById\(id\)\?\.scrollIntoView\(\)/.test(page), "the page goes to the part the link names (the browser's own jump finds nothing: the page is drawn later)");
+  assert(read(resolve(ROOT, "src/App.tsx")).includes('path: "/privacy-policy"'), "the route");
+});
+
+// (final review) A small phone, the keyboard open: the box (up to max-h-32) and what stood under it took nearly
+// all of the visible height, and the question being answered went under them. jsdom has no layout: the rule is
+// pinned here, the heights on the w1-kb320-380 / w1-kb320-300 screenshots.
+await step("(final) the keyboard open: the box and its copy take the lower cap max-h-20 and the line under the box stays; the keyboard closed, the box as before", async () => {
   const vv = new window.EventTarget();
   Object.assign(vv, { height: 640, width: 320, offsetTop: 0, offsetLeft: 0, scale: 1 });
   Object.defineProperty(window, "visualViewport", { configurable: true, writable: true, value: vv });
@@ -962,23 +966,20 @@ await step("(final) the keyboard open: the full privacy text gives way (the shor
   await ui.waitFor(() => underState() === "ai", { timeout: WAIT, label: "AI may read" });
   const mirrorEl = () => D().querySelector("[data-ask-box-mirror]");
   const caps = () => [box(), mirrorEl()].map((el) => ["max-h-20", "max-h-32"].filter((c) => el.classList.contains(c)).join(" "));
-  const shortLine = () => D().querySelector("[data-ask-under] button");
-  assert(fullPrivacy(), "first time on this phone: the full text open");
-  eq([caps(), shortLine().getAttribute("aria-expanded")], [["max-h-32", "max-h-32"], "true"], "no keyboard: as it always was");
+  eq(caps(), ["max-h-32", "max-h-32"], "no keyboard: as it always was");
   box().focus();
   ui.type(box(), "percentage aur profit loss ke 20 sawal chahiye, 15 minute ka time ho, practice mode mein");
   for (const [height, label] of [[380, "the keyboard opens"], [300, "a smaller phone"]]) {
     vv.height = height;
     vv.dispatchEvent(new window.Event("resize"));
-    await ui.waitFor(() => D().style.height === `${height}px` && !fullPrivacy(), { timeout: WAIT, label: `${label}: the full text gives way` });
-    eq(squash(shortLine()?.textContent), C.boxPrivacyShort, `${label}: the short line stays`);
-    eq(shortLine().getAttribute("aria-expanded"), "false", `${label}: it says the text is not shown`);
+    await ui.waitFor(() => D().style.height === `${height}px` && box().classList.contains("max-h-20"), { timeout: WAIT, label: `${label}: the lower cap` });
     eq(caps(), ["max-h-20", "max-h-20"], `${label}: the box and its copy, the same lower cap`);
+    eq([squash(underLine()?.textContent), underLine()?.tagName], [C.boxPolicy, "A"], `${label}: the line under the box stays`);
   }
   vv.height = 640;
   vv.dispatchEvent(new window.Event("resize"));
-  await ui.waitFor(() => fullPrivacy(), { timeout: WAIT, label: "the keyboard closed: the full text is back (it was open)" });
-  eq([caps(), shortLine().getAttribute("aria-expanded")], [["max-h-32", "max-h-32"], "true"], "as before");
+  await ui.waitFor(() => box().classList.contains("max-h-32"), { timeout: WAIT, label: "the keyboard closed: the tall cap is back" });
+  eq(caps(), ["max-h-32", "max-h-32"], "as before");
 });
 
 for (const mode of ["off", "on"]) {
@@ -1831,7 +1832,9 @@ await step("(polish) item 4: an ordinary reply that holds numbers has no link", 
   await opened();
   await say("percentage aur profit loss ke 30 sawal, 15 min", () => D().querySelector("[data-ask-summary]"));
   assert(lastLines().some((l) => /\d/.test(l)), JSON.stringify(lastLines()));
-  eq(D().querySelectorAll("a").length, 0, "no link anywhere in the window");
+  // The line under the box is the window's one standing link (contract, decision 110); no reply makes another.
+  eq(D().querySelectorAll("[role=log] a").length, 0, "no link in the thread");
+  eq([...D().querySelectorAll("a")].map((a) => a.getAttribute("href")), [T.ASK_POLICY_HREF], "no link anywhere in the window but the line under the box");
 });
 
 await step("(polish) item 9: once a subject is ticked, 'Practise …' sticks to the bottom of the thread's scrolling area (jsdom has no layout: the sticky classes are pinned, the place is checked on a screenshot); a second tick changes its words; unticking all removes it; tapping it sends exactly what is ticked, once", async () => {
@@ -1976,8 +1979,10 @@ await step("(review 2b) item 4: the distress line keeps its one link after later
   const n = replies().length;
   await say("ssc mts percentage ke 5 sawal 10 min", () => replies().length > n);
   assert(lastLines().concat(bubbles()).some((l) => /\d/.test(l)), "later lines and messages hold digits");
-  const links = [...D().querySelectorAll("a")];
-  eq(links.map((a) => [a.getAttribute("href"), squash(a.textContent)]), [["tel:14416", "14416"]], "one link in the whole window");
+  // The line under the box is a link of its own (contract, decision 110): it is not one of the thread's.
+  eq([...D().querySelectorAll("a")].filter((a) => a.hasAttribute("data-ask-under")).map((a) => a.getAttribute("href")), [T.ASK_POLICY_HREF], "the line under the box, once");
+  const links = [...D().querySelectorAll("a")].filter((a) => !a.hasAttribute("data-ask-under"));
+  eq(links.map((a) => [a.getAttribute("href"), squash(a.textContent)]), [["tel:14416", "14416"]], "one link in the whole window besides the line under the box");
   eq(squash(links[0].closest("[data-ask-line]").textContent), C.endingDistress);
   eq(accessibleName(links[0]), C.HELPLINE_NUMBER, "the link is named by the number");
 });
@@ -2120,8 +2125,11 @@ const MUTANTS = [
   { name: "the keyboard rule never fires", file: "AskWindow.tsx", find: "vv.height < screen * KEYBOARD_SHARE", replace: "vv.height < 0", steps: ["the panel follows"] },
   { name: "no Clarity mask on the thread", file: "AskThread.tsx", find: 'data-clarity-mask="true"', replace: "", steps: ["polite log"] },
   { name: "the thread is not a live region", file: "AskThread.tsx", find: 'aria-live="polite"', replace: "", steps: ["polite log"] },
-  { name: "the privacy text open every time", file: "AskBox.tsx", find: 'under === "ai" && !privacySeen(localStore())', replace: 'under === "ai"', steps: ["AI may read: the short line"] },
-  { name: "the phone line drawn as 'AI may read'", file: "AskBox.tsx", find: 'if (under === "phone") {', replace: "if (false) {", steps: ["the switch Off", "a phone that has seen it"] },
+  { name: "the line under the box always marked 'AI reading on'", file: "AskBox.tsx", find: "data-ask-under={under}", replace: 'data-ask-under="ai"', steps: ["the switch Off", "the line under the box: one link"] },
+  { name: "the privacy link opens in this tab (the thread and what is typed would be lost)", file: "AskBox.tsx", find: 'target="_blank"', replace: "", steps: ["the line under the box: one link"], fails: "the line under the box: one link" },
+  { name: "the new tab can reach this one (no rel)", file: "AskBox.tsx", find: 'rel="noopener noreferrer"', replace: "", steps: ["the line under the box: one link"], fails: "the line under the box: one link" },
+  { name: "the line leads to the top of the privacy page, not to its part on this window", file: "AskBox.tsx", find: "href={ASK_POLICY_HREF}", replace: 'href="/privacy-policy"', steps: ["the line under the box: one link"], fails: "the line under the box: one link" },
+  { name: "the line under the box is too small to tap", file: "AskBox.tsx", find: 'className="mt-1 flex min-h-11 w-full', replace: 'className="mt-1 flex w-full', steps: ["the line under the box: one link"], fails: "the line under the box: one link" },
   { name: "Enter does not send", file: "AskBox.tsx", find: 'if (e.key !== "Enter"', replace: 'if (e.key !== "Tab"', steps: ["example 1:", "example 3:"] },
   { name: "the hand-off pushes instead of replacing", file: "AskBody.tsx", find: 'ctRoutes.builder({ step: "setup", ask: true }), { replace: true }', replace: 'ctRoutes.builder({ step: "setup", ask: true }), { replace: false }', steps: ["See your test → writes"] },
   { name: "(loose ends, L-2) a reply per kept message read again (turn.ts)", file: "lib:turn.ts", find: "const run: HeldRun | null = rereads.length > 1 ?", replace: "const run: HeldRun | null = false ?", steps: ["(loose ends, L-2) three messages typed"], fails: "(loose ends, L-2) three messages typed" },
@@ -2162,7 +2170,6 @@ const MUTANTS = [
   { name: "(final) the hidden copy is placed against the panel (it overflows)", file: "AskThread.tsx", find: 'className="relative space-y-2 text-sm', replace: 'className="space-y-2 text-sm', steps: ["(final) a screen reader hears that the test is ready"], fails: "(final) a screen reader hears that the test is ready" },
   { name: "(final) a pinch zoom counts as the keyboard again", file: "AskWindow.tsx", find: "if ((vv.scale || 1) > ZOOMED_SCALE) return { wide, height: null, top: 0, keyboard: false };", replace: "", steps: ["(final) a pinch zoom"], fails: "(final) a pinch zoom" },
   { name: "(final) zoomed, the panel is still squeezed into the zoomed area", file: "AskWindow.tsx", find: "if ((vv.scale || 1) > ZOOMED_SCALE) return { wide, height: null, top: 0, keyboard: false };", replace: "if ((vv.scale || 1) > ZOOMED_SCALE) return { wide, height: Math.round(vv.height), top: Math.round(vv.offsetTop || 0), keyboard: false };", steps: ["(final) a pinch zoom"], fails: "(final) a pinch zoom" },
-  { name: "(final) the full privacy text stays open over the keyboard", file: "AskBox.tsx", find: "const shown = open && !keyboard;", replace: "const shown = open;", steps: ["(final) the keyboard open"], fails: "(final) the keyboard open" },
   { name: "(final) the box keeps its tall cap over the keyboard", file: "AskBox.tsx", find: 'const cap = keyboard ? "max-h-20" : "max-h-32";', replace: 'const cap = "max-h-32";', steps: ["(final) the keyboard open"], fails: "(final) the keyboard open" },
   { name: "(final) the box's copy keeps the tall cap (the copy and the box stop matching)", file: "AskBox.tsx", find: "className={`invisible ${cap} min-h-11", replace: "className={`invisible max-h-32 min-h-11", steps: ["(final) the keyboard open"], fails: "(final) the keyboard open" },
   { name: "(final) an earlier exam's examples can be tapped", file: "AskThread.tsx", find: "examples={item.exam.category === exam ? item.examples : null}", replace: "examples={item.examples}", steps: ["(final) the examples of an exam"], fails: "(final) the examples of an exam" },

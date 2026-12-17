@@ -59,7 +59,7 @@ is written without that form, so the contract test does not ask `api.ts` for a w
 | `outline.ts` | `buildOutline`, `knownOf`, `buildRequest` (section 3) |
 | `spec.ts` | `emptySpec`, apply a change, clamp, undo (section 2) |
 | `talk.ts` | what to ask next, the answers, the endings, the lines; `startTalk`, `talk`, `askExamples` (section 8) |
-| `handoff.ts` | the hand-off spec, the storage keys, the guest's note, the privacy flag (section 9.3) |
+| `handoff.ts` | the hand-off spec, the storage keys, the guest's note (section 9.3) |
 | `settings.ts` | `readAskSettings`, `askSettings`, `askButton` (section 9.1) |
 | `service.ts` | `askCall`, `askMayCall`, `askStopToday`, "stop calling for today" |
 | `turn.ts` | `createAskSession`, `askLiveIo`: one message from text to what the window shows (section 14) |
@@ -197,7 +197,7 @@ row there has questions).
   out with its topics (section 13, decision 30).
 - **An exam too large**: if all rows exceed either limit, send subjects and chapters only
   (`depth: "chapters"`); if that too exceeds, subjects only (`"subjects"`); if even that exceeds,
-  no AI reading for this exam (read on the phone; the line under the box says nothing is sent).
+  no AI reading for this exam (read on the phone: the state `under` is `"phone"`; decision 110).
   Numbering restarts at 1 for what is sent. The reader on the phone still matches topic names.
 - **Kept**: `AskOutlineSent = {category, depth, lines, rows}` where line n is `rows[n-1]`. A reply
   is read against the outline sent with that message, never a newer one.
@@ -608,8 +608,8 @@ could be built (section 3); `ct_ask_status()` answered with `on_for_me` true and
 no reply since has said `stop` or a refusal (`off`, `test_limit`, `daily_limit`, `site_limit`);
 the student is signed in; **no message is kept** when this one is sent (a message sent while
 "Which exam?" is open makes no call then: it gets its one call when it is read again after the
-exam, if words are still left over); and the line under the box did not say "Read on your phone.
-Nothing is sent to Google." when Send was pressed (decision 85: that line is final for the
+exam, if words are still left over); and the window's state was not "read on the phone" (`under:
+"phone"`; until decision 110 the line under the box said so in words) when Send was pressed (decision 85: that state is final for the
 message, also when it is read again later; a limit that holds it is still said and counted). What is sent is the tidied text (numbers already digits), never the raw
 text. A kept message AI reading already read is read again on the phone alone (decision 47), and
 so is one whose text a re-read has already sent in this thread, also after an Undo (decision 98).
@@ -787,7 +787,7 @@ remembered "on" is stored and rebuilt without `ask`; `lastKnownGate()` returns i
 |-------|-------|
 | Open the window | push `/custom-tests?ask=1` with router state `{ctAsk: true}` (`ASK_ROUTER_STATE_KEY`) |
 | Guest's tap | `loginTo('/custom-tests')` (never `?ask=1`) and `sessionStorage['ct-ask-open'] = String(Date.now())`; any hub visit removes it; opens the window if signed in, allowed and under 15 min old |
-| Privacy text shown open once | `localStorage['ct-ask-privacy-v1'] = "1"` after the first time |
+| The line under the box | a link (`<a>`, a new tab, `rel="noopener noreferrer"`) to `ASK_POLICY_HREF` = `/privacy-policy#create-custom-test-with-ai`; nothing is stored for it (decision 110: `localStorage['ct-ask-privacy-v1']` is no longer written or read) |
 | Spec | `sessionStorage['ct-ask-spec-v1']` = JSON `AskHandoffSpec` |
 | Navigate | `/custom-tests/new?step=setup&ask=1` with `replace` |
 
@@ -912,9 +912,7 @@ Every on-screen line a student sees is in `src/lib/customTests/ask/copy.ts`; thi
 | boxPlaceholder | Type here: topic, questions, minutes | the box's accessible name (`aria-label`); no longer drawn inside the box | 9.2 |
 | boxHint *(added in the build)* | Topic, questions, minutes | inside the empty box, at 14 px: one line at 320 px (decision 68) | 9.2 |
 | boxSend / BOX_MAX_CHARS | Send / 300 | box button, limit | 9.2 |
-| boxPrivacyShort | Google's AI may read this. Do not type name, phone, e-mail. | under the box | 9.2 |
-| boxPrivacyFull | Do not type your name, phone number or e-mail. Google's AI (Gemini) may read what you type. Google may use it to make its products better, and people at Google may read it. MockSetu does not save what you type. | opened by tapping the line, open the first time; not drawn while the on-screen keyboard is open (decision 88) | 9.2 |
-| boxPhoneOnly | Read on your phone. Nothing is sent to Google. | under the box when Gemini is not used | 9.2, 18 |
+| boxPolicy *(decision 110; it replaced boxPrivacyShort, boxPrivacyFull and boxPhoneOnly)* | Read our Privacy Policy before using this. | under the box, always, the same in every state: the whole line is a link to the privacy page's paragraph on this window (`ASK_POLICY_HREF`), opened in a new tab | 9.2 |
 | readingNow | Reading what you typed… | while reading | 9.2 |
 | readingSlow | Still reading. This can take a few seconds. | after 3 seconds | 9.2, 18 |
 | askExam | Which exam? | question `exam` | 9.2 |
@@ -1232,7 +1230,7 @@ Where the plan left a choice open. None of these contradicts the plan.
 17. **Hand-off tree** is fetched without filters, so a filter cannot make a chosen row look gone.
     `askDraft` returning null is treated as "no spec" (the notice).
 18. **New storage key** `ct-ask-privacy-v1` (localStorage) for "shown open the first time on this
-    phone" (plan 9.2). Router state `{ctAsk: true}` marks an entry the hub pushed.
+    phone" (plan 9.2). *(Changed by decision 110: the key is no longer written or read.)* Router state `{ctAsk: true}` marks an entry the hub pushed.
 19. **Function version** `2026-12-10.ask-1` lives in `types.ts` too, so the admin card can say
     whether the deployed function matches the site.
 20. **Admin stats** name heavy users and testers by e-mail. `admin_ct_ask_tester_set` refuses a
@@ -1282,6 +1280,8 @@ Where the plan left a choice open. None of these contradicts the plan.
     around the "@", and the minus sign U+2212 or a bullet between digits, which are not joiners
     of a number.)* The line under the box
     tells the student not to type name, phone or e-mail; that line is the main guard.
+    *(Changed by decision 110: the line no longer says it. The privacy page asks students not to
+    type personal details there, and the patterns above are what stops a message.)*
     Also known and accepted (fix 8 P-5, tests only): a list of number ranges joined by any dash
     (hyphen, en dash, em dash) and standing together, whose digits add up to ten or more, is
     refused as personal, on the phone and in the function alike: "q 101–150 201–250",
@@ -1426,7 +1426,8 @@ Where the plan left a choice open. None of these contradicts the plan.
 51. **The line under the box** says "AI may read" while the status call is out, unless a stop
     learnt today already rules AI reading out; it says "read on your phone" for an exam too
     large for any outline. After a `signed_out` reply, AI reading comes back when a later status
-    call answers.
+    call answers. *(Changed by decision 110: the line's words no longer change. What this
+    decision describes is the state `under`, kept on the line as `data-ask-under`.)*
 52. **The phone's counts**: a note carries at most 12 keys, and no count is sent twice. *(Changed
     by decision 90: counts made while signed out are not kept for a later note. A sign-out the page
     sees ends the window and its conversation, and a note needs a signed-in student, so what was
@@ -1516,7 +1517,8 @@ Where the plan left a choice open. None of these contradicts the plan.
     that does not load shows "This did not load. Check your internet, close this and open it
     again." beside Close, and the next open tries again. On the first open the body waits at
     most 1.5 s for the first status call, so the line under the box does not flash from one
-    wording to the other. On a phone the window is the whole screen; from 768 px it is a 440 px
+    wording to the other. *(Since decision 110 the line has one wording; the wait is kept as it
+    is.)* On a phone the window is the whole screen; from 768 px it is a 440 px
     panel. The examples stay hidden until the topics have loaded.
 64. **A question with several answers is ticked, then sent.** Tick boxes and one button
     ("Practise this one" / "Practise these N"); "Everything" stays one tap. A question with one
@@ -1539,7 +1541,8 @@ Where the plan left a choice open. None of these contradicts the plan.
     as the keyboard.)* The full privacy text opens and closes only from the "AI may read" line
     (the line itself is the button, `aria-expanded`; there are no "Show" / "Hide" words); the
     "Read on your phone" line is plain text. *(Changed by decision 88: while the keyboard is open
-    the full text is not drawn, and `aria-expanded` says what is shown.)* A
+    the full text is not drawn, and `aria-expanded` says what is shown.)* *(Changed by decision
+    110: there is no privacy text to open any more; the line is one link.)* A
     message the window was closed on comes back into the box once (`AskDraft = { text,
     restored? }`), not on every later open. A tree that cannot be read is an ordinary failure
     (decision 49), never an unhandled rejection.
@@ -1847,7 +1850,9 @@ Where the plan left a choice open. None of these contradicts the plan.
     choice was used." (rule: never asked forever, section 8). Pinned: `ct-ask-rules` "(final)
     T-3: the same number typed again at 'Do you mean 30 questions or 30 min?' is a miss: the second
     takes questions and says so".
-85. **The line under the box at Send is final for that message** (`turn.ts send()`). The status
+85. **The line under the box at Send is final for that message** (`turn.ts send()`). *(Decision
+    110: the line no longer says it in words; the rule holds for the state `under`, and the
+    tests keep the old wording as the state's name.)* The status
     was asked again after midnight, so a message typed under "Read on your phone. Nothing is sent
     to Google." could still be sent. `send()` now reads the line on screen (`snap.under`) before
     the account check and passes `underPhone` down; kept entries carry it. A message typed under
@@ -1976,7 +1981,9 @@ Where the plan left a choice open. None of these contradicts the plan.
       and its mirror share `max-h-20` instead of `max-h-32`. At 320 × 380 the question is
       readable above the box; at 320 × 300 nothing is cut off. Pinned: "(final) the keyboard
       open: the full privacy text gives way (the short line stays, still the button) and the box
-      and its copy take the lower cap max-h-20; …".
+      and its copy take the lower cap max-h-20; …". *(Changed by decision 110: no privacy text
+      is left to give way; the box's cap stays, and the step is now "(final) the keyboard open:
+      the box and its copy take the lower cap max-h-20 and the line under the box stays; …".)*
     - *An earlier exam's examples cannot be tapped* (completes 69 and 72). `AskThread` takes the
       prop `exam` (the conversation's exam category); an opening's examples are drawn only when its
       exam is that one. The old opening keeps its words; Undo back to that exam brings the
@@ -2083,7 +2090,7 @@ Where the plan left a choice open. None of these contradicts the plan.
     - *Window and hub.* If the AI button that opened the window is off by the time it closes
       (the day's limit, the hub's gate read again), focus is left where the browser puts it. With
       the keyboard open, a tap on the short privacy line only marks the text open; it shows when
-      the keyboard closes. A student at 320 px with 200 % text gets a page 344 px wide because of
+      the keyboard closes. *(Gone with decision 110: the line is a link.)* A student at 320 px with 200 % text gets a page 344 px wide because of
       the site's own top bar (it stays that wide when "Build a test" wraps), not because of the
       hub's buttons. When /logout cannot be reached (decision 90) the
       login page may send the student back to the hub.
@@ -2917,6 +2924,46 @@ Where the plan left a choice open. None of these contradicts the plan.
        late filter count after the test limit asks again (`ct-ask-rules`); the session's undo after
        the test limit starts a turn; a run's reply that meets the test limit keeps an earlier
        reading's answer (`ct-ask-turn`).
+110. **The line under the box is one link to the privacy page** (the owner, 2026-12-17, with the
+     feature live: "remove this and simply write read privacy policy page before using it etc or
+     something else and redirect them to that privacy policy page"; `AskBox.tsx` `Policy`,
+     `copy.ts` `boxPolicy`, `types.ts` `ASK_POLICY_ANCHOR` / `ASK_POLICY_HREF`,
+     `src/pages/PrivacyPolicy.tsx`; changes decisions 18, 32, 51, 63, 66, 85, 88 and 92 where
+     they speak of the line's words). Before: "Google's AI may read this. Do not type name,
+     phone, e-mail." — a button that opened a longer text, open the first time on a phone and
+     remembered in `localStorage['ct-ask-privacy-v1']`, not drawn while the keyboard was open —
+     or "Read on your phone. Nothing is sent to Google." when AI reading was not in use. Now:
+     - **One line, always, the same in every state**: "Read our Privacy Policy before using
+       this." (`boxPolicy`). The whole line is a link (`<a>`, underlined, a 44 px row, outside
+       the form so a tap never sends) to `/privacy-policy#create-custom-test-with-ai`
+       (`ASK_POLICY_HREF`), opened in a **new tab** (`target="_blank"`, `rel="noopener
+       noreferrer"`): a link in the same tab would leave the hub and lose the thread and what
+       is typed.
+     - **The privacy page** carries `id="create-custom-test-with-ai"` on the paragraph of
+       section 12.6 (the id on the page and `ASK_POLICY_ANCHOR` must stay the same; pinned)
+       and, once when it is drawn, goes to the part its address names: the browser's own jump
+       runs before the page is drawn and finds nothing. This holds for every part of that page.
+     - **Gone**: `boxPrivacyShort`, `boxPrivacyFull`, `boxPhoneOnly` (`copy.ts`),
+       `privacySeen`, `markPrivacySeen` (`handoff.ts`), `ASK_PRIVACY_SEEN_KEY` (`types.ts`). A
+       phone that has the old mark keeps a `"1"` nobody reads.
+     - **Not changed**: the state `under` (`"ai"` / `"phone"`, `turn.ts`) and every rule on it.
+       A message typed while it is `"phone"` is never sent (decision 85), the status is asked
+       as before, the first open still waits up to 1.5 s for it (decision 63). The line carries
+       the state as `data-ask-under`; the tests read it there. The tests of `ct-ask-turn` and
+       `ct-ask-rules` still say "typed under 'Nothing is sent to Google'": that is the state's
+       name now, not words on the screen.
+     - **What the window no longer says**: that Google's AI may read a message, and "do not
+       type name, phone, e-mail". Both are on the privacy page (12.6). A message in which the
+       app finds an e-mail address, a phone-like number or a date of birth is still not sent
+       (section 7.1). A name alone was never caught; the line was the guard for it (decision
+       32), and that guard is now the privacy page. The owner was told this in one sentence.
+     - Pinned (`ct-ask-screen`): "the line under the box: one link to the privacy page's part
+       on this window, in a new tab, a 44 px row; …", "the privacy page carries the part the
+       line leads to: …", "(final) the keyboard open: the box and its copy take the lower cap
+       max-h-20 and the line under the box stays; …", and five mutants (the state mark, the new
+       tab, `rel`, the address, the row's height). `ct-ask-rules`: the two functions are gone.
+       Pictures at 360 px: the window (first open, a summary, the keyboard open) and the
+       privacy page landing on the paragraph.
 
 ## 14. Module interfaces
 
@@ -2973,7 +3020,7 @@ exports).
 | `components/ctAsk/AskThread.tsx` | default export (a `forwardRef` to the log's `div`), `AskThreadProps = { thread: AskThreadItem[]; busy: boolean; slow: boolean; canSend: boolean; exam: string \| null; soFar: { id: number; line: string } \| null; summary: { id: number; line: string } \| null; note: { id: number; line: string } \| null; extras: { id: number; offers: AskOffer[] } \| null; onExample: (text: string) => void; onTap: (offers: AskOffer[]) => void }`. `exam` is the conversation's exam category: an opening of another exam keeps its words but draws no examples (decision 88). `summary` and `note` are the card's line and the open question's note, said (hidden from sight) in the reply with that id, the newest, while they are on screen (decision 88); `AskBody` computes them from the live view. Every reply is `relative` |
 | `components/ctAsk/AskOpening.tsx` | default `AskOpening`, `AskOpeningProps = { exam: AskExamRef; examples: AskExamples \| null; intro: boolean; canSend: boolean; onExample: (text: string) => void }`; named `AskIntro` (no props), `EXAMPLE_BUTTON` (a class string) |
 | `components/ctAsk/AskAnswers.tsx` | default `AskAnswers`, `AskAnswersProps = { view: AskTalkView; keyboard: boolean; onTap: (offers: AskOffer[]) => void; onUndo; onSkip; onSee: () => void; onLink: (link: AskLink) => void }`; named `OneTap` (`{ offers; onTap }`, also used by the thread for the extra answers) |
-| `components/ctAsk/AskBox.tsx` | default `AskBox`, `AskBoxProps = { draft: AskDraft; canSend: boolean; blocked: boolean; unsent: string \| null; under: AskUnder; keyboard?: boolean; onSend: (text: string) => Promise<void> }`; type `AskDraft = { text: string; restored?: string \| null }`. `keyboard`: the on-screen keyboard is open, so the full privacy text is not drawn and the box and its mirror take `max-h-20` instead of `max-h-32` (decision 88). `blocked` switches the box off with `readOnly` and `aria-disabled`, never `disabled` (decision 88); Enter while composing (`isComposing`, or `keyCode` 229) never sends |
+| `components/ctAsk/AskBox.tsx` | default `AskBox`, `AskBoxProps = { draft: AskDraft; canSend: boolean; blocked: boolean; unsent: string \| null; under: AskUnder; keyboard?: boolean; onSend: (text: string) => Promise<void> }`; type `AskDraft = { text: string; restored?: string \| null }`. `keyboard`: the on-screen keyboard is open, so the box and its mirror take `max-h-20` instead of `max-h-32` (decision 88). `under` only marks the line under the box (`data-ask-under`): the line is one link to `ASK_POLICY_HREF`, the same in both states (decision 110). `blocked` switches the box off with `readOnly` and `aria-disabled`, never `disabled` (decision 88); Enter while composing (`isComposing`, or `keyCode` 229) never sends |
 | `components/ctAsk/AskSummary.tsx` | default `AskSummary`, `AskSummaryProps = { line: string; keyboard: boolean; onSee: () => void }` |
 | function `ask.ts` | its copies of the shared constants under **the same names** as `types.ts` (`ASK_OUTLINE_LINE`, `ASK_EMAIL`, `ASK_DIGIT_RUN`, `ASK_PERSONAL_DIGITS`, `ASK_PERSONAL_GROUP`, `ASK_DATE_DIGITS`, `ASK_DATE_WORDS`, the enum lists, the sizes, `ASK_REPLY_STATUS`, `ASK_FUNCTION_VERSION` …), so the parity test compares name by name; `isPersonal(text: string): boolean`; `checkRequest(body: unknown): AskRequest \| null` (section 4.2, personal details included) |
 

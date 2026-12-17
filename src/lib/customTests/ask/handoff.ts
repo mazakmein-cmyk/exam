@@ -14,7 +14,6 @@
  *                      not parse, or whose v is not 1, reads as none)
  *   writeOpenNote / takeOpenNote   a guest's tap: sessionStorage['ct-ask-open'],
  *                      read and removed together, good for 15 minutes
- *   privacySeen / markPrivacySeen  localStorage['ct-ask-privacy-v1']
  *
  * Pure: no React, no network. Storage only through a Storage-like argument;
  * a storage that throws (blocked site data) is "nothing there".
@@ -31,7 +30,6 @@ import {
     ASK_ANSWER_FAMILIES,
     ASK_OPEN_NOTE_KEY,
     ASK_OPEN_NOTE_MAX_MS,
-    ASK_PRIVACY_SEEN_KEY,
     ASK_SPEC_STORAGE_KEY,
 } from "./types";
 import { handoffExamMode, handoffMade } from "./copy";
@@ -335,13 +333,4 @@ export function takeOpenNote(storage: AskStorage | null | undefined, now: number
     if (!Number.isSafeInteger(at)) return false;
     const age = now - at;
     return age >= 0 && age <= ASK_OPEN_NOTE_MAX_MS;
-}
-
-/** The full privacy text has been shown open once on this phone. */
-export function privacySeen(storage: AskStorage | null | undefined): boolean {
-    return safeGet(storage, ASK_PRIVACY_SEEN_KEY) === "1";
-}
-
-export function markPrivacySeen(storage: AskStorage | null | undefined): void {
-    safeSet(storage, ASK_PRIVACY_SEEN_KEY, "1");
 }

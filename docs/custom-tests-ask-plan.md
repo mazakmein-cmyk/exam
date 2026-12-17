@@ -106,6 +106,9 @@ You can check and change your test before you start it.
 Google's AI may read this. Do not type name, phone, e-mail.
 ```
 
+*(Changed on 2026-12-17, your ruling: the last line is now "Read our Privacy Policy before using
+this.", a link that opens the privacy page.)*
+
 The three examples are made from topics the student's exam really has, with numbers those
 topics can fill, so tapping one always works. (The names and numbers above are only an
 illustration.)
@@ -635,6 +638,11 @@ window is not a character.
   5 questions · 7 min".
 - **The box** (300 characters), with "Type here: topic, questions, minutes" inside it, and
   **Send**. Enter sends too.
+- *(Changed on 2026-12-17 by the owner's ruling, after the feature went live: the line under the
+  box is now one link, the same for everyone — "Read our Privacy Policy before using this." — that
+  opens the privacy page in a new tab at the paragraph "Create custom test with AI". The window
+  no longer shows the two wordings below; what they said is on the privacy page. Contract
+  decision 110.)*
 - **Under the box, always, one line that is true for this student at this moment.** When Gemini
   may read their messages: "Google's AI may read this. Do not type name, phone, e-mail."
   Tapping it opens the full text, which is also shown open the first time on this phone: "Do
@@ -1284,6 +1292,7 @@ A card under Settings → Custom tests, "Create custom test with AI":
   function's logs.
 - Clarity: the thread and the box are masked; a test asserts the attribute.
 - The line under the box (9.2) is always shown, and is true for this student at this moment.
+  *(Since 2026-12-17 it is the link to the privacy page, 9.2.)*
 
 ### 17.3 The privacy page (the owner approves the words)
 

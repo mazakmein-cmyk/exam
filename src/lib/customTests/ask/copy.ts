@@ -65,12 +65,12 @@ export const boxHint = "Topic, questions, minutes";
 export const boxSend = "Send";
 /** Characters the box takes (plan 9.2). */
 export const BOX_MAX_CHARS = 300;
-export const boxPrivacyShort = "Google's AI may read this. Do not type name, phone, e-mail.";
-export const boxPrivacyFull =
-    "Do not type your name, phone number or e-mail. Google's AI (Gemini) may read what you type. " +
-    "Google may use it to make its products better, and people at Google may read it. " +
-    "MockSetu does not save what you type.";
-export const boxPhoneOnly = "Read on your phone. Nothing is sent to Google.";
+/**
+ * The one line under the box: a link to the privacy page's paragraph on this window (the owner's ruling of
+ * 2026-12-17 — the "Google's AI may read this…" line, its full text and "Read on your phone…" went; the
+ * privacy page says it).
+ */
+export const boxPolicy = "Read our Privacy Policy before using this.";
 
 // ── Reading ──────────────────────────────────────────────────────────────────
 
