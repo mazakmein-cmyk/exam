@@ -1082,7 +1082,7 @@ export default function JsonUploadDialog({
               if (!o && !creatingSections) setShowCreateSections(false);
             }}
           >
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-lg" data-create-sections="">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Plus className="h-5 w-5 text-primary" />
@@ -1129,6 +1129,37 @@ export default function JsonUploadDialog({
                                 [u.name]: e.target.value,
                               }))
                             }
+                            onKeyDown={(e) => {
+                              // Enter moves to the next minutes box; on the last one it
+                              // moves to the Create button (or back to the first box still
+                              // needing a valid time, while Create is disabled).
+                              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                              e.preventDefault();
+                              const root = e.currentTarget.closest("[data-create-sections]");
+                              if (!root) return;
+                              const boxes = Array.from(
+                                root.querySelectorAll<HTMLInputElement>("input[data-section-minutes]"),
+                              );
+                              const next = boxes[boxes.indexOf(e.currentTarget) + 1];
+                              if (next) {
+                                next.focus();
+                                next.select();
+                                return;
+                              }
+                              const create = root.querySelector<HTMLButtonElement>(
+                                "button[data-create-sections-submit]",
+                              );
+                              if (create && !create.disabled) {
+                                create.focus();
+                                return;
+                              }
+                              const firstBad = boxes.find((b) => !isValidMinutes(b.value));
+                              if (firstBad) {
+                                firstBad.focus();
+                                firstBad.select();
+                              }
+                            }}
+                            data-section-minutes=""
                             disabled={creatingSections}
                             placeholder="e.g. 60"
                             aria-label={`Time in minutes for ${u.name}`}
@@ -1178,6 +1209,7 @@ export default function JsonUploadDialog({
                 </Button>
                 <Button
                   type="button"
+                  data-create-sections-submit=""
                   onClick={handleCreateSections}
                   disabled={creatingSections || !allSectionTimesValid || unmatchedForCreate.length === 0}
                 >
@@ -1562,7 +1594,10 @@ function LanguagePickerView({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{langLabel(lang)}</span>
+                      <span className="font-medium">
+                        <span className="text-muted-foreground font-normal">Language: </span>
+                        {langLabel(lang)}
+                      </span>
                       {isPrimary && (
                         <Badge variant="secondary" className="text-[10px] uppercase">
                           Primary
