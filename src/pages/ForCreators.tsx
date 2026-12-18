@@ -209,7 +209,9 @@ const ForCreators = ({
           guidesName: copy.guidesName,
         })}
       />
-      <Navbar navButtonLabel={copy.navLabel} navButtonLink={studentHome} />
+      {/* "My Exams" uses the same href as "Start Creating Exams": the creator
+          dashboard once a session is read, the sign-in page for anon. */}
+      <Navbar navButtonLabel={copy.navLabel} navButtonLink={createExamHref} />
 
       {/* ════════════════════════════════════════
           HERO

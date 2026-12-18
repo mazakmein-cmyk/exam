@@ -42,7 +42,7 @@ interface NavbarProps {
  * left UNSET by default (rather than hard-coded to the student library) so the
  * component can tell "the caller chose nothing" from "the caller chose this":
  * when a page passes its own label and link — Marketplace's "Analytics",
- * ForCreators' "Student Home" — those win untouched; when it passes neither
+ * ForCreators' "My Exams" — those win untouched; when it passes neither
  * (every public/SEO page that renders a bare <Navbar/>), the destination is
  * resolved from the signed-in user's role below. A creator landing on the blog
  * or a mock-test page should be pointed at their own dashboard, not sent to

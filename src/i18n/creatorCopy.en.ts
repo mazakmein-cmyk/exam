@@ -160,7 +160,7 @@ export const CREATOR_COPY_EN: CreatorPageCopy = {
     finalCta: "Create Your First Exam",
     finalSecondary: "Student Experience",
     finalFinePrint: "No credit card · No downloads · Ready in 2 minutes",
-    navLabel: "Student Home",
+    navLabel: "My Exams",
     journey: {
         sectionLabel: "One paper's journey",
         headingA: "Follow your paper from ",

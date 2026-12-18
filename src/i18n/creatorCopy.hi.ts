@@ -154,7 +154,7 @@ export const CREATOR_COPY_HI: CreatorPageCopy = {
     finalCta: "अपना पहला एग्ज़ाम बनाइए",
     finalSecondary: "छात्रों का अनुभव देखें",
     finalFinePrint: "कोई क्रेडिट कार्ड नहीं · कोई डाउनलोड नहीं · 2 मिनट में तैयार",
-    navLabel: "छात्र होम",
+    navLabel: "मेरे एग्ज़ाम",
     journey: {
         sectionLabel: "एक पेपर का सफ़र",
         headingA: "अपने पेपर के सफ़र को देखिए — ",
