@@ -1448,7 +1448,7 @@ function LanguagePickerView({
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <ClipboardPaste className="h-5 w-5 text-primary" />
-          Paste from ChatGPT
+          Paste from AI
         </DialogTitle>
         <DialogDescription>
           Paste the reply ChatGPT (or any AI) gave you, or upload the .json file — one per

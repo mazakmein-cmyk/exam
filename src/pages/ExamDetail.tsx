@@ -4133,7 +4133,7 @@ export default function ExamDetail() {
                 disabled={!!exam?.is_published}
               >
                 <ClipboardPaste className="mr-2 h-4 w-4" />
-                Paste from ChatGPT
+                Paste from AI
               </DropdownMenuItem>
               {canUseAiImport && (
                 <DropdownMenuItem
@@ -5862,7 +5862,7 @@ export default function ExamDetail() {
                           disabled={!!exam?.is_published}
                         >
                           <ClipboardPaste className="mr-2 h-4 w-4" aria-hidden="true" />
-                          Paste from ChatGPT
+                          Paste from AI
                         </Button>
                         <p className="mt-3 text-xs text-muted-foreground">
                           First time?{" "}

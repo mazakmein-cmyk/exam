@@ -1865,7 +1865,7 @@ export default function LiveExamDetail() {
                   disabled={sessionRunning}
                 >
                   <ClipboardPaste className="mr-2 h-4 w-4" />
-                  Paste from ChatGPT
+                  Paste from AI
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
                   <Copy className="mr-2 h-4 w-4" />
