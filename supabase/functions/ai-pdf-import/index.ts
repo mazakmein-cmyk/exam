@@ -199,7 +199,7 @@ function publicJob(job: Json, includeOutput: boolean) {
     // Where the split is right now, in words: "indexing the paper · attempt 1
     // of 2 · key fallback3 · Gemini says in progress · 214s in". The creator
     // watching a seven-minute step deserves to know which part of it is slow.
-    progress: job.orchestration && job.status === "running" ? progressLine(job.orchestration) : null,
+    progress: job.orchestration && job.status === "running" ? progressLine(job.orchestration, job.model) : null,
     rawOutput: includeOutput && job.status === "completed" ? job.raw_output ?? null : undefined,
   };
 }

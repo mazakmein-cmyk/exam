@@ -567,7 +567,8 @@ function extendIfProgressing(shard: ShardState, budgetMs: number): boolean {
 }
 
 /** One line for the dialog: where the job is and what Gemini last said. Plain words, no ids. */
-export function progressLine(orch: Orchestration): string {
+export function progressLine(orch: Orchestration, model?: string | null): string {
+  const who = model && isNvidiaModel(model) ? "NVIDIA" : "Gemini";
   const since = (iso?: string | null) => (iso ? `${Math.max(0, Math.round((Date.now() - ms(iso)) / 1000))}s in` : "");
   const said = (s?: ShardState | null) =>
     s?.observed
@@ -579,7 +580,7 @@ export function progressLine(orch: Orchestration): string {
     const p = orch.planShard;
     if (!p) return "indexing the paper";
     const where = p.pages ? `reading pages ${p.pages.from}–${p.pages.ctxTo} for the answer key` : "indexing the paper";
-    return `${where} · attempt ${p.attempt} of ${PLAN_ATTEMPTS()}${p.model ? ` · switched to ${p.model}` : ""} · key ${p.slot} · Gemini says ${said(p)} · ${since(p.startedAt)}${p.extended ? " · deadline extended once" : ""}`;
+    return `${where} · attempt ${p.attempt} of ${PLAN_ATTEMPTS()}${p.model ? ` · switched to ${p.model}` : ""} · key ${p.slot} · ${who} says ${said(p)} · ${since(p.startedAt)}${p.extended ? " · deadline extended once" : ""}`;
   }
   if (orch.phase === "extracting") {
     const n = orch.shards.length;
@@ -591,10 +592,10 @@ export function progressLine(orch: Orchestration): string {
     if (retried) bits.push(`${retried} retried`);
     if (failed) bits.push(`${failed} failed`);
     const pausing = orch.shards.filter((s) => s.status === "queued" && ms(s.notBefore) > Date.now());
-    if (pausing.length) bits.push(`${pausing.length} waiting a moment after Gemini said busy`);
+    if (pausing.length) bits.push(`${pausing.length} waiting a moment after ${who} said busy`);
     if (running.length) {
       bits.push(
-        `Gemini says ${running
+        `${who} says ${running
           .map((s) => `part ${s.i + 1}${s.pages ? ` (pages ${s.pages.from}–${s.pages.to})` : ""}${s.model ? ` on ${s.model}` : ""}: ${said(s)}`)
           .join(", ")}`
       );
