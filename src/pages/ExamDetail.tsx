@@ -150,6 +150,7 @@ import {
   timingUnits,
 } from "@/lib/timingGroups.js";
 import { pdfDownloadFileName, pdfDownloadUrl } from "@/lib/pdfDownload.js";
+import { optionsForTwin } from "@/lib/typeInQuestions.js";
 import GroupPoolField from "@/components/exam/GroupPoolField";
 
 const AVAILABLE_LANGUAGES = [
@@ -3348,7 +3349,7 @@ export default function ExamDetail() {
 
             const payload: any = {
               text: aq.text,
-              options: aq.options,
+              options: optionsForTwin(primaryQ?.answer_type, aq.options),
               answer_type: primaryQ ? primaryQ.answer_type : aq.answer_type,
               correct_answer: primaryQ ? primaryQ.correct_answer : aq.correct_answer,
               question_group_id: primaryQ ? primaryQ.question_group_id : null,

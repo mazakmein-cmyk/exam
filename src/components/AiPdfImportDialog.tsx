@@ -152,6 +152,11 @@ type Summary = {
   needsReview: { section: string; q_no: number; examQNo: number | null; reason: string }[];
   skipped: { reason: string; q_no?: number; page?: number }[];
   placeholders: number;
+  /**
+   * Questions answered by typing (a number, a word) that were set up with the
+   * key's answer instead of being left as placeholders — see lib/typeInQuestions.js.
+   */
+  typeInAnswered: number;
   /** Questions that came back with a correct answer — counted from the parse, not from Gemini. */
   answersMarked: number;
   /**
@@ -708,6 +713,7 @@ export default function AiPdfImportDialog({
         page: r?.page,
       })),
       placeholders,
+      typeInAnswered: report.typeIn?.answered ?? 0,
       answersMarked,
       answerKey,
       elapsedMs: Date.now() - ctx.startedAt,
@@ -1627,6 +1633,11 @@ export default function AiPdfImportDialog({
                   summary.labelsCleaned > 0 && <Pill key="labels">
                       {summary.labelsCleaned} option label{summary.labelsCleaned === 1 ? "" : "s"} cleaned
                     </Pill>,
+                  summary.typeInAnswered > 0 && (
+                    <Pill key="type-in" tone="good">
+                      {summary.typeInAnswered} type-in answer{summary.typeInAnswered === 1 ? "" : "s"} filled from the key
+                    </Pill>
+                  ),
                   summary.placeholders > 0 && (
                     <Pill key="placeholders" tone="warn">
                       {summary.placeholders} placeholder{summary.placeholders === 1 ? "" : "s"} need options

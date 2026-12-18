@@ -580,7 +580,8 @@ const JsonUploadGuide = () => {
                 "Per-section match status: ✓ matched in your exam, ✗ not in this exam.",
                 "How many questions are valid vs skipped, with the reason for each skip.",
                 "AI-flagged questions that need your eyes (math, images, ambiguity).",
-                "Placeholder questions (numeric / TITA / sequence-input rows the AI emits at the right q_no with sentinel options — they show as warnings; open each in the editor and fill the real options before publishing).",
+                "Type-in questions (a number to type, a blank to fill, true/false): imported as Numeric, Text or True/False questions, with the answer filled in when the PDF's key prints one exact value for it. Any that still need an answer are listed with what the key printed.",
+                "Placeholder questions (match-the-columns, or options the AI could not read — rows with the two sentinel options): they show as warnings; open each in the editor and fill the real options before publishing.",
                 "Whether a marks scheme was found in the PDF.",
               ]}
             />
@@ -1104,8 +1105,11 @@ const JsonUploadGuide = () => {
                       every numeric / TITA / sequence-input it should emit a placeholder
                       MCQ at the right q_no with the sentinel options
                       <Code>[Manual entry needed — unsupported type in v1]</Code> and
-                      <Code>[See PDF Q&lt;n&gt; for the actual answer]</Code>. The
-                      upload preview flags each placeholder so you can fill them in.
+                      <Code>[See PDF Q&lt;n&gt; for the actual answer]</Code>. On upload,
+                      the numeric / TITA / fill-in / true-false ones become Numeric, Text
+                      or True/False questions (with the key's answer when it prints one
+                      exact value); the preview lists whatever still needs an answer or
+                      real options.
                     </td>
                   </tr>
                   <tr className="border-b border-border/30 align-top">

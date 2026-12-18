@@ -13,12 +13,17 @@
  */
 import { jsonrepair } from "jsonrepair";
 import { collapseDoubledBackslashes, documentIsOverEscaped } from "@/lib/latexEscapes.js";
+import { convertTypeInPlaceholders, readKey } from "@/lib/typeInQuestions.js";
 import type { ScoringConfig } from "./scoringEngine";
 
 export const SCHEMA_VERSION = "1.0";
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const SUPPORTED_ANSWER_TYPES = new Set(["single", "multi"]);
+// Answered by typing. The extraction prompt never asks for these (it emits a
+// placeholder, which convertTypeInPlaceholders turns into one), but a JSON
+// that says "numeric" outright used to lose the whole question.
+const TYPED_ANSWER_TYPES = new Set(["numeric", "text"]);
 const VALID_MCQ_MODE = new Set(["partial", "all_or_nothing"]);
 const VALID_MCQ_WRONG_PENALTY = new Set(["flat", "per_option"]);
 const VALID_ROUNDING = new Set(["floor", "round", "ceil", "none"]);
@@ -43,7 +48,7 @@ export type NormalisedQuestion = {
    */
   sourceQNo?: number;
   text: string;
-  answer_type: "single" | "multi";
+  answer_type: "single" | "multi" | "numeric" | "text";
   options: string[];
   correct_answer: string | string[] | null;
   marks_config?: Partial<ScoringConfig>;
@@ -106,6 +111,12 @@ export type ParseReport = {
   marksConfig: { exam_default?: Partial<ScoringConfig> } | null;
   marksIgnoredReason?: string;
   extractionSummary: any | null;
+  /**
+   * Placeholder rows that became real type-in questions (see
+   * lib/typeInQuestions.js): how many changed type, and how many of those
+   * also got their answer from the key.
+   */
+  typeIn: { converted: number; answered: number };
   repairApplied: boolean;
   repairCategories: RepairCategory[];
   // Auto-snip plumbing (§12): top-level padding override + a derived flag
@@ -140,6 +151,7 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
     globalWarnings: [],
     marksConfig: null,
     extractionSummary: null,
+    typeIn: { converted: 0, answered: 0 },
     repairApplied: false,
     repairCategories: [],
     imagePaddingPct: 5,
@@ -314,6 +326,9 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
   const perSection: NormalisedSection[] = [];
   const unmatchedSections: string[] = [];
   const seenSectionNames = new Set<string>();
+  // Where each accepted question sat in its section's JSON array — the number
+  // validateQuestion's warnings use ("question #7 …").
+  const jsonIndexOf = new Map<NormalisedQuestion, number>();
 
   for (let k = 0; k < json.sections.length; k++) {
     const rawSec = json.sections[k];
@@ -389,6 +404,7 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
         continue;
       }
       sec.accepted.push(result.value);
+      jsonIndexOf.set(result.value, i);
       if (result.warnings.length > 0) sec.warnings.push(...result.warnings);
     }
 
@@ -431,6 +447,32 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
     perSection.push(sec);
   }
 
+  // [6b] Placeholders the reply says enough about become the questions the
+  //      paper printed: a number to type, a blank to fill, true/false. Runs
+  //      after the renumbering, because its lines name a question by the
+  //      number the editor will show.
+  const typeIn = convertTypeInPlaceholders({
+    sections: perSection
+      .filter((s) => s.matchedSectionId)
+      .map((s) => ({ name: s.jsonName, questions: s.accepted })),
+    summary: json._extraction_summary ?? null,
+    language: ctx.language,
+    isPrimary: ctx.isPrimary,
+    jsonSectionCount: json.sections.length,
+  });
+  for (const done of typeIn.sections) {
+    if (done.changed.length === 0) continue;
+    const sec = perSection.find((s) => s.matchedSectionId && s.jsonName === done.name);
+    if (!sec) continue;
+    // The "is a PLACEHOLDER — fill real options" warning is no longer true of
+    // a question that was converted.
+    for (const { question } of done.changed) {
+      const at = sec.warnings.indexOf(placeholderWarning(jsonIndexOf.get(question) ?? -1));
+      if (at !== -1) sec.warnings.splice(at, 1);
+    }
+    sec.warnings.push(...done.warnings);
+  }
+
   // [7] examOnlySections (exam has them, JSON doesn't)
   const examOnlySections: string[] = [];
   const jsonNamesSet = new Set(json.sections.map((s: any) => (typeof s?.name === "string" ? s.name.trim() : "")));
@@ -449,7 +491,8 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
     globalWarnings,
     marksConfig,
     marksIgnoredReason,
-    extractionSummary: json._extraction_summary ?? null,
+    extractionSummary: typeIn.summary,
+    typeIn: { converted: typeIn.converted, answered: typeIn.answered },
     repairApplied: baseReport.repairApplied,
     repairCategories: baseReport.repairCategories,
     imagePaddingPct: baseReport.imagePaddingPct,
@@ -762,6 +805,11 @@ type QResult =
   | { ok: true; value: NormalisedQuestion; warnings: string[] }
   | { ok: false; reasons: string[] };
 
+/** `index` is the question's place in its section's JSON array. */
+function placeholderWarning(index: number): string {
+  return `question #${index + 1} is a PLACEHOLDER (unsupported type — fill real options in the editor before publishing).`;
+}
+
 function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult {
   const reasons: string[] = [];
   const warnings: string[] = [];
@@ -771,16 +819,22 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
   }
 
   // answer_type
-  let answer_type: "single" | "multi" | null = null;
+  let answer_type: NormalisedQuestion["answer_type"] | null = null;
   if (raw.answer_type !== undefined) {
-    if (typeof raw.answer_type !== "string" || !SUPPORTED_ANSWER_TYPES.has(raw.answer_type)) {
-      reasons.push(`unsupported answer_type "${raw.answer_type}" (only "single" or "multi")`);
+    if (
+      typeof raw.answer_type !== "string" ||
+      !(SUPPORTED_ANSWER_TYPES.has(raw.answer_type) || TYPED_ANSWER_TYPES.has(raw.answer_type))
+    ) {
+      reasons.push(`unsupported answer_type "${raw.answer_type}" (only "single", "multi", "numeric" or "text")`);
     } else {
-      answer_type = raw.answer_type as "single" | "multi";
+      answer_type = raw.answer_type as NormalisedQuestion["answer_type"];
     }
   } else if (isPrimary) {
     reasons.push('missing "answer_type"');
   }
+  // A question answered by typing has no options: the exam screen draws
+  // options whenever a row has any, so none are stored for it.
+  const typed = answer_type === "numeric" || answer_type === "text";
 
   // text
   const text = typeof raw.text === "string" ? raw.text : "";
@@ -791,7 +845,11 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
 
   // options
   let optionsOut: string[] = [];
-  if (raw.options !== undefined) {
+  if (typed) {
+    if (Array.isArray(raw.options) && raw.options.some((o: unknown) => o !== null && o !== undefined && String(o).trim() !== "")) {
+      warnings.push(`question #${index + 1} is a ${answer_type} question — its options were dropped (it is answered by typing).`);
+    }
+  } else if (raw.options !== undefined) {
     if (!Array.isArray(raw.options)) {
       reasons.push("options must be an array of strings");
     } else {
@@ -825,9 +883,7 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
         PLACEHOLDER_OPTION_HINT_RE.test(o)
       );
       if (hasPrimarySentinel && hasHintSentinel) {
-        warnings.push(
-          `question #${index + 1} is a PLACEHOLDER (unsupported type — fill real options in the editor before publishing).`
-        );
+        warnings.push(placeholderWarning(index));
       }
     }
   } else if (isPrimary) {
@@ -899,6 +955,20 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
           // All entries blank → nothing was marked, not "option A".
           correct_answer = deduped.length > 0 ? deduped : null;
         }
+      }
+    } else if (typed) {
+      // One value, stored as a candidate would type it. Anything else is left
+      // unmarked rather than losing the question.
+      const one = Array.isArray(ca) ? (ca.length === 1 ? ca[0] : undefined) : ca;
+      const key = typeof one === "string" || typeof one === "number" ? readKey(one) : null;
+      if (key && key.state === "number") {
+        correct_answer = key.value;
+      } else if (key && at === "text" && (key.state === "word" || key.state === "fraction")) {
+        correct_answer = key.value;
+      } else if (!key || key.state !== "none") {
+        warnings.push(
+          `question #${index + 1}: correct_answer is not one ${at === "numeric" ? "plain number" : "exact answer"} — left unmarked; type it in the editor.`
+        );
       }
     }
   } else if (!isPrimary && raw.correct_answer !== undefined) {
@@ -1007,7 +1077,7 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
 
   // For secondary, fall back to defaults if needed (they'll get overwritten at commit
   // by primary's authoritative values for answer_type / correct_answer)
-  const finalAnswerType = (answer_type ?? "single") as "single" | "multi";
+  const finalAnswerType: NormalisedQuestion["answer_type"] = answer_type ?? "single";
 
   // q_no: take from JSON if positive integer, else position; the parser renumbers
   // post-loop anyway, but a stable initial value avoids surprise downstream.

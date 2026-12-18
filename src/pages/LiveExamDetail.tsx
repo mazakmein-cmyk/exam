@@ -9,6 +9,7 @@ import { isRichTextEmpty, countFilledOptions } from "@/lib/richText";
 import { uploadQuestionImage } from "@/lib/questionImageUpload";
 import { tableHasColumn } from "@/lib/dbFeatures";
 import { pdfDownloadFileName, pdfDownloadUrl } from "@/lib/pdfDownload.js";
+import { optionsForTwin } from "@/lib/typeInQuestions.js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1578,11 +1579,15 @@ export default function LiveExamDetail() {
             const correctAnswer = primaryQ.correct_answer ?? null;
             const timeSeconds = primaryQ.time_seconds;
 
+            // A typed primary question has no options; this language's JSON
+            // may still carry the import's two placeholder strings for it.
+            const options = optionsForTwin(answerType, aq.options);
+
             const existingRow = rowsByQNo.get(qNo);
             if (existingRow) {
               const updates: Partial<LiveQuestion> = {
                 text: aq.text,
-                options: aq.options,
+                options,
                 answer_type: answerType,
                 correct_answer: correctAnswer,
                 question_group_id: groupId,
@@ -1598,7 +1603,7 @@ export default function LiveExamDetail() {
                 live_section_id: target.id,
                 q_no: qNo,
                 text: aq.text,
-                options: aq.options,
+                options,
                 answer_type: answerType,
                 correct_answer: correctAnswer,
                 time_seconds: timeSeconds,

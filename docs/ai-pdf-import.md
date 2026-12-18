@@ -284,7 +284,8 @@ in 15.9 minutes — on an evening when **Gemini 3.5 Flash never answered once**
 Still true after that run: no answer key landed because both index-pass
 attempts were on 3.5 Flash before the chain existed (the chain now covers the
 index pass too), and JEE numeric questions come through as placeholders —
-that is the v1 parser, not the import.
+that is the v1 parser, not the import. (Since 2026-12-17 the parser converts
+them: see *Type-in questions* below.)
 
 The second run (8.3 min, seven of seven parts, answer key found, 18 answers)
 exposed the last trap: **the index pass reads only the last pages, so its
@@ -542,9 +543,53 @@ Guarded by section 5 and 6 of `src/__tests__/ai-import-prompt.test.mjs`.
   SELECT policy on their own rows so the dialog can offer to resume. `ack` sets
   `imported_at` and drops `raw_output`.
 
+## Type-in questions (2026-12-17)
+
+The prompt still emits a numeric / TITA / fill-in / true-false question as a
+placeholder MCQ (two sentinel options, no answer) — that part is unchanged, and
+so are both edge functions. What changed is the browser side: after
+`parseExamJson` has read the questions, `src/lib/typeInQuestions.js` turns
+each placeholder the reply says enough about into the question the paper
+printed. Both imports go through that one parser, so "Import with AI" and
+"Paste from ChatGPT" (mock and live exams) behave the same.
+
+It reads two things the reply already carries:
+
+* the question's own `needs_manual_review` note — `placeholder —
+  numeric/TITA unsupported in v1 (key: 7.00)` gives the kind and the key;
+* `answer_key.transcript`, used only when the note has no key, and only where
+  the section's ordinary questions prove the transcript is numbered like the
+  paper (four in five of their answers must match their tokens).
+
+| The note says | It becomes | Answer stored when the key prints |
+| --- | --- | --- |
+| numeric / TITA | Numeric | one plain number (a fraction makes it Text) |
+| sequence-input | Numeric or Text | a number, or one run of letters |
+| fill-in, descriptive | Text | one exact value |
+| true/false | Single choice, "True" / "False" | True or False |
+| match, options malformed, or no note | stays a placeholder | — |
+
+One rule sits above the table: a wrong stored answer is worse than none. A
+range ("4.0 to 4.2"), alternatives, "Bonus", or a note and a transcript that
+disagree change the question's type and leave the answer empty; the line in
+*Check these before publishing* then quotes what the key printed. A converted
+question that got its answer leaves that list.
+
+A typed question stores **no options** — the exam screen draws options whenever
+a row has any — and the same holds for its translations: both commit functions
+pass a secondary language's options through `optionsForTwin`.
+
+A JSON that says `"answer_type": "numeric"` or `"text"` outright is now
+imported too; it used to lose the whole question.
+
+Papers imported before this date keep their placeholders. "Upload key"
+(`docs/answer-key-import.md`) fixes those in place; a re-import with Replace
+does as well.
+
 ## Tests
 
 ```sh
+node src/__tests__/import-type-in-questions.test.mjs
 node src/__tests__/ai-import-prompt.test.mjs
 node src/__tests__/option-labels.test.mjs
 node src/__tests__/ai-import-gating.test.mjs
