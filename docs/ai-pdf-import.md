@@ -192,19 +192,28 @@ is not set up yet" (code `model_unconfigured`); the Gemini models are not affect
   (`src/services/aiImportPageImages.ts`). `start` refuses the run if fewer
   pictures than pages are stored (`pages_missing`). They are removed when the
   result is imported (`ack`); a run that fails leaves them behind.
+- **After the pictures, it is Gemini's flow.** Same index pass over the same
+  window (`keyWindow`, 6–12 pages), same section ranges and answer key handed
+  to every part, same merge, same section creation in the dialog.
 - **At most four pictures per request.** Five or more are refused with a 422
-  "content safety screening" error, whatever their size (four full pages pass,
-  five 27 KB thumbnails fail). So the paper is cut into parts of 3 pages plus
-  1 page of overlap, the index pass reads the last (or first) 4 pages instead
-  of Gemini's window, and `callNvidia` refuses more than 4 pages before calling.
-- **It always splits by page.** "How to read the paper" is hidden for it, and
-  the server ignores `single` for it.
-- **Sections come from the part's own pages.** Four pages are too few for the
-  index pass to say which section a question number belongs to (one run filed
-  Chemistry 7–8 under Physics), so NVIDIA parts get no section ranges and name
-  each section from its heading or content. The transcribed answer key is still
-  handed over, and when it has no answer for a question the part uses the
-  "Ans." printed on its own pages.
+  "content safety screening" error, whatever their size and however they are
+  split across messages (four full pages pass, five 27 KB thumbnails fail). So:
+  - parts are 3 pages plus 1 page of overlap (Gemini's are 5 + 1);
+  - the index pass reads its window as groups of up to four pages side by
+    side (`pageGroups`), each with a prompt naming its own pages, and
+    `mergePlans` joins their indexes into the one Gemini would return.
+    A group that reports a section's questions but no pages is given its own
+    pages (otherwise the parts stopped at page 22 of 25 and lost Chemistry
+    11–24); a page number outside the group's range is dropped; a section a
+    group lists with no questions is dropped;
+  - `callNvidia` refuses more than 4 pages for anything but the index pass.
+- **"How to read the paper" offers only "Split into parts"** for it ("All in
+  one go" would be one request for the whole paper), and the server ignores
+  `single` for it.
+- **One extra rule on the parts' prompt (`OPTIONS_RULE`):** options are the
+  choices printed under the question, and an "Ans." printed on the page is
+  used when the transcribed key has no entry. Without it Qwen turned questions
+  with four printed options into the placeholder (23/26 answers).
 - **Thinking is off** (`chat_template_kwargs.enable_thinking: false`). With it
   on, a five-page part took 80–186 s, past the 150 s wall clock; with it off,
   8–32 s.
@@ -219,10 +228,11 @@ is not set up yet" (code `model_unconfigured`); the Gemini models are not affect
   listed in needs_manual_review for the creator to check.
 
 **Checks (2026-12-18, JEE Main 04-04-2024 Shift 1 solutions PDF, 25 pages):**
-the production-shaped run (4-page index pass, 3+1 parts, 3 in flight) took
-62–67 s for the whole paper. Two runs: 72/72 questions both times; 26/26 and
-25/26 printed MCQ answers (the miss came back as the placeholder for review,
-not a wrong answer).
+the production-shaped run (index pass over pages 16–25 as 4+3+3, Gemini's
+section ranges, 3+1 parts, 3 in flight) took 60–62 s for the whole paper.
+Three runs: 72/72 questions every time (after the merge drops overlap
+copies); 25/26, 24/26 and 24/26 printed MCQ answers — every miss came back as
+the placeholder for review, none as a wrong answer.
 One run of the pages 15–16 part silently dropped page 16 (two reruns of the same
 part were complete) — skim the question count per section after an import.
 

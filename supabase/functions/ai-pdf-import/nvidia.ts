@@ -13,10 +13,14 @@
 //   • Thinking is switched off. With it on, a five-page part took 80–186 s
 //     (past the 150 s wall clock); with it off, 8–32 s, and every printed MCQ
 //     answer was still right in the 2026-12-18 checks (26/26 on a JEE paper).
-//   • With thinking off the model wrote options of its own for a question that
-//     prints none. A short last rule (OPTIONS_RULE) stops some of that;
-//     dropLabelOnlyOptions() turns label-only options ("(1)".."(4)") back into
-//     a placeholder and flags bare "1".."4" for the creator to check.
+//   • NVIDIA takes at most four pictures per request. Parts are 3 pages + 1 of
+//     context; the index pass reads Gemini's own window (6–12 pages) as groups
+//     of up to four, side by side, and mergePlans() joins their indexes into
+//     one — so everything after the index is Gemini's flow, prompts included.
+//   • With thinking off the model sometimes writes options of its own for a
+//     question that prints none. dropLabelOnlyOptions() turns label-only options
+//     ("(1)".."(4)") into the placeholder Gemini's prompt asks for, and flags
+//     bare "1".."4" for the creator to check.
 //   • The free tier allows about four requests in flight per NVIDIA ACCOUNT
 //     (not per key); the orchestrator caps a job at NVIDIA_MAX_IN_FLIGHT and a
 //     429 comes back as "busy", which pauses and retries on NVIDIA.
@@ -25,6 +29,7 @@
 
 import { encodeBase64 } from "./pdf.ts";
 import { JSON_END, JSON_START, extractDelimitedJson, toDelimited } from "./merge.ts";
+import { PLAN_END, PLAN_START } from "./prompts.ts";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -57,12 +62,18 @@ export const NVIDIA_MAX_IMAGES = 4;
 /** Pages a worker OWNS on this model: three, plus one page of context = four pictures. */
 export const NVIDIA_PAGES_PER_PART = NVIDIA_MAX_IMAGES - 1;
 
-/** The index pass's window on this model: the last (or first) four pages. */
-export function nvidiaKeyWindow(pages: number, which: "tail" | "head"): { from: number; to: number; ctxTo: number; path: null } {
-  const total = Math.max(1, Math.trunc(pages));
-  const len = Math.min(NVIDIA_MAX_IMAGES, total);
-  if (which === "head") return { from: 1, to: len, ctxTo: len, path: null };
-  return { from: total - len + 1, to: total, ctxTo: total, path: null };
+/** Split pages from..to into runs of at most NVIDIA_MAX_IMAGES, as even as possible (10 → 4, 3, 3). */
+export function pageGroups(from: number, to: number): { from: number; to: number }[] {
+  const total = Math.max(0, to - from + 1);
+  const n = Math.max(1, Math.ceil(total / NVIDIA_MAX_IMAGES));
+  const groups: { from: number; to: number }[] = [];
+  let at = from;
+  for (let i = 0; i < n; i++) {
+    const len = Math.floor(total / n) + (i < total % n ? 1 : 0);
+    groups.push({ from: at, to: at + len - 1 });
+    at += len;
+  }
+  return groups;
 }
 
 /** Parts of one job allowed in flight at once. The account allows ~4; one is left for another creator's job. */
@@ -102,37 +113,6 @@ export async function removePageImages(service: Client, bucket: string, storageP
     console.warn("[ai-pdf-import] could not remove page pictures:", e instanceof Error ? e.message : String(e));
   }
 }
-
-/**
- * Appended to EXTRACTION prompts only (never the index pass, never Gemini's).
- * Last, because a later instruction wins over an earlier one.
- */
-export const OPTIONS_RULE = `
-
-═══════════════════════════════════════════════════════════════════
-LAST RULE — OPTIONS COME ONLY FROM THE PAGE
-═══════════════════════════════════════════════════════════════════
-You are reading PICTURES of the pages. A question's options are the choices
-PRINTED under it, labelled (1)(2)(3)(4), (a)(b)(c)(d) or A B C D. If no such
-choices are printed for a question, it has NO options: emit the PLACEHOLDER
-exactly as described above (the two sentinel option strings,
-"correct_answer": null). Never write options yourself — not "1","2","3","4",
-not "0","1","2","3", not the answer, not plausible values. A printed answer
-such as "Ans. (2)" under a question with no printed choices is a NUMERIC
-answer: carry it in that question's needs_manual_review reason as "(key: 2)".
-
-ANSWERS PRINTED ON YOUR PAGES: the transcribed key above was read from a few
-pages only, so it often has NO token for a question on your pages. Then look
-under that question on YOUR pages — "Ans. (3)", "Answer: B", a ticked or bold
-option. If its answer is printed there, USE IT: convert the label to the
-zero-based index of that option exactly as PASS 3 says ("(1)" → "0",
-"(3)" → "2"). "correct_answer": null only when no answer is printed anywhere
-you can see.
-
-SECTIONS: name each question's section from the heading on your pages or, when
-no heading is on your pages, from what the question is about (a chemistry
-question belongs to Chemistry), using my EXACT section names.
-`;
 
 /** An option that is nothing but a label — "(1)", "2)", "(b)", "C.", "Option 3". */
 const LABEL_ONLY = /^\s*(?:option\s*)?[([]?\s*(?:[1-9]|[a-hA-H]|i{1,3}|iv|v|vi)\s*[)\].:]?\s*$/i;
@@ -179,7 +159,195 @@ export function dropLabelOnlyOptions(obj: Json): number {
   return fixed;
 }
 
+/**
+ * Appended to EXTRACTION prompts only (never the index pass, never Gemini's).
+ * Without it, in the 2026-12-18 checks, Qwen turned questions with four printed
+ * options into the placeholder and left printed "Ans." lines unused (23/26
+ * answers); with it, 26/26. Sections are not touched: they come from the index
+ * pass, as on Gemini.
+ */
+export const OPTIONS_RULE = `
+
+═══════════════════════════════════════════════════════════════════
+LAST RULE — OPTIONS AND ANSWERS COME FROM THE PAGE
+═══════════════════════════════════════════════════════════════════
+You are reading PICTURES of the pages. A question's options are the choices
+PRINTED under it, labelled (1)(2)(3)(4), (a)(b)(c)(d) or A B C D — copy them
+whenever they are printed, even when an "Ans." line and a solution follow. If no
+such choices are printed for a question, it has NO options: emit the PLACEHOLDER
+exactly as described above. Never write options yourself — not "1","2","3","4",
+not "0","1","2","3", not the answer, not plausible values.
+
+ANSWERS PRINTED ON YOUR PAGES: when the transcribed key above has no token for
+a question on your pages, look under that question — "Ans. (3)", "Answer: B", a
+ticked or bold option. If its answer is printed there, USE IT, converted to the
+zero-based index of that option exactly as PASS 3 says ("(1)" → "0", "(3)" →
+"2"). "correct_answer": null only when no answer is printed anywhere you can see.
+`;
+
 export type NvidiaOutcome = { text?: string; usage?: Json; error?: string; retryable: boolean };
+
+const normName = (n: unknown) => String(n ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+const posInt = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+};
+const tokenQ = (t: string) => t.slice(0, t.indexOf(":"));
+
+function clampPages(raw: Json, range: { from: number; to: number } | null): Json {
+  if (!range) return raw;
+  const inRange = (v: unknown) => {
+    const n = posInt(v);
+    return n !== null && n >= range.from && n <= range.to ? n : null;
+  };
+  return {
+    ...raw,
+    sections: (Array.isArray(raw.sections) ? raw.sections : []).map((s: Json) => {
+      // A group that read a section's questions but gave no pages (the window
+      // prompt says "null if outside this window", which Qwen over-applies) is
+      // given its own pages: the section reaches at least that far, and the
+      // parts must not stop short of it.
+      const hasQs = (posInt(s?.last_q_no) ?? 0) > 0 && (posInt(s?.count) ?? 1) > 0;
+      return {
+        ...s,
+        first_page: inRange(s?.first_page) ?? (hasQs ? range.from : null),
+        last_page: inRange(s?.last_page) ?? (hasQs ? range.to : null),
+      };
+    }),
+    answer_key:
+      raw.answer_key && typeof raw.answer_key === "object"
+        ? {
+            ...raw.answer_key,
+            pages: (Array.isArray(raw.answer_key.pages) ? raw.answer_key.pages : []).map(inRange).filter((n: number | null) => n !== null),
+          }
+        : raw.answer_key,
+  };
+}
+
+/**
+ * Join the indexes of one window read as several groups of pages (in page
+ * order) into the one index Gemini would have returned for the whole window.
+ * A section seen by several groups spans all of them; key tokens are joined per
+ * section, the first readable entry for a question winning over a later "?".
+ */
+export function mergePlans(raws: Json[], ranges?: { from: number; to: number }[]): Json {
+  // A page number a group reports outside its own pages is a misread (often the
+  // attached-picture number): dropped, so it cannot stretch or cut the parts.
+  const plans = raws
+    .map((r, i) => (r && typeof r === "object" ? clampPages(r, ranges?.[i] ?? null) : null))
+    .filter((r) => r);
+  const first = <T>(pick: (r: Json) => T | null | undefined): T | null => {
+    for (const r of plans) {
+      const v = pick(r);
+      if (v !== null && v !== undefined && v !== "" && v !== "unknown") return v;
+    }
+    return null;
+  };
+  const sameOr = (vals: unknown[], mixed: string) => {
+    const known = [...new Set(vals.filter((v) => typeof v === "string" && v && v !== "none" && v !== "unknown"))];
+    return known.length === 0 ? (vals.find((v) => typeof v === "string") ?? null) : known.length === 1 ? known[0] : mixed;
+  };
+
+  // Sections, in the order the groups first saw them.
+  const order: string[] = [];
+  const byName = new Map<string, Json>();
+  for (const r of plans) {
+    for (const s of Array.isArray(r.sections) ? r.sections : []) {
+      const k = normName(s?.name);
+      if (!k) continue;
+      const a = posInt(s?.first_q_no) ?? (s?.first_q_no === 0 ? 0 : null);
+      const b = posInt(s?.last_q_no) ?? (s?.last_q_no === 0 ? 0 : null);
+      const cur = byName.get(k);
+      if (!cur) {
+        order.push(k);
+        byName.set(k, {
+          name: String(s.name).trim(),
+          first_q_no: a,
+          last_q_no: b,
+          count: posInt(s?.count) ?? 0,
+          first_page: posInt(s?.first_page),
+          last_page: posInt(s?.last_page),
+        });
+        continue;
+      }
+      if (a !== null) cur.first_q_no = cur.first_q_no === null ? a : Math.min(cur.first_q_no, a);
+      if (b !== null) cur.last_q_no = cur.last_q_no === null ? b : Math.max(cur.last_q_no, b);
+      cur.count += posInt(s?.count) ?? 0;
+      const fp = posInt(s?.first_page);
+      const lp = posInt(s?.last_page);
+      if (fp !== null) cur.first_page = cur.first_page === null ? fp : Math.min(cur.first_page, fp);
+      if (lp !== null) cur.last_page = cur.last_page === null ? lp : Math.max(cur.last_page, lp);
+    }
+  }
+  // A group that saw none of a section's questions may still list it (with 0–0
+  // or nothing): that is not a section of this window.
+  const seen = order.filter((k) => {
+    const s = byName.get(k);
+    return (s.first_q_no ?? 0) > 0 || (s.last_q_no ?? 0) > 0 || s.first_page !== null || s.last_page !== null;
+  });
+  const sections = seen.map((k) => {
+    const s = byName.get(k);
+    const span = s.first_q_no !== null && s.last_q_no !== null ? s.last_q_no - s.first_q_no + 1 : 0;
+    // Groups can each count a question that straddles their pages: never more than the span.
+    s.count = span > 0 ? (s.count > 0 ? Math.min(s.count, span) : span) : s.count;
+    return s;
+  });
+
+  // The key: transcripts joined per section name.
+  const keys = plans.map((r) => r.answer_key).filter((k) => k && typeof k === "object");
+  const transcript: Record<string, string> = {};
+  const tokens = new Map<string, Map<string, string>>();
+  const names = new Map<string, string>();
+  for (const k of keys) {
+    for (const [name, line] of Object.entries(k.transcript && typeof k.transcript === "object" ? k.transcript : {})) {
+      const nk = normName(name);
+      if (!names.has(nk)) names.set(nk, String(name));
+      const m = tokens.get(nk) ?? new Map<string, string>();
+      for (const t of String(line ?? "").split(/\s+/).filter((t) => t.includes(":"))) {
+        const q = tokenQ(t);
+        const had = m.get(q);
+        if (had === undefined || (/:\?$/.test(had) && !/:\?$/.test(t))) m.set(q, t);
+      }
+      tokens.set(nk, m);
+    }
+  }
+  for (const [nk, m] of tokens) {
+    const sorted = [...m.values()].sort((x, y) => {
+      const a = Number(tokenQ(x));
+      const b = Number(tokenQ(y));
+      return Number.isFinite(a) && Number.isFinite(b) ? a - b : 0;
+    });
+    transcript[names.get(nk)!] = sorted.join(" ");
+  }
+  const found = keys.some((k) => k.found === true);
+  const answerKey = keys.length
+    ? {
+        found,
+        applied: keys.some((k) => k.applied === true),
+        format: found ? sameOr(keys.filter((k) => k.found).map((k) => k.format), "mixed") : "none",
+        pages: [...new Set(keys.flatMap((k) => (Array.isArray(k.pages) ? k.pages : [])).map(posInt).filter((p) => p !== null))].sort(
+          (a, b) => (a as number) - (b as number)
+        ),
+        label_style: found ? sameOr(keys.filter((k) => k.found).map((k) => k.label_style), "mixed") : "none",
+        numbering: first((r) => r.answer_key?.numbering) ?? "unknown",
+        sets_in_key: [...new Set(keys.flatMap((k) => (Array.isArray(k.sets_in_key) ? k.sets_in_key : [])))],
+        set_used: first((r) => r.answer_key?.set_used),
+        transcript: found ? transcript : {},
+        note: keys.map((k) => String(k.note ?? "").trim()).filter(Boolean).join(" "),
+      }
+    : null;
+
+  const totals = plans.map((r) => posInt(r.total_questions)).filter((n): n is number => n !== null);
+  return {
+    pages: first((r) => posInt(r.pages)),
+    numbering: first((r) => r.numbering) ?? "unknown",
+    total_questions: totals.length ? Math.max(...totals) : null,
+    sections,
+    answer_key: answerKey,
+    marks_config: first((r) => (r.marks_config && typeof r.marks_config === "object" ? r.marks_config : null)),
+    notes: plans.map((r) => String(r.notes ?? "").trim()).filter(Boolean).join(" "),
+  };
+}
 
 /**
  * One call to the NVIDIA model with the pictures of `pages` (paper page
@@ -190,6 +358,52 @@ export type NvidiaOutcome = { text?: string; usage?: Json; error?: string; retry
  * a stall (pause, retry), "did not answer in time" and "cut off" split the part.
  */
 export async function callNvidia(opts: {
+  service: Client;
+  bucket: string;
+  storagePath: string;
+  model: string;
+  prompt: string;
+  pages: { from: number; to: number };
+  timeoutMs: number;
+  /** The index pass's prompt for one group of its pages (its own page window). */
+  planPromptFor?: (pages: { from: number; to: number }) => string;
+}): Promise<NvidiaOutcome> {
+  const { from, to } = opts.pages;
+  // The index pass reads Gemini's window, which is longer than one request
+  // takes: read it as groups, side by side, and join their indexes.
+  if (to - from + 1 > NVIDIA_MAX_IMAGES && opts.prompt.includes(PLAN_START)) {
+    const groups = pageGroups(from, to);
+    const outs = await Promise.all(
+      groups.map((g) =>
+        callNvidiaOnce({
+          ...opts,
+          pages: g,
+          prompt:
+            (opts.planPromptFor ? opts.planPromptFor(g) : opts.prompt) +
+            `\n\nTHIS REQUEST CARRIES ONLY PAPER PAGES ${g.from} TO ${g.to} of the pages above; the rest go to ` +
+            `separate requests whose indexes are joined with yours. Report what THESE pages show, with PAPER ` +
+            `page numbers (${g.from}–${g.to}).`,
+        })
+      )
+    );
+    const failed = outs.find((o) => o.error);
+    if (failed) return failed;
+    const raws = outs.map((o) => extractDelimitedJson(o.text ?? "", PLAN_START, PLAN_END));
+    if (raws.some((r) => !r)) return { error: "NVIDIA's index of some pages could not be read.", retryable: true };
+    const usage = outs.reduce(
+      (u, o) => ({
+        prompt_tokens: u.prompt_tokens + (o.usage?.prompt_tokens ?? 0),
+        completion_tokens: u.completion_tokens + (o.usage?.completion_tokens ?? 0),
+        total_tokens: u.total_tokens + (o.usage?.total_tokens ?? 0),
+      }),
+      { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+    );
+    return { text: `${PLAN_START}\n${JSON.stringify(mergePlans(raws, groups))}\n${PLAN_END}`, usage, retryable: true };
+  }
+  return callNvidiaOnce(opts);
+}
+
+async function callNvidiaOnce(opts: {
   service: Client;
   bucket: string;
   storagePath: string;

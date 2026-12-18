@@ -85,22 +85,9 @@ import {
 // is given the single pass's time rather than a slice's.
 import { BACKGROUND_STALE_MS } from "./legacy.ts";
 // The NVIDIA-hosted model: a separate path, taken only when the job's model is one of its ids.
-import {
-  NVIDIA_PAGES_PER_PART,
-  OPTIONS_RULE,
-  callNvidia,
-  isNvidiaModel,
-  nvidiaKeyWindow,
-  nvidiaMaxInFlight,
-} from "./nvidia.ts";
-
-/**
- * The index pass's pages for this job's model. NVIDIA takes at most four
- * pictures per request, so it reads a shorter window; Gemini's is unchanged.
- */
-function keyWindowFor(model: string, pages: number, which: "tail" | "head"): PageChunk {
-  return isNvidiaModel(model) ? nvidiaKeyWindow(pages, which) : keyWindow(pages, which);
-}
+// Its index pass reads Gemini's window too (callNvidia reads it in groups of
+// four pictures), and its parts get Gemini's prompts plus OPTIONS_RULE.
+import { NVIDIA_PAGES_PER_PART, OPTIONS_RULE, callNvidia, isNvidiaModel, nvidiaMaxInFlight } from "./nvidia.ts";
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -746,10 +733,20 @@ async function callModel(
     bucket: ctx.bucket,
     storagePath: String(ctx.job.storage_path ?? ""),
     model,
-    // Extraction prompts get the options rule; the index pass does not need it.
+    // Extraction prompts get the options rule; the index pass does not.
     prompt: prompt.includes(JSON_START) ? prompt + OPTIONS_RULE : prompt,
     pages,
     timeoutMs,
+    // The index pass's window is read as groups of four: each group's prompt
+    // names its own pages, so the page numbers it reports are paper pages.
+    planPromptFor: prompt.includes(PLAN_START)
+      ? (g) =>
+          buildPlanPrompt({
+            language: ctx.job.language,
+            sectionNames: ctx.job.section_names ?? [],
+            window: { from: g.from, to: g.to, total: orch?.pageCount ?? g.to },
+          })
+      : undefined,
   });
   return { ...out, slot: shard.slot };
 }
@@ -871,17 +868,12 @@ function promptForShard(ctx: TickContext, orch: Orchestration, shard: ShardState
     });
   }
   if (shard.pages && orch.pageCount) {
-    // The NVIDIA model's index pass sees only four pages, too few to say which
-    // section a question number belongs to (it filed Chemistry 7–8 as Physics
-    // on 2026-12-18). Its workers name sections from their own pages instead;
-    // the transcribed key is still handed over.
-    const nvidia = isNvidiaModel(shard.model ?? ctx.model);
     return buildPageShardPrompt({
       language: ctx.job.language,
       sectionNames: ctx.job.section_names ?? [],
       pages: { from: shard.pages.from, to: shard.pages.to, ctxTo: shard.pages.ctxTo, total: orch.pageCount },
       answerKeyJson: orch.plan?.answerKey ? JSON.stringify(orch.plan.answerKey, null, 2) : null,
-      sectionRanges: !nvidia && orch.plan?.sections?.length
+      sectionRanges: orch.plan?.sections?.length
         ? orch.plan.sections.map((s) => ({
             name: s.name,
             from: s.from,
@@ -892,7 +884,7 @@ function promptForShard(ctx: TickContext, orch: Orchestration, shard: ShardState
         : null,
       // Which pages the index pass read — the section list above is only as
       // complete as those pages.
-      indexedPages: !nvidia && orch.planShard?.pages
+      indexedPages: orch.planShard?.pages
         ? { from: orch.planShard.pages.from, to: orch.planShard.pages.ctxTo }
         : null,
       totalQuestions: orch.plan?.totalQuestions ?? null,
@@ -1148,7 +1140,7 @@ export async function beginJob(ctx: TickContext, orch: Orchestration, pdfBase64:
     model: planModel === ctx.model ? null : planModel,
     // Page mode: read only the last pages, where the key is printed. A whole
     // 25-page image-heavy paper took longer to read than one live call allows.
-    pages: isPageMode(orch) ? keyWindowFor(ctx.model, orch.pageCount!, "tail") : null,
+    pages: isPageMode(orch) ? keyWindow(orch.pageCount!, "tail") : null,
   };
   orch.planShard = planShard;
   let planPdf = pdfBase64;
@@ -1434,7 +1426,7 @@ export async function tick(ctx: TickContext): Promise<TickOutcome> {
           // The key pages held no key → read the FRONT of the paper. Anything
           // else (timeout, 503) → the same tail window on another key.
           const which = lastOutcome.includes(NO_KEY_ON_TAIL) ? "head" : "tail";
-          planShard.pages = keyWindowFor(ctx.model, next.pageCount!, which);
+          planShard.pages = keyWindow(next.pageCount!, which);
           const made = await materialiseChunk({ ...ctx, job: { ...ctx.job, orchestration: next } }, planShard.pages);
           if ("error" in made) {
             planShard.pages = null;

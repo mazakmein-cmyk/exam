@@ -1398,17 +1398,16 @@ export default function AiPdfImportDialog({
                 </RadioGroupPrimitive.Root>
               </section>
 
-              {/* How the paper is read — not a choice for the NVIDIA model, which always reads a few pages per part */}
-              {!modelOpt.pageImages && (
+              {/* How the paper is read. The NVIDIA model takes four pages per request, so it offers only "Split into parts". */}
               <section className="space-y-2">
                 <FieldLabel id="ai-import-readmode-label">How to read the paper</FieldLabel>
                 <RadioGroupPrimitive.Root
-                  value={readMode}
+                  value={modelOpt.pageImages ? "parallel" : readMode}
                   onValueChange={(v) => setReadMode(v as AiImportMode)}
                   aria-labelledby="ai-import-readmode-label"
                   className="grid gap-3 sm:grid-cols-2"
                 >
-                  {AI_IMPORT_MODES.map((m) => (
+                  {AI_IMPORT_MODES.filter((m) => !modelOpt.pageImages || m.id === "parallel").map((m) => (
                     <RadioGroupPrimitive.Item
                       key={m.id}
                       value={m.id}
@@ -1435,7 +1434,6 @@ export default function AiPdfImportDialog({
                   ))}
                 </RadioGroupPrimitive.Root>
               </section>
-              )}
 
               {/* Existing questions */}
               {existingQs > 0 && (

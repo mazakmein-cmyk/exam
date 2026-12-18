@@ -72,7 +72,7 @@ export const AI_IMPORT_MODELS: AiImportModelOption[] = [
     label: "Qwen 4 (NVIDIA)",
     badge: "New",
     engine: "live",
-    headline: "Fastest in our checks, with every printed answer right on a JEE paper.",
+    headline: "Fastest in our checks, and found every question of a JEE paper.",
     detail: "Reads pictures of the pages. Can guess options where the paper prints none — those are marked for you to check.",
     eta: "Usually 1–2 min",
     pageImages: true,

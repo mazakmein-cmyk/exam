@@ -391,10 +391,7 @@ test("the paper is cut by PAGES, one chunk per tick, and no step reads the whole
   has(fn, "export async function pdfSlice(");
   has(fn, "const CHUNKS_PER_TICK = 1;");
   has(fn, "async function materialiseChunk(");
-  has(fn, 'pages: isPageMode(orch) ? keyWindowFor(ctx.model, orch.pageCount!, "tail") : null,', "the index pass must read only the key pages");
-  // keyWindowFor gives every Gemini model the same keyWindow as before; only
-  // the NVIDIA model (four pictures per request at most) gets a narrower one.
-  has(fn, "return isNvidiaModel(model) ? nvidiaKeyWindow(pages, which) : keyWindow(pages, which);", "Gemini keeps the old key window");
+  has(fn, 'pages: isPageMode(orch) ? keyWindow(orch.pageCount!, "tail") : null,', "the index pass must read only the key pages");
   has(fn, 'const which = lastOutcome.includes(NO_KEY_ON_TAIL) ? "head" : "tail";', "no key at the back → read the front");
   has(fn, "next.shards = buildPageShards(next, ctx.engine, null);", "a failed index pass must still import the paper, without answers");
   has(fn, "if (value && shard.pages) fixChunkPageNumbers(value, shard.pages);", "figure pages must be paper pages");
