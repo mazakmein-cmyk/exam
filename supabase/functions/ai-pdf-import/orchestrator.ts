@@ -84,6 +84,23 @@ import {
 // The single pass's clock. The whole-paper fallback IS the single pass, so it
 // is given the single pass's time rather than a slice's.
 import { BACKGROUND_STALE_MS } from "./legacy.ts";
+// The NVIDIA-hosted model: a separate path, taken only when the job's model is one of its ids.
+import {
+  NVIDIA_PAGES_PER_PART,
+  OPTIONS_RULE,
+  callNvidia,
+  isNvidiaModel,
+  nvidiaKeyWindow,
+  nvidiaMaxInFlight,
+} from "./nvidia.ts";
+
+/**
+ * The index pass's pages for this job's model. NVIDIA takes at most four
+ * pictures per request, so it reads a shorter window; Gemini's is unchanged.
+ */
+function keyWindowFor(model: string, pages: number, which: "tail" | "head"): PageChunk {
+  return isNvidiaModel(model) ? nvidiaKeyWindow(pages, which) : keyWindow(pages, which);
+}
 
 // deno-lint-ignore no-explicit-any
 type Json = any;
@@ -223,6 +240,9 @@ const isModelStall = (error: string | null | undefined) => /did not answer|busy|
  * and only move on when no key does.
  */
 function modelForRetry(current: string, lastError: string | null | undefined): string {
+  // The creator chose the NVIDIA model: a busy or slow NVIDIA waits and retries
+  // on NVIDIA. It never quietly becomes a Gemini run.
+  if (isNvidiaModel(current)) return current;
   const e = lastError ?? "";
   // "not available to ANY of the keys": the call already walked the whole
   // chain and every key said 404. That is the job's own evidence, and it beats
@@ -699,6 +719,41 @@ async function callLive(
   return { text: generateContentText(reply), usage: reply?.usageMetadata ?? null, retryable: true, slot: served };
 }
 
+/**
+ * One live call on whichever provider the model belongs to. Gemini models go
+ * to callLive exactly as before; the NVIDIA model is handed the PICTURES of
+ * this worker's pages (nvidia.ts) instead of the PDF chunk.
+ */
+async function callModel(
+  ctx: TickContext,
+  shard: ShardState,
+  model: string,
+  prompt: string,
+  pdfBase64: string,
+  timeoutMs: number,
+  opts: { thinkingLevel?: ThinkingLevel } = {}
+): Promise<LiveOutcome> {
+  if (!isNvidiaModel(model)) return callLive(model, prompt, pdfBase64, shard.slot, timeoutMs, opts);
+  const orch = ctx.job.orchestration as Orchestration | null;
+  const pages = shard.pages
+    ? { from: shard.pages.from, to: shard.pages.ctxTo }
+    : { from: 1, to: orch?.pageCount ?? 0 };
+  if (!pages.to) {
+    return { error: "The NVIDIA model needs the paper's page count, which could not be read.", retryable: false, slot: shard.slot };
+  }
+  const out = await callNvidia({
+    service: ctx.service,
+    bucket: ctx.bucket,
+    storagePath: String(ctx.job.storage_path ?? ""),
+    model,
+    // Extraction prompts get the options rule; the index pass does not need it.
+    prompt: prompt.includes(JSON_START) ? prompt + OPTIONS_RULE : prompt,
+    pages,
+    timeoutMs,
+  });
+  return { ...out, slot: shard.slot };
+}
+
 // ─── The index pass ──────────────────────────────────────────────────────────
 
 /** The index pass's deadline for one attempt, by the engine it runs on. */
@@ -731,12 +786,12 @@ async function recordPlanText(ctx: TickContext, shard: ShardState, text: string)
 async function runPlan(ctx: TickContext, shard: ShardState, prompt: string, pdfBase64: string) {
   const started = Date.now();
   const model = shard.model ?? ctx.model;
-  let out = await callLive(model, prompt, pdfBase64, shard.slot, PLAN_CALL_MS(), { thinkingLevel: "low" });
+  let out = await callModel(ctx, shard, model, prompt, pdfBase64, PLAN_CALL_MS(), { thinkingLevel: "low" });
   if (out.error && /thinking/i.test(out.error)) {
     // The model or API revision does not take thinkingLevel (2.5 Flash uses a
     // budget, not a level). Low thinking is a speed-up, not a requirement.
     const left = PLAN_CALL_MS() - (Date.now() - started);
-    if (left > 20_000) out = await callLive(model, prompt, pdfBase64, shard.slot, left);
+    if (left > 20_000) out = await callModel(ctx, shard, model, prompt, pdfBase64, left);
   }
   if (out.error || !out.text) {
     await recordShard(ctx.service, ctx.job.id, shard, null, "failed", `${out.error ?? "The index pass returned nothing."} [${model}]`);
@@ -816,12 +871,17 @@ function promptForShard(ctx: TickContext, orch: Orchestration, shard: ShardState
     });
   }
   if (shard.pages && orch.pageCount) {
+    // The NVIDIA model's index pass sees only four pages, too few to say which
+    // section a question number belongs to (it filed Chemistry 7–8 as Physics
+    // on 2026-12-18). Its workers name sections from their own pages instead;
+    // the transcribed key is still handed over.
+    const nvidia = isNvidiaModel(shard.model ?? ctx.model);
     return buildPageShardPrompt({
       language: ctx.job.language,
       sectionNames: ctx.job.section_names ?? [],
       pages: { from: shard.pages.from, to: shard.pages.to, ctxTo: shard.pages.ctxTo, total: orch.pageCount },
       answerKeyJson: orch.plan?.answerKey ? JSON.stringify(orch.plan.answerKey, null, 2) : null,
-      sectionRanges: orch.plan?.sections?.length
+      sectionRanges: !nvidia && orch.plan?.sections?.length
         ? orch.plan.sections.map((s) => ({
             name: s.name,
             from: s.from,
@@ -832,7 +892,7 @@ function promptForShard(ctx: TickContext, orch: Orchestration, shard: ShardState
         : null,
       // Which pages the index pass read — the section list above is only as
       // complete as those pages.
-      indexedPages: orch.planShard?.pages
+      indexedPages: !nvidia && orch.planShard?.pages
         ? { from: orch.planShard.pages.from, to: orch.planShard.pages.ctxTo }
         : null,
       totalQuestions: orch.plan?.totalQuestions ?? null,
@@ -892,7 +952,7 @@ async function startBackgroundShard(
 /** Run a live worker to completion and record whatever it produced. */
 async function runLiveShard(ctx: TickContext, shard: ShardState, prompt: string, pdfBase64: string) {
   const model = shard.model ?? ctx.model;
-  const out = await callLive(model, prompt, pdfBase64, shard.slot, LIVE_CALL_MS());
+  const out = await callModel(ctx, shard, model, prompt, pdfBase64, LIVE_CALL_MS());
   if (out.slot !== shard.slot) {
     console.warn(`[ai-pdf-import] part ${shard.i} opened on ${shard.slot} but was served by ${out.slot}`);
   }
@@ -973,7 +1033,11 @@ function buildPageShards(orch: Orchestration, engine: "background" | "live", pla
         return lp && (acc === null || lp > acc) ? lp : acc;
       }, null)
     : null;
-  const chunks = planPageChunks(pages, TARGET_PAGES(), MAX_SHARDS(), lastQuestionPage);
+  // NVIDIA takes four pictures per request: three owned pages plus one of
+  // context, as many parts as that needs (they run nvidiaMaxInFlight() at a time).
+  const chunks = isNvidiaModel(ORCH_DEFAULT_MODEL.get(orch))
+    ? planPageChunks(pages, NVIDIA_PAGES_PER_PART, Math.ceil(pages / NVIDIA_PAGES_PER_PART), lastQuestionPage)
+    : planPageChunks(pages, TARGET_PAGES(), MAX_SHARDS(), lastQuestionPage);
   // Open on a model that is answering right now, on a key that has it. The
   // best evidence is the job's own: if the index pass had to leave the
   // requested model and succeeded elsewhere, that is where the workers start.
@@ -1084,7 +1148,7 @@ export async function beginJob(ctx: TickContext, orch: Orchestration, pdfBase64:
     model: planModel === ctx.model ? null : planModel,
     // Page mode: read only the last pages, where the key is printed. A whole
     // 25-page image-heavy paper took longer to read than one live call allows.
-    pages: isPageMode(orch) ? keyWindow(orch.pageCount!, "tail") : null,
+    pages: isPageMode(orch) ? keyWindowFor(ctx.model, orch.pageCount!, "tail") : null,
   };
   orch.planShard = planShard;
   let planPdf = pdfBase64;
@@ -1370,7 +1434,7 @@ export async function tick(ctx: TickContext): Promise<TickOutcome> {
           // The key pages held no key → read the FRONT of the paper. Anything
           // else (timeout, 503) → the same tail window on another key.
           const which = lastOutcome.includes(NO_KEY_ON_TAIL) ? "head" : "tail";
-          planShard.pages = keyWindow(next.pageCount!, which);
+          planShard.pages = keyWindowFor(ctx.model, next.pageCount!, which);
           const made = await materialiseChunk({ ...ctx, job: { ...ctx.job, orchestration: next } }, planShard.pages);
           if ("error" in made) {
             planShard.pages = null;
@@ -1506,7 +1570,13 @@ export async function tick(ctx: TickContext): Promise<TickOutcome> {
       }
     }
 
-    const queued = next.shards.filter((s) => s.status === "queued" && ms(s.notBefore) <= Date.now());
+    let queued = next.shards.filter((s) => s.status === "queued" && ms(s.notBefore) <= Date.now());
+    // NVIDIA's free tier takes about four requests in flight per account. A
+    // job holds at most nvidiaMaxInFlight(); the rest wait for a later tick.
+    if (isNvidiaModel(ctx.model)) {
+      const inFlightNow = next.shards.filter((s) => s.status === "running").length;
+      queued = queued.slice(0, Math.max(0, nvidiaMaxInFlight() - inFlightNow));
+    }
     if (queued.length) {
       // Only the workers this tick will actually launch are moved to running,
       // and that status is written BEFORE the launch, so a tick arriving four

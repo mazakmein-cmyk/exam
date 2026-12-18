@@ -8,7 +8,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 
-export type AiImportModelId = "gemini-3.5-flash" | "gemini-2.5-flash";
+export type AiImportModelId = "gemini-3.5-flash" | "gemini-2.5-flash" | "qwen4-35b-nvidia";
 export type AiImportEngine = "background" | "live";
 
 export type AiImportModelOption = {
@@ -22,6 +22,12 @@ export type AiImportModelOption = {
   detail: string;
   /** Rough duration for a 25–30 page paper, from the live checks. */
   eta: string;
+  /**
+   * Reads pictures of the pages instead of the PDF (the NVIDIA model): the
+   * browser renders and uploads them before the import starts, and the paper
+   * is always split into parts.
+   */
+  pageImages?: boolean;
 };
 
 /**
@@ -56,6 +62,20 @@ export const AI_IMPORT_MODELS: AiImportModelOption[] = [
     headline: "Weaker on formula-heavy questions in our checks.",
     detail: "Reads the paper in small parts at once — keep this window open while it runs.",
     eta: "Usually 2–4 min",
+  },
+  {
+    // Qwen4-35B on NVIDIA Build (supabase/functions/ai-pdf-import/nvidia.ts).
+    // 2026-12-18 checks on a 25-page JEE Main paper: 72/72 questions, 26/26
+    // printed MCQ answers, ~1 min. It can write options for a question that
+    // prints none; the server flags those for review.
+    id: "qwen4-35b-nvidia",
+    label: "Qwen 4 (NVIDIA)",
+    badge: "New",
+    engine: "live",
+    headline: "Fastest in our checks, with every printed answer right on a JEE paper.",
+    detail: "Reads pictures of the pages. Can guess options where the paper prints none — those are marked for you to check.",
+    eta: "Usually 1–2 min",
+    pageImages: true,
   },
 ];
 

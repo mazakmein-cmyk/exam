@@ -168,6 +168,64 @@ Why 2.5 Flash cannot run in the background: Gemini refuses it
 (`Model 'gemini-2.5-flash' does not support background interactions`), and the
 Batch API returns `FAILED_PRECONDITION` on this key. Both were tried live.
 
+### The third model: Qwen 4 on NVIDIA (2026-12-18)
+
+`qwen4-35b-nvidia` in the dialog is `qwen/qwen4-35b-a3b` on NVIDIA Build
+(OpenAI-compatible API). It is a separate path beside Gemini — `nvidia.ts` —
+and every Gemini call is unchanged.
+
+**Setup:** one function secret, then redeploy `ai-pdf-import`:
+
+```bash
+supabase secrets set NVIDIA_API_KEY=<nvapi-… key>
+```
+
+Without it, starting an import on this model is refused with "The NVIDIA model
+is not set up yet" (code `model_unconfigured`); the Gemini models are not affected.
+
+**How it differs:**
+
+- **It reads page pictures, not the PDF.** No NVIDIA model takes a PDF, and the
+  edge function cannot render one. So when this model is chosen, the browser
+  draws every page with PDF.js (~1100 px wide JPEG, 60–160 KB each) and stores it
+  beside the PDF as `<pdf path without .pdf>.pages/p001.jpg …`
+  (`src/services/aiImportPageImages.ts`). `start` refuses the run if fewer
+  pictures than pages are stored (`pages_missing`). They are removed when the
+  result is imported (`ack`); a run that fails leaves them behind.
+- **At most four pictures per request.** Five or more are refused with a 422
+  "content safety screening" error, whatever their size (four full pages pass,
+  five 27 KB thumbnails fail). So the paper is cut into parts of 3 pages plus
+  1 page of overlap, the index pass reads the last (or first) 4 pages instead
+  of Gemini's window, and `callNvidia` refuses more than 4 pages before calling.
+- **It always splits by page.** "How to read the paper" is hidden for it, and
+  the server ignores `single` for it.
+- **Sections come from the part's own pages.** Four pages are too few for the
+  index pass to say which section a question number belongs to (one run filed
+  Chemistry 7–8 under Physics), so NVIDIA parts get no section ranges and name
+  each section from its heading or content. The transcribed answer key is still
+  handed over, and when it has no answer for a question the part uses the
+  "Ans." printed on its own pages.
+- **Thinking is off** (`chat_template_kwargs.enable_thinking: false`). With it
+  on, a five-page part took 80–186 s, past the 150 s wall clock; with it off,
+  8–32 s.
+- **At most 3 parts in flight per job** (`AI_IMPORT_NVIDIA_MAX_IN_FLIGHT`).
+  The free tier takes about 4 requests at once **per NVIDIA account** (a second
+  key on the same account adds nothing); a 429 or 503 is "busy", which pauses
+  and retries **on NVIDIA** — it never quietly becomes a Gemini run.
+- **Made-up options.** With thinking off it sometimes writes options for a
+  question that prints none (seen on "Ans. (2)" under an option-less question).
+  An extra last rule in the prompt reduces it; options that are only labels
+  ("(1)".."(4)") become the placeholder; bare "1".."4" / "0".."3" are kept but
+  listed in needs_manual_review for the creator to check.
+
+**Checks (2026-12-18, JEE Main 04-04-2024 Shift 1 solutions PDF, 25 pages):**
+the production-shaped run (4-page index pass, 3+1 parts, 3 in flight) took
+62–67 s for the whole paper. Two runs: 72/72 questions both times; 26/26 and
+25/26 printed MCQ answers (the miss came back as the placeholder for review,
+not a wrong answer).
+One run of the pages 15–16 part silently dropped page 16 (two reruns of the same
+part were complete) — skim the question count per section after an import.
+
 ## Architecture
 
 ```

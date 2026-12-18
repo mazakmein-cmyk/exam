@@ -85,6 +85,7 @@ import {
   tick,
 } from "./orchestrator.ts";
 import { pdfPageCount } from "./pdf.ts";
+import { countPageImages, isNvidiaModel, nvidiaKey, removePageImages } from "./nvidia.ts";
 import { BACKGROUND_STALE_MS, pollJob, runLiveJob, startBackgroundJob } from "./legacy.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -145,6 +146,8 @@ const ENGINE_35: Engine = Deno.env.get("AI_IMPORT_35_ENGINE") === "background" ?
 const MODELS: Record<string, { engine: Engine }> = {
   "gemini-3.5-flash": { engine: ENGINE_35 },
   "gemini-2.5-flash": { engine: "live" },
+  // Qwen4-35B on NVIDIA (nvidia.ts). Always split by page, reads page pictures.
+  "qwen4-35b-nvidia": { engine: "live" },
 };
 
 const BUCKET = "exam-pdfs";
@@ -323,6 +326,10 @@ async function handleStart(service: Client, userId: string, body: Json): Promise
   if (language !== "en" && language !== "hi") return fail(400, "bad_request", "Language must be en or hi.");
   const modelSpec = MODELS[model];
   if (!modelSpec) return fail(400, "bad_model", "That model is not available for import.");
+  const nvidia = isNvidiaModel(model);
+  if (nvidia && !nvidiaKey()) {
+    return fail(503, "model_unconfigured", "The NVIDIA model is not set up yet. Pick a Gemini model for now.");
+  }
   // The client uploads to `${user.id}/${examId}/…pdf`; anything else is refused
   // before Storage is touched, so a caller cannot make the platform read other
   // people's files.
@@ -395,6 +402,30 @@ async function handleStart(service: Client, userId: string, body: Json): Promise
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.byteLength === 0) return fail(400, "pdf_missing", "The uploaded PDF is empty.");
   if (bytes.byteLength > MAX_PDF_BYTES) return fail(413, "pdf_too_large", "PDF is over 40 MB. Split it or compress it first.");
+  // The NVIDIA model reads page pictures the browser stored beside the PDF, one
+  // part of a few pages at a time. Check both are possible BEFORE recording a
+  // job, so a creator is told now rather than by a failed run.
+  let nvidiaPageCount: number | null = null;
+  if (nvidia) {
+    if (!canParallel) {
+      return fail(503, "model_unconfigured", "The NVIDIA model needs the split-into-parts import, which is not available right now. Pick a Gemini model.");
+    }
+    if (bytes.byteLength > MAX_CUT_BYTES()) {
+      return fail(413, "pdf_too_large", "This PDF is too big for the NVIDIA model. Pick a Gemini model, or compress the PDF.");
+    }
+    nvidiaPageCount = await pdfPageCount(bytes);
+    if (!nvidiaPageCount) {
+      return fail(400, "pdf_unreadable", "The NVIDIA model could not count this PDF's pages. Pick a Gemini model.");
+    }
+    const stored = await countPageImages(service, BUCKET, storagePath);
+    if (stored < nvidiaPageCount) {
+      return fail(
+        400,
+        "pages_missing",
+        `Only ${stored} of ${nvidiaPageCount} page pictures were uploaded. Start the import again.`
+      );
+    }
+  }
   const pdfBase64 = encodeBase64(bytes);
   const { data: pub } = service.storage.from(BUCKET).getPublicUrl(storagePath);
 
@@ -402,7 +433,8 @@ async function handleStart(service: Client, userId: string, body: Json): Promise
   // preference) AND the database can plan one. "single" is honoured absolutely:
   // it is the escape hatch for a paper the split gets wrong, so it must never
   // quietly become a parallel run.
-  const parallel = requestedMode !== "single" && canParallel;
+  // The NVIDIA model has no single pass: it reads a few page pictures per part.
+  const parallel = (nvidia || requestedMode !== "single") && canParallel;
   const row: Json = {
     user_id: userId,
     exam_id: examId,
@@ -452,7 +484,7 @@ async function handleStart(service: Client, userId: string, body: Json): Promise
     // 0.7 s of CPU on a 2.4 MB paper. A PDF pdf-lib cannot read, or one too
     // big to hold twice in memory, runs as one PDF the way it did before.
     if (bytes.byteLength <= MAX_CUT_BYTES()) {
-      const pageCount = await pdfPageCount(bytes);
+      const pageCount = nvidiaPageCount ?? (await pdfPageCount(bytes));
       if (pageCount) {
         job.orchestration.pageCount = pageCount;
         job.orchestration.partsDir = `${userId}/${examId}/ai-import-parts/${job.id}`;
@@ -589,9 +621,11 @@ async function handleHealth(service: Client): Promise<Response> {
 
 async function handleAck(service: Client, userId: string, body: Json): Promise<Response> {
   const parallel = await parallelAvailable(service);
-  const { job, res } = await loadOwnJob(service, userId, body, "id,user_id" + (parallel ? ",orchestration" : ""));
+  const { job, res } = await loadOwnJob(service, userId, body, "id,user_id,model,storage_path" + (parallel ? ",orchestration" : ""));
   if (res) return res;
   if (job.orchestration) await cleanupParts(service, BUCKET, job);
+  // The page pictures an NVIDIA run read are not needed once its result is imported.
+  if (isNvidiaModel(job.model) && job.storage_path) await removePageImages(service, BUCKET, job.storage_path);
   // The result has been imported: remember that, and drop the reply along with
   // the parts it was merged from — together they are the better part of a
   // megabyte, and the questions now live in parsed_questions.

@@ -159,8 +159,9 @@ test("a stopped run is announced, says what was happening, and Retry takes focus
   has(render, "if (failure) retryRef.current?.focus();");
   has(render, '<DialogDescription role="status">', "phase changes are read out");
   has(render, 'className="sr-only" aria-live="polite"', "step changes are read out, not the clock");
-  has(render, "Stopped at step {STEP_ORDER.indexOf(failure.stepId) + 1}: {STEP_DOING[failure.stepId]}", "a stopped step is not described as done");
-  has(render, 'step.status === "active" || step.status === "failed" ? STEP_DOING[step.id] : step.label');
+  // forModel swaps "Gemini" for the reader's name on the NVIDIA model; Gemini runs read exactly as before.
+  has(render, "Stopped at step {STEP_ORDER.indexOf(failure.stepId) + 1}: {forModel(STEP_DOING[failure.stepId], ctxRef.current?.model)}", "a stopped step is not described as done");
+  has(render, 'step.status === "active" || step.status === "failed" ? forModel(STEP_DOING[step.id], model) : forModel(step.label, model)');
 });
 
 test("the write shield lives inside the panel, takes focus, has progressbar semantics, and hides the close X", () => {
@@ -169,7 +170,7 @@ test("the write shield lives inside the panel, takes focus, has progressbar sema
   has(render, "ref={shieldRef} tabIndex={-1}");
   has(render, "if (committing) shieldRef.current?.focus();");
   has(render, 'role="progressbar"');
-  has(render, "aria-label={step.label}", "each step's bar is named by its step");
+  has(render, "aria-label={forModel(step.label, model)}", "each step's bar is named by its step");
   has(render, '"[&>button:last-child]:invisible"', "the X leaves the tab order while saving");
   has(dialog, "if (!next && committing) return;", "closing mid-write is still refused (pinned by the gating test too)");
 });

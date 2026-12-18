@@ -288,7 +288,10 @@ test("the creator can choose how the paper is read, and 'single' is absolute", (
   // degrade: asking for the split on a database that cannot plan one gets a
   // single pass, and the reply says so rather than showing the wrong story.
   has(fn, 'body?.mode === "single"');
-  has(fn, 'const parallel = requestedMode !== "single" && canParallel;');
+  // The one exception is the NVIDIA model, which has no single pass (it reads a
+  // few page pictures per part) — `nvidia` is true only for its model id.
+  has(fn, 'const parallel = (nvidia || requestedMode !== "single") && canParallel;');
+  has(fn, "const nvidia = isNvidiaModel(model);");
   has(fn, 'mode: job.orchestration ? "parallel" : "single"', "the reply must report what actually ran");
   has(service, "AI_IMPORT_MODES");
   has(service, 'export const DEFAULT_AI_IMPORT_MODE: AiImportMode = "parallel";');
@@ -388,7 +391,10 @@ test("the paper is cut by PAGES, one chunk per tick, and no step reads the whole
   has(fn, "export async function pdfSlice(");
   has(fn, "const CHUNKS_PER_TICK = 1;");
   has(fn, "async function materialiseChunk(");
-  has(fn, 'pages: isPageMode(orch) ? keyWindow(orch.pageCount!, "tail") : null,', "the index pass must read only the key pages");
+  has(fn, 'pages: isPageMode(orch) ? keyWindowFor(ctx.model, orch.pageCount!, "tail") : null,', "the index pass must read only the key pages");
+  // keyWindowFor gives every Gemini model the same keyWindow as before; only
+  // the NVIDIA model (four pictures per request at most) gets a narrower one.
+  has(fn, "return isNvidiaModel(model) ? nvidiaKeyWindow(pages, which) : keyWindow(pages, which);", "Gemini keeps the old key window");
   has(fn, 'const which = lastOutcome.includes(NO_KEY_ON_TAIL) ? "head" : "tail";', "no key at the back → read the front");
   has(fn, "next.shards = buildPageShards(next, ctx.engine, null);", "a failed index pass must still import the paper, without answers");
   has(fn, "if (value && shard.pages) fixChunkPageNumbers(value, shard.pages);", "figure pages must be paper pages");

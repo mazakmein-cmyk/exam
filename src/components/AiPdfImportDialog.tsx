@@ -71,6 +71,7 @@ import {
   isTerminalAiImportStatus,
   startAiImport,
   uploadAiImportPdf,
+  AI_IMPORT_BUCKET,
   LIVE_WALL_CLOCK_MS,
   type AiImportEngine,
   type AiImportMode,
@@ -78,6 +79,7 @@ import {
   type LastAiImportJob,
   type UploadedPdf,
 } from "@/services/aiImportService";
+import { uploadAiImportPageImages } from "@/services/aiImportPageImages";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -179,7 +181,8 @@ type RunCtx = {
   /** How the paper is handed to Gemini: split into parts, or one request. */
   readMode: AiImportMode;
   pdfFile: File | null;
-  uploaded: (UploadedPdf & { file: File | null }) | null;
+  /** `pageImages`: the page pictures the NVIDIA model reads are stored for this upload. */
+  uploaded: (UploadedPdf & { file: File | null; pageImages?: boolean }) | null;
   jobId: string | null;
   jobStartedAt: number | null;
   rawOutput: string | null;
@@ -218,6 +221,17 @@ const STEP_ORDER: StepId[] = ["upload", "gemini", "parse", "sections", "figures"
 
 const LANGUAGE_LABEL: Record<string, string> = { en: "English", hi: "Hindi" };
 const langLabel = (code: string) => LANGUAGE_LABEL[code] ?? code.toUpperCase();
+
+/**
+ * Who reads the paper, in the dialog's words: "Gemini" for every Gemini model
+ * (the wording that shipped), the model's own name for any other.
+ */
+const readerName = (model?: string | null) => {
+  const m = aiImportModel(model);
+  return m.id.startsWith("gemini") ? "Gemini" : m.label;
+};
+/** A line written about Gemini, said about the model actually reading. Unchanged for Gemini models. */
+const forModel = (text: string, model?: string | null) => text.replace(/\bGemini\b(?! \d)/g, readerName(model));
 
 const MAX_PDF_MB = 40;
 const POLL_MS = 4000;
@@ -397,15 +411,38 @@ export default function AiPdfImportDialog({
 
   // ─── Steps ───
   const stepUpload = async (ctx: RunCtx) => {
-    if (ctx.uploaded && ctx.uploaded.file && ctx.uploaded.file === ctx.pdfFile) {
-      patchStep("upload", { status: "done", detail: `${ctx.uploaded.pdfName} · already uploaded` });
+    const wantsPages = !!aiImportModel(ctx.model).pageImages;
+    const reusable = !!(ctx.uploaded && ctx.uploaded.file && ctx.uploaded.file === ctx.pdfFile);
+    if (reusable && (!wantsPages || ctx.uploaded!.pageImages)) {
+      patchStep("upload", { status: "done", detail: `${ctx.uploaded!.pdfName} · already uploaded` });
       return;
     }
-    if (!ctx.pdfFile) throw new Error("Choose a PDF first.");
-    patchStep("upload", { status: "active", live: `Uploading ${ctx.pdfFile.name}…` });
-    const up = await uploadAiImportPdf(examId, ctx.language, ctx.pdfFile);
-    ensureLive(ctx);
-    ctx.uploaded = { ...up, file: ctx.pdfFile };
+    if (!reusable) {
+      if (!ctx.pdfFile) throw new Error("Choose a PDF first.");
+      patchStep("upload", { status: "active", live: `Uploading ${ctx.pdfFile.name}…` });
+      const up = await uploadAiImportPdf(examId, ctx.language, ctx.pdfFile);
+      ensureLive(ctx);
+      ctx.uploaded = { ...up, file: ctx.pdfFile };
+    }
+    const up = ctx.uploaded!;
+    // The NVIDIA model reads pictures of the pages, not the PDF: draw and store
+    // them here, before the import starts (src/services/aiImportPageImages.ts).
+    if (wantsPages && up.file) {
+      patchStep("upload", { status: "active", live: "Preparing the pages…", progress: { done: 0, total: 0 } });
+      const pages = await uploadAiImportPageImages(up.file, up.storagePath, AI_IMPORT_BUCKET, (done, total) => {
+        if (ctx.token === tokenRef.current) patchStep("upload", { live: `Preparing page ${Math.min(done + 1, total)} of ${total}…`, progress: { done, total } });
+      });
+      ensureLive(ctx);
+      up.pageImages = true;
+      patchStep("upload", {
+        status: "done",
+        live: undefined,
+        progress: undefined,
+        // Page count first: the file name is long and the row truncates it.
+        detail: `${pages} pages prepared · ${up.pdfName}`,
+      });
+      return;
+    }
     patchStep("upload", {
       status: "done",
       live: undefined,
@@ -493,7 +530,7 @@ export default function AiPdfImportDialog({
       }
       ctx.jobId = null; // a failed job is not resumed; retry starts a new one
       ctx.jobStartedAt = null;
-      throw new Error(st.error ?? `Gemini stopped (${st.status}).`);
+      throw new Error(st.error ?? forModel(`Gemini stopped (${st.status}).`, ctx.model));
     }
   };
 
@@ -507,7 +544,7 @@ export default function AiPdfImportDialog({
 
   const stepParse = async (ctx: RunCtx) => {
     patchStep("parse", { status: "active", live: "Checking the JSON…" });
-    if (!ctx.rawOutput) throw new Error("Gemini's reply is missing.");
+    if (!ctx.rawOutput) throw new Error(forModel("Gemini's reply is missing.", ctx.model));
     const report = parseExamJson(ctx.rawOutput, parseCtxFor(ctx));
     if (!report.ok) throw new Error(report.fatalReason ?? "The reply could not be read as exam JSON.");
     ctx.labelsCleaned = normalizeReportOptionLabels(report);
@@ -821,7 +858,7 @@ export default function AiPdfImportDialog({
       language,
       model,
       mode: mode === "replace" && replaceBlockedReason ? "append" : mode,
-      readMode,
+      readMode: aiImportModel(model).pageImages ? "parallel" : readMode,
       pdfFile,
       // Same File as the last run → the upload step reuses it.
       uploaded: prev?.uploaded && prev.uploaded.file === pdfFile ? prev.uploaded : null,
@@ -854,7 +891,7 @@ export default function AiPdfImportDialog({
         language: lastJob.language,
         model: modelId,
         mode: "append",
-        readMode,
+        readMode: aiImportModel(modelId).pageImages ? "parallel" : readMode,
         pdfFile: null,
         uploaded: {
           storagePath: lastJob.storagePath,
@@ -907,19 +944,35 @@ export default function AiPdfImportDialog({
       } else if (job.status === "completed" && !job.importedAt) {
         void ackAiImport(job.id).catch(() => {});
       }
+      // The NVIDIA model reads page pictures, which an earlier run on Gemini
+      // never made: fetch the PDF back so the upload step can prepare them.
+      const needsPages = !!aiImportModel(model).pageImages;
+      let pdfBack: File | null = null;
+      if (needsPages) {
+        try {
+          pdfBack = await downloadAiImportPdf(job.storagePath, job.pdfName);
+        } catch (e) {
+          toast({
+            title: "Couldn't fetch the PDF back",
+            description: e instanceof Error ? e.message : "Choose the PDF again to read it with this model.",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
       ctxRef.current = {
         token: 0,
         language,
         model,
         mode: mode === "replace" && replaceBlockedReason ? "append" : mode,
-        readMode,
-        pdfFile: null,
+        readMode: needsPages ? "parallel" : readMode,
+        pdfFile: pdfBack,
         uploaded: {
           storagePath: job.storagePath,
           publicUrl: job.pdfUrl ?? "",
           pdfName: job.pdfName ?? "paper.pdf",
-          size: 0,
-          file: null,
+          size: pdfBack?.size ?? 0,
+          file: pdfBack,
         },
         jobId: null,
         jobStartedAt: null,
@@ -936,8 +989,12 @@ export default function AiPdfImportDialog({
         forceNewJob: true,
       };
       setSummary(null);
-      setSteps((prev) => prev.map((s) => (s.id === "upload" ? { ...s, status: "done", detail: `${job.pdfName ?? "PDF"} · uploaded earlier` } : s)));
       setPhase("running");
+      if (needsPages) {
+        void runFrom("upload");
+        return;
+      }
+      setSteps((prev) => prev.map((s) => (s.id === "upload" ? { ...s, status: "done", detail: `${job.pdfName ?? "PDF"} · uploaded earlier` } : s)));
       void runFrom("gemini");
     } finally {
       setResumeBusy(false);
@@ -1048,7 +1105,7 @@ export default function AiPdfImportDialog({
     // a finished reply is offered again for two hours.
     if (!next && phase === "running" && !failure && steps.some((s) => s.status === "active" && s.id !== "upload")) {
       toast({
-        title: geminiActive ? "Gemini keeps working" : "Import paused",
+        title: geminiActive ? forModel("Gemini keeps working", ctxRef.current?.model) : "Import paused",
         description: "Reopen Import from PDF any time to pick this run up where it is.",
       });
     }
@@ -1116,7 +1173,7 @@ export default function AiPdfImportDialog({
                 <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 Import from PDF
               </DialogTitle>
-              <DialogDescription>Gemini reads the paper and fills this exam with its questions.</DialogDescription>
+              <DialogDescription>{forModel("Gemini reads the paper and fills this exam with its questions.", model)}</DialogDescription>
             </DialogHeader>
 
             <div className={BODY}>
@@ -1341,7 +1398,8 @@ export default function AiPdfImportDialog({
                 </RadioGroupPrimitive.Root>
               </section>
 
-              {/* How the paper is read */}
+              {/* How the paper is read — not a choice for the NVIDIA model, which always reads a few pages per part */}
+              {!modelOpt.pageImages && (
               <section className="space-y-2">
                 <FieldLabel id="ai-import-readmode-label">How to read the paper</FieldLabel>
                 <RadioGroupPrimitive.Root
@@ -1377,6 +1435,7 @@ export default function AiPdfImportDialog({
                   ))}
                 </RadioGroupPrimitive.Root>
               </section>
+              )}
 
               {/* Existing questions */}
               {existingQs > 0 && (
@@ -1493,6 +1552,7 @@ export default function AiPdfImportDialog({
                     step={s}
                     index={i}
                     nowMs={nowMs}
+                    model={ctxRef.current?.model ?? model}
                     onRedo={
                       !committing && !failure && REDOABLE.has(s.id) && (s.status === "active" || s.status === "done")
                         ? () => redoFrom(s.id)
@@ -1504,7 +1564,7 @@ export default function AiPdfImportDialog({
               {/* Announce step changes only — never the per-second clock. After the
                   list, so the body's space-y does not treat it as the first row. */}
               <p className="sr-only" aria-live="polite">
-                {activeIndex >= 0 ? `Step ${activeIndex + 1} of ${steps.length}: ${STEP_DOING[steps[activeIndex].id]}` : ""}
+                {activeIndex >= 0 ? `Step ${activeIndex + 1} of ${steps.length}: ${forModel(STEP_DOING[steps[activeIndex].id], ctxRef.current?.model)}` : ""}
               </p>
 
               {failure && (
@@ -1514,14 +1574,14 @@ export default function AiPdfImportDialog({
                     {/* Only the words are the alert — not the three buttons under them. */}
                     <div role="alert" className="min-w-0 flex-1">
                       <p className="text-sm font-semibold">
-                        Stopped at step {STEP_ORDER.indexOf(failure.stepId) + 1}: {STEP_DOING[failure.stepId]}
+                        Stopped at step {STEP_ORDER.indexOf(failure.stepId) + 1}: {forModel(STEP_DOING[failure.stepId], ctxRef.current?.model)}
                       </p>
                       <p className="mt-1 max-h-40 overflow-y-auto break-words text-xs leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
                         {failure.message}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {steps.filter((s) => s.status === "done" || s.status === "skipped").length} of {steps.length} steps finished.
-                        {ctxRef.current?.autoRetries ? " Gemini was retried once automatically before stopping." : ""}
+                        {ctxRef.current?.autoRetries ? forModel(" Gemini was retried once automatically before stopping.", ctxRef.current?.model) : ""}
                       </p>
                     </div>
                   </div>
@@ -1653,9 +1713,9 @@ export default function AiPdfImportDialog({
                 if (!k || summary.answersMarked >= summary.totalQuestions - summary.placeholders) return null;
                 const line =
                   k.found === false
-                    ? "Gemini found no answer key in this PDF — mark the answers in the editor, or import a version of the paper that includes its key."
+                    ? forModel("Gemini found no answer key in this PDF — mark the answers in the editor, or import a version of the paper that includes its key.", summary.model)
                     : k.found === true && k.applied === false
-                      ? "Gemini found an answer key but could not match it to this paper, so it marked nothing rather than guess."
+                      ? forModel("Gemini found an answer key but could not match it to this paper, so it marked nothing rather than guess.", summary.model)
                       : null;
                 if (!line && !k.note) return null;
                 return (
@@ -1715,7 +1775,7 @@ export default function AiPdfImportDialog({
                       ))}
                       {summary.needsReview.length > 0 && summary.skipped.length > 0 && (
                         <li className="bg-muted/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          Skipped by Gemini
+                          {forModel("Skipped by Gemini", summary.model)}
                         </li>
                       )}
                       {summary.skipped.map((r, i) => (
@@ -1735,7 +1795,7 @@ export default function AiPdfImportDialog({
               )}
 
               <p className="text-xs text-muted-foreground">
-                Gemini reads well but not perfectly — skim the numbers in maths questions
+                {readerName(summary.model)} reads well but not perfectly — skim the numbers in maths questions
                 {summary.figuresFailed > 0 ? ", and re-snip the figures that couldn't be cut in the question editor," : ""} before you
                 publish.
               </p>
@@ -1899,7 +1959,7 @@ function ReviewHeading({ summary }: { summary: Summary }) {
       <span className="ml-2 text-xs font-normal text-muted-foreground">
         {summary.needsReview.length > 0 && `${summary.needsReview.length} to review`}
         {summary.needsReview.length > 0 && summary.skipped.length > 0 && " · "}
-        {summary.skipped.length > 0 && `${summary.skipped.length} skipped by Gemini`}
+        {summary.skipped.length > 0 && forModel(`${summary.skipped.length} skipped by Gemini`, summary.model)}
       </span>
     </span>
   );
@@ -1918,10 +1978,13 @@ function StepRow({
   index,
   nowMs,
   onRedo,
+  model,
 }: {
   step: Step;
   index: number;
   nowMs: number;
+  /** The model reading the paper, so its row names it (see forModel). */
+  model?: string | null;
   /** Present when this step can be run again right now (same PDF, then the next steps). */
   onRedo?: () => void;
 }) {
@@ -1978,7 +2041,7 @@ function StepRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
           <p className={`min-w-0 text-sm ${muted ? "text-muted-foreground" : "font-medium"}`}>
-            {step.status === "active" || step.status === "failed" ? STEP_DOING[step.id] : step.label}
+            {step.status === "active" || step.status === "failed" ? forModel(STEP_DOING[step.id], model) : forModel(step.label, model)}
           </p>
           {elapsed !== null ? (
             <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -2011,7 +2074,7 @@ function StepRow({
           <div
             className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
             role="progressbar"
-            aria-label={step.label}
+            aria-label={forModel(step.label, model)}
             aria-valuemin={0}
             aria-valuemax={numeric.total}
             aria-valuenow={numeric.done}
@@ -2034,7 +2097,7 @@ function StepRow({
           size="icon"
           className="-my-1 h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
           title="Do this step again with the same PDF, then continue"
-          aria-label={`Do this step again: ${STEP_DOING[step.id]}`}
+          aria-label={`Do this step again: ${forModel(STEP_DOING[step.id], model)}`}
           onClick={onRedo}
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
