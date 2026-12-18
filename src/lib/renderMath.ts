@@ -17,8 +17,10 @@
  *    a math signal (backslash command, ^ _ { }, a math symbol, a compact
  *    letter-bearing token, or — for spaced content that cannot be a price,
  *    because it does not open with a digit — a relation, a function call or
- *    absolute-value bars). Currency prose — "$5-$10 per unit", "Pay $500;
- *    $200 now", "Get $5 off when x = 2" — stays prose. See mathSegments.js.
+ *    absolute-value bars), or is a complete expression in plain symbols with
+ *    no prose in it ("$P, Q$", "$(-1, -1)$", "$2x + 3y = 6$"). Currency
+ *    prose — "$5-$10 per unit", "Pay $500; $200 now", "Get $5 off when
+ *    x = 2" — stays prose. See mathSegments.js.
  *  - In HTML mode the scanner never looks inside tags, so a `$` in an
  *    attribute (image URLs etc.) can never be rewritten. That is also what
  *    makes it safe for a math body to contain `<` or `>`, so the inequality
@@ -190,7 +192,11 @@ function scanSegment(input: string, escapeText: boolean): string {
     const inner = display ?? inline ?? "";
     const isDisplay = display !== undefined;
 
-    if (isDollarForm && !looksLikeMath(decodeBasicEntities(inner), isDisplay)) {
+    // What sits just outside the two dollars is part of the evidence: a
+    // number glued to either one ("5$-3$", "$5, A$7") marks a price.
+    const before = input.slice(Math.max(0, start - 1), start);
+    const after = decodeBasicEntities(input.slice(start + full.length, start + full.length + 12));
+    if (isDollarForm && !looksLikeMath(decodeBasicEntities(inner), isDisplay, before, after)) {
       // Not math ("costs $5 and $10..."): emit through the opening "$" and
       // rescan right after it so a later real "$...$" still renders.
       emit(input.slice(last, start + 1));

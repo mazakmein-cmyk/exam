@@ -26,6 +26,7 @@ import {
   previewFallbackLabel,
   unwrapBakedMath,
 } from "../lib/questionPreview.js";
+import { looksLikeMath } from "../lib/mathSegments.js";
 
 // Real KaTeX output, not a hand-written imitation: the bug was in the shape of
 // what KaTeX actually emits (a MathML twin, a LaTeX annotation and a glyph
@@ -395,6 +396,55 @@ console.log("\n--- math is left for the renderer ---");
 test("LaTeX delimiters survive the strip untouched", () => {
   const p = buildQuestionPreview("<p>Find $\\frac{22}{7}$ of the area</p>");
   eq(p.text, "Find $\\frac{22}{7}$ of the area");
+});
+
+console.log("\n--- an eaten backslash survives the whitespace collapse ---");
+
+// Reported 2026-12-17 (a JEE Main coordinate-geometry item). The import had
+// under-escaped "\triangle", so JSON.parse stored TAB + "riangle". The eye
+// preview drew the triangle — the math renderer puts an eaten escape back —
+// but the row above it printed "$ riangle PQR$", dollar signs and all: the
+// collapse had already turned the TAB into an ordinary space, and there was
+// nothing left for the renderer to repair.
+const TAB = "\t";
+const FF = "\f";
+const CR = "\r";
+const VT = "\v";
+
+test("TAB + riangle inside a formula reaches the renderer intact", () => {
+  const p = buildQuestionPreview("<p>If the centroid of $" + TAB + "riangle PQR$ is the point</p>");
+  eq(p.text, "If the centroid of $" + TAB + "riangle PQR$ is the point");
+  // …which is the one shape the renderer's guard and repair both look for.
+  ok(looksLikeMath(TAB + "riangle PQR", false), "the renderer would no longer recognise the segment");
+});
+
+test("the other three eaten escapes are kept the same way", () => {
+  eq(buildQuestionPreview("$" + FF + "rac{1}{2}$").text, "$" + FF + "rac{1}{2}$", "\\frac");
+  eq(buildQuestionPreview("$a " + CR + "ightarrow b$").text, "$a" + CR + "ightarrow b$", "\\rightarrow");
+  eq(buildQuestionPreview("$" + VT + "ec{a}$").text, "$" + VT + "ec{a}$", "\\vec");
+});
+
+test("only the control character is kept — the run around it still collapses", () => {
+  eq(buildQuestionPreview("$a  " + TAB + "imes   b$").text, "$a" + TAB + "imes b$");
+});
+
+test("a TAB that is not before a letter is ordinary whitespace", () => {
+  eq(buildQuestionPreview("$a" + TAB + "+" + TAB + " 2$ and" + TAB + "(b)").text, "$a + 2$ and (b)");
+});
+
+test("a line break before a letter is never mistaken for one", () => {
+  // CRLF ends in LF, and LF is not kept: in display maths a new line before
+  // "u" is formatting, not a broken \nu — the renderer makes the same call.
+  eq(buildQuestionPreview("$x$ is\r\nundefined and\nnever $y$").text, "$x$ is undefined and never $y$");
+});
+
+test("a question with no maths in it collapses exactly as it always did", () => {
+  // No delimiter, no formula to protect: byte-for-byte the old behaviour.
+  eq(buildQuestionPreview("<p>Name" + TAB + "Age" + FF + "City" + CR + "Zip</p>").text, "Name Age City Zip");
+});
+
+test("a kept TAB at the very start is still trimmed", () => {
+  eq(buildQuestionPreview(TAB + "Find $x$").text, "Find $x$");
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

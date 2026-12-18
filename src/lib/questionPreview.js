@@ -238,6 +238,39 @@ function questionHalf(text) {
   return { body: match ? match[1] : text.replace(/<div class="passage-section"[^>]*>[\s\S]*?<\/div>/i, ""), hasPassage: true };
 }
 
+// ─── Eaten backslash-escapes ───────────────────────────────────────────────
+// JSON.parse turns an under-escaped "\triangle" into TAB + "riangle", "\frac"
+// into FORM FEED + "rac", "\right" into CR + "ight", "\vec" into VT + "ec".
+// The math renderer knows that and puts the backslash back (lib/renderMath.ts,
+// repairEatenEscapes) — but only while the control character is still there to
+// find, and to a regex all four of them are whitespace. Collapsing them into a
+// space wrote the damage in for good: the row printed
+//
+//     If the centroid of $ riangle PQR$ is the point
+//
+// dollar signs and all, while the eye preview of the same question — which
+// never collapses anything — drew the triangle (reported 2026-12-17).
+//
+// So in a text that can hold maths, a control character sitting directly
+// before a letter is left where it is. Whether it is inside a formula is the
+// renderer's call, not this module's: there it is repaired, and anywhere else
+// the browser shows it as the space it always was.
+const EATEN_ESCAPE = "\t\f\r\v";
+
+/** Whitespace runs → one space, without destroying an eaten escape. */
+function collapseWhitespace(text) {
+  // NBSP included: a decoded one is still whitespace, and a row that starts
+  // with three of them looks broken.
+  const RUN = /[\s\u00a0]+/g;
+  const mayHoldMath = text.indexOf("$") !== -1 || text.indexOf("\\(") !== -1 || text.indexOf("\\[") !== -1;
+  if (!mayHoldMath) return text.replace(RUN, " ");
+  return text.replace(RUN, (run, offset) => {
+    const last = run[run.length - 1];
+    const next = text[offset + run.length] || "";
+    return EATEN_ESCAPE.indexOf(last) !== -1 && /[A-Za-z]/.test(next) ? last : " ";
+  });
+}
+
 // A table is whatever this matches — used BOTH to cut tables out of the
 // preview line and to hand them to the chip's popup, so the chip can never
 // promise something the popup then fails to show.
@@ -284,7 +317,7 @@ export function buildQuestionPreview(value) {
   const hasTable = tables.length > 0;
   const hasImage = imageUrls.length > 0;
 
-  const text = decodeEntities(
+  const text = collapseWhitespace(decodeEntities(
     // Baked KaTeX first: its three layers have to collapse to one BEFORE the
     // tags come off, or all three land in the prose.
     unwrapBakedMath(body)
@@ -297,11 +330,7 @@ export function buildQuestionPreview(value) {
       .replace(/<\/(p|div|li|tr|td|th|h[1-6]|blockquote)>/gi, " ")
       .replace(/<br\s*\/?>/gi, " ")
       .replace(/<[^>]+>/g, " ")
-  )
-    // NBSP included: a decoded one is still whitespace, and a row that starts
-    // with three of them looks broken.
-    .replace(/[\s\u00a0]+/g, " ")
-    .trim();
+  )).trim();
 
   return { text, tables, imageUrls, hasTable, hasImage, hasPassage, isEmpty: text === "" };
 }
