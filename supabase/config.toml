@@ -20,3 +20,11 @@ verify_jwt = false
 # key is a valid JWT too, and on its own it must never buy a Gemini call.
 [functions.exam-group-suggest]
 verify_jwt = true
+
+# "Upload key → Screenshot or photo" in the creator's Answer Key dialog: Gemini
+# reads a picture of a printed answer key. Gateway JWT check first, then the
+# function verifies the user with auth.getUser and checks
+# profiles.can_use_ai_import itself, as ai-pdf-import does — the anon key is a
+# valid JWT too, and on its own it must never buy a Gemini call.
+[functions.answer-key-extract]
+verify_jwt = true

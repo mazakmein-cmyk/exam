@@ -800,6 +800,7 @@ const STATIC_ROUTE_KEYS = [
   "sscMts",
   "marketplace",
   "jsonUploadGuide",
+  "answerKeyJsonGuide",
   "privacyPolicy",
   "termsOfService",
 ];

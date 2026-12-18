@@ -1056,9 +1056,10 @@ await test("config.toml keeps the gateway check on for this function, and says t
   ok(/^#/.test(comment) && /admin_topic_tagger_gate/.test(comment) && /anon/.test(comment), "the comment above the block says how a caller is checked");
   eq((toml.match(/^\[functions\.[^\]]+\]/gm) ?? []).sort(), [
     "[functions.ai-pdf-import]",
+    "[functions.answer-key-extract]",
     "[functions.exam-group-suggest]",
     "[functions.topic-tagger]",
-  ], "one block appended; parse-pdf's was removed with the function on 2026-12-09");
+  ], "one block appended; parse-pdf's was removed with the function on 2026-12-09; answer-key-extract's was appended on 2026-12-17");
   for (const [block, value] of [["[functions.ai-pdf-import]", "true"], ["[functions.topic-tagger]", "false"]]) {
     const i = toml.indexOf(block);
     ok(toml.slice(i + block.length, i + block.length + 40).trimStart().startsWith(`verify_jwt = ${value}`), `${block} must keep verify_jwt = ${value}`);

@@ -72,6 +72,13 @@ export const STATIC_PAGE_SEO = {
     path: "/json-upload-guide",
   },
 
+  answerKeyJsonGuide: {
+    title: "Answer Key JSON Guide | MockSetu",
+    description:
+      "Step-by-step guide for creators: turn a printed answer key into JSON with ChatGPT or any AI, then upload it to the Answer Key screen of your paper on MockSetu in a minute.",
+    path: "/answer-key-json-guide",
+  },
+
   privacyPolicy: {
     title: "Privacy Policy | MockSetu",
     description:
@@ -112,6 +119,12 @@ export const STATIC_PAGE_HERO: Record<string, { h1: string; lede: string; breadc
     lede:
       "Convert your exam PDF into JSON using your own AI, then upload it to MockSetu in a few minutes.",
     breadcrumb: "JSON Upload Guide",
+  },
+  "/answer-key-json-guide": {
+    h1: "Answer Key JSON Guide for Creators",
+    lede:
+      "Turn a printed answer key into JSON with ChatGPT or any AI, then upload it to your paper in a minute.",
+    breadcrumb: "Answer Key JSON Guide",
   },
   "/privacy-policy": {
     h1: "Privacy Policy",

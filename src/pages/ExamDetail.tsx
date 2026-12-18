@@ -3071,6 +3071,98 @@ export default function ExamDetail() {
     return data;
   };
 
+  /**
+   * "Upload key" only: the uploaded key's answer does not fit the question's
+   * type — "34" on an import's placeholder MCQ (answer_type "single", two
+   * sentinel options, no answer), two options on a single-choice question, an
+   * option letter on a numeric question that has options — so the TYPE changes
+   * with the answer; or a numeric or text row still holds leftover options and
+   * only those go (`answerType` then equals the row's type). When the answer
+   * is typed now (`clearOptions`), the options
+   * and option images go as well: the exam screen shows a row's options
+   * whenever it has any, so leaving them would keep students picking from a
+   * placeholder. Language twins get the same patch (the type and the key are
+   * shared; cleared options are cleared in every language). Returns the fresh
+   * row, like saveAnswerKeyAnswer, which this function leaves untouched.
+   */
+  const saveAnswerKeyAnswerWithType = async (
+    questionId: string,
+    questionGroupId: string | null | undefined,
+    value: string | string[],
+    answerType: "single" | "multi" | "numeric" | "text",
+    clearOptions: boolean,
+  ) => {
+    const patch: Record<string, any> = { correct_answer: value, answer_type: answerType };
+    if (clearOptions) {
+      patch.options = null;
+      if (await tableHasColumn("parsed_questions", "option_image_urls")) patch.option_image_urls = null;
+    }
+
+    // Twins FIRST: the dialog plans from this row, so if a write fails this
+    // row must still read as before. Written first, a failed twin write would
+    // leave it numeric while the other languages keep the placeholder, and
+    // the next upload would call it "already the same" and never repair them.
+    if (isMultiLang && questionGroupId) {
+      const { error: sibErr } = await supabase
+        .from("parsed_questions")
+        .update(patch)
+        .eq("question_group_id", questionGroupId)
+        .neq("id", questionId);
+      if (sibErr) throw sibErr;
+    }
+
+    const { data, error } = await supabase
+      .from("parsed_questions")
+      .update(patch)
+      .eq("id", questionId)
+      .select()
+      .single();
+    if (error) throw error;
+
+    setQuestions((prev) => prev.map((x) => (x.id === questionId ? data : x)));
+
+    // The paper's shape changed (a question's type, or the options it offers),
+    // which the generated instructions may describe ("every question is single
+    // choice"): flag them for a look, as the exam-details save does. Advisory,
+    // in localStorage, and never over a dismissal. The page's notice is a
+    // memo: the epoch bump makes it say so now, not after a reload.
+    if (exam?.id) {
+      markInstructionsUnreviewed(exam.id);
+      setReviewEpoch((n) => n + 1);
+    }
+
+    // The question editor may hold this very row. Save, Save & Leave and a
+    // section switch all write the editor's copy back as a draft, so it must
+    // learn the new type, answer and options, or the next save quietly puts
+    // the placeholder back. Its text and pictures are left as they are.
+    if (editingQuestionId === questionId) {
+      // What the editor's options are depends on the ROW's type when it was
+      // opened (handleEditQuestion blanks them for a typed question), not on
+      // the editor's type now: the type picker keeps whatever options it has.
+      const before = questions.find((x) => x.id === questionId)?.answer_type ?? newQuestionType;
+      setNewQuestionType(answerType);
+      setNewQuestionCorrect(value);
+      if (clearOptions) {
+        setNewQuestionOptions(["", "", "", ""]);
+        setNewQuestionOptionImages([null, null, null, null]);
+      } else if (before !== "single" && before !== "multi") {
+        // The editor held blanks (or options typed since) for a typed
+        // question; the key's answer points into the row's options.
+        const saved = data as any;
+        const opts: string[] = Array.isArray(saved?.options) ? saved.options : ["", "", "", ""];
+        const imgs: (string | null)[] = Array.isArray(saved?.option_image_urls) ? saved.option_image_urls : [];
+        setNewQuestionOptions(opts);
+        setNewQuestionOptionImages(opts.map((_: string, i: number) => imgs[i] ?? null));
+      }
+    }
+    // The quick "Correct Answer" control open on it holds a draft of the old type.
+    if (inlineAnswerQuestionId === questionId) {
+      setInlineAnswerQuestionId(null);
+      setInlineAnswerDraft("");
+    }
+    return data;
+  };
+
   // ─── JSON Upload commit handler ─────────────────────────────────────
   const commitJson = async (
     report: ParseReport,
@@ -6010,6 +6102,8 @@ export default function ExamDetail() {
           languageLabel={isMultiLang ? (AVAILABLE_LANGUAGES.find(l => l.code === activeLanguage)?.label || activeLanguage) : undefined}
           canEdit={!exam.is_published && (!isMultiLang || isPrimaryLanguage)}
           onSaveAnswer={saveAnswerKeyAnswer}
+          onSaveAnswerWithType={saveAnswerKeyAnswerWithType}
+          canUploadScreenshot={canUseAiImport}
           editDisabledReason={
             exam.is_published
               ? "Unpublish the exam to edit answers."

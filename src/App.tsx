@@ -38,6 +38,7 @@ const ForCreators = lazy(() => import("./pages/ForCreators"));
 const IndexHindi = lazy(() => import("./pages/IndexHindi"));
 const ForCreatorsHindi = lazy(() => import("./pages/ForCreatorsHindi"));
 const JsonUploadGuide = lazy(() => import("./pages/JsonUploadGuide"));
+const AnswerKeyJsonGuide = lazy(() => import("./pages/AnswerKeyJsonGuide"));
 const ExamLandingPage = lazy(() => import("./pages/ExamLandingPage"));
 const SscMtsLanding = lazy(() => import("./pages/SscMtsLanding"));
 const Blog = lazy(() => import("./pages/Blog"));
@@ -232,6 +233,7 @@ const router = createBrowserRouter([
       { path: "/hindi", element: <IndexHindi /> },
       { path: "/hindi/for-creators", element: <ForCreatorsHindi /> },
       { path: "/json-upload-guide", element: <JsonUploadGuide /> },
+      { path: "/answer-key-json-guide", element: <AnswerKeyJsonGuide /> },
       { path: "/mock-test/:examSlug", element: <ExamLandingPage /> },
       // Standalone campaign landing page, shared directly with SSC MTS aspirants.
       // Deliberately NOT under /mock-test/:examSlug — that route is the generic
