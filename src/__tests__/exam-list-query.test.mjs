@@ -294,11 +294,15 @@ await test("the student library reads through the helper, never a bare select", 
   );
 });
 
-await test("the creator library names only base columns — it draws no paper type", () => {
+await test("the creator library reads through the helper — its Year filter needs paper_year", () => {
   const DASH = readSrc("pages/Dashboard.tsx");
   assert(
-    /\.select\(EXAM_LIST_BASE_COLUMNS as "\*"\)/.test(DASH),
-    "the dashboard list needs no gated column, so it needs no fallback either"
+    /queryExamList\(\(columns\) =>/.test(DASH),
+    "the dashboard list names gated columns, so it must be able to fall back"
+  );
+  assert(
+    !/select\(\s*"[^"]*paper_(type|year)/.test(DASH),
+    "a hardcoded gated column would empty the creator's list pre-migration"
   );
 });
 

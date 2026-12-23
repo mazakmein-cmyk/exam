@@ -22,7 +22,8 @@ import {
   pairInsertedQuestionIds,
   copyScoringSettings,
 } from "@/lib/duplicateExamContent";
-import { EXAM_LIST_BASE_COLUMNS } from "@/lib/examListQuery";
+import { queryExamList } from "@/lib/examListQuery";
+import { matchesPaperYearFilter, readPaperYear } from "@/lib/paperType.js";
 import { isModifiedClick } from "@/lib/navigation";
 import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { MultiSelectDropdown } from "@/components/MultiSelectDropdown";
@@ -80,6 +81,10 @@ type Exam = {
   created_at: string;
   is_published: boolean;
   exam_category: string | null;
+  // Gated columns: absent on a database without their migration, which reads
+  // as "mock" and "no year".
+  paper_type?: string | null;
+  paper_year?: number | null;
 };
 
 import { useUserRole } from "@/hooks/use-user-role";
@@ -95,6 +100,7 @@ const Dashboard = () => {
   );
   const [publishFilter, setPublishFilter] = useState<"all" | "published" | "unpublished">("all");
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [yearFilter, setYearFilter] = useState<string[]>([]);
   const [liveStatusFilter, setLiveStatusFilter] = useState<"all" | LiveExamStatus>("all");
   const [liveExams, setLiveExams] = useState<LiveExam[]>([]);
   const [liveParticipantCounts, setLiveParticipantCounts] = useState<Record<string, number>>({});
@@ -132,6 +138,20 @@ const Dashboard = () => {
     return orderExamCategories(names).map((c) => ({ label: c, value: c }));
   }, [exams, categoryFilter]);
 
+  // Years come from the creator's own papers, newest first: offering every year
+  // since 1990 would be mostly dead rows. A year already selected stays listed
+  // so it can always be switched back off.
+  const yearOptions = useMemo(() => {
+    const years = new Set<string>(yearFilter);
+    for (const exam of exams) {
+      const year = readPaperYear(exam);
+      if (year !== null) years.add(String(year));
+    }
+    return Array.from(years)
+      .sort((a, b) => Number(b) - Number(a))
+      .map((year) => ({ label: year, value: year }));
+  }, [exams, yearFilter]);
+
   const filteredExams = useMemo(
     () =>
       exams.filter((e) => {
@@ -139,9 +159,9 @@ const Dashboard = () => {
           publishFilter === "all" || (publishFilter === "published" ? e.is_published : !e.is_published);
         const categoryMatch =
           categoryFilter.length === 0 || (!!e.exam_category && categoryFilter.includes(e.exam_category));
-        return publishMatch && categoryMatch;
+        return publishMatch && categoryMatch && matchesPaperYearFilter(e, yearFilter);
       }),
-    [exams, publishFilter, categoryFilter]
+    [exams, publishFilter, categoryFilter, yearFilter]
   );
 
   const liveStatusCounts = useMemo(
@@ -232,11 +252,16 @@ const Dashboard = () => {
     if (!targetUserId) return;
 
     setLoading(true);
-    const { data, error } = await supabase
-      .from("exams")
-      .select(EXAM_LIST_BASE_COLUMNS as "*")
-      .eq("user_id", targetUserId)
-      .order("created_at", { ascending: false });
+    // Through the fallback helper: paper_type / paper_year feed the Year
+    // filter, and naming a column the database has not got would fail the
+    // whole list.
+    const { data, error } = await queryExamList((columns) =>
+      supabase
+        .from("exams")
+        .select(columns as "*")
+        .eq("user_id", targetUserId)
+        .order("created_at", { ascending: false })
+    );
 
     if (error) {
       toast({
@@ -808,6 +833,18 @@ const Dashboard = () => {
                 />
               </div>
             )}
+
+            {/* Same rule: shown only once at least one paper carries a year. */}
+            {yearOptions.length > 0 && (
+              <div className="w-36">
+                <MultiSelectDropdown
+                  options={yearOptions}
+                  selected={yearFilter}
+                  onChange={setYearFilter}
+                  placeholder="Year"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -872,13 +909,14 @@ const Dashboard = () => {
                   <FileText className="h-8 w-8 text-[#A855F7]/70" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2 text-foreground">
-                  {categoryFilter.length > 0 ? "No matching exams" : `No ${publishFilter} exams`}
+                  {categoryFilter.length > 0 || yearFilter.length > 0 ? "No matching exams" : `No ${publishFilter} exams`}
                 </h3>
                 <p className="text-muted-foreground text-sm mb-6 max-w-xs">
                   You have {exams.length} exam{exams.length === 1 ? "" : "s"}, but none match{" "}
                   {[
                     publishFilter !== "all" ? publishFilter : null,
                     ...categoryFilter,
+                    ...yearFilter,
                   ]
                     .filter(Boolean)
                     .join(" + ")}
@@ -889,6 +927,7 @@ const Dashboard = () => {
                   onClick={() => {
                     setPublishFilter("all");
                     setCategoryFilter([]);
+                    setYearFilter([]);
                   }}
                 >
                   Clear filters
