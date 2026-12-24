@@ -5,6 +5,7 @@ import { createTwinPlaceholders } from "@/lib/questionTwins";
 import { questionImageList } from "@/lib/questionContent";
 import { renderMathInHtml, renderMathInText, renderMathInRichText } from "@/lib/renderMath";
 import { htmlToPlainText, isRichTextEmpty, isOptionFilled, countFilledOptions } from "@/lib/richText";
+import AnswerOptionLabel from "@/components/AnswerOptionLabel";
 import { buildQuestionPreview, previewFallbackLabel } from "@/lib/questionPreview.js";
 import { uploadQuestionImage } from "@/lib/questionImageUpload";
 import { autoSnip } from "@/services/autoSnipper";
@@ -5368,15 +5369,25 @@ export default function ExamDetail() {
                                             value={typeof inlineAnswerDraft === "string" ? inlineAnswerDraft : ""}
                                             onValueChange={(val) => setInlineAnswerDraft(val)}
                                           >
-                                            <SelectTrigger>
+                                            {/* Grows with its content: a fraction or a picture is taller than one line. */}
+                                            <SelectTrigger className="h-auto min-h-10 text-left [&>span]:block [&>span]:overflow-visible">
                                               <SelectValue placeholder="Select correct option" />
                                             </SelectTrigger>
-                                            <SelectContent>
+                                            <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
                                               {(Array.isArray(q.options) ? q.options : []).map((opt: string, idx: number) => {
                                                 const hasImage = Array.isArray(q.option_image_urls) && !!q.option_image_urls[idx];
                                                 return isOptionFilled(opt, hasImage) ? (
-                                                  <SelectItem key={idx} value={String(idx)}>
-                                                    {String.fromCharCode(65 + idx)}. {!isRichTextEmpty(opt) ? htmlToPlainText(opt) : "(image option)"}
+                                                  <SelectItem
+                                                    key={idx}
+                                                    value={String(idx)}
+                                                    // Type-ahead only; the row itself shows what the student sees.
+                                                    textValue={`${String.fromCharCode(65 + idx)}. ${!isRichTextEmpty(opt) ? htmlToPlainText(opt) : "(image option)"}`}
+                                                  >
+                                                    <AnswerOptionLabel
+                                                      marker={`${String.fromCharCode(65 + idx)}.`}
+                                                      option={opt}
+                                                      imageUrl={q.option_image_urls?.[idx]}
+                                                    />
                                                   </SelectItem>
                                                 ) : null;
                                               })}
@@ -5400,19 +5411,24 @@ export default function ExamDetail() {
                                               const draftArr = Array.isArray(inlineAnswerDraft) ? inlineAnswerDraft : [];
                                               const isChecked = draftArr.includes(idxStr);
                                               return (
-                                                <div key={idx} className={`flex items-center space-x-2 ${isEmpty ? "opacity-40" : ""}`}>
+                                                <div key={idx} className={`flex items-start space-x-2 ${isEmpty ? "opacity-40" : ""}`}>
                                                   <Checkbox
                                                     id={`inline-opt-${q.id}-${idx}`}
-                                                    className="h-[18px] w-[18px] rounded-[4px]"
+                                                    className="mt-[3px] h-[18px] w-[18px] rounded-[4px]"
                                                     checked={isChecked}
                                                     onCheckedChange={() => toggleInlineMultiAnswer(idx)}
                                                     disabled={isEmpty}
                                                   />
                                                   <label
                                                     htmlFor={`inline-opt-${q.id}-${idx}`}
-                                                    className={`text-sm leading-none cursor-pointer ${isChecked ? "font-semibold text-foreground" : "font-medium"}`}
+                                                    className={`min-w-0 flex-1 text-sm cursor-pointer ${isChecked ? "font-semibold text-foreground" : "font-medium"}`}
                                                   >
-                                                    {String.fromCharCode(65 + idx)}. {!isRichTextEmpty(opt) ? htmlToPlainText(opt) : hasImage ? "(image option)" : "(empty)"}
+                                                    <AnswerOptionLabel
+                                                      marker={`${String.fromCharCode(65 + idx)}.`}
+                                                      option={opt}
+                                                      imageUrl={q.option_image_urls?.[idx]}
+                                                      emptyLabel="(empty)"
+                                                    />
                                                   </label>
                                                 </div>
                                               );

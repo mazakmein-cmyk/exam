@@ -8,7 +8,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { htmlToPlainText, isRichTextEmpty } from "@/lib/richText";
+import { isRichTextEmpty } from "@/lib/richText";
+import AnswerOptionLabel from "@/components/AnswerOptionLabel";
 import { Plus } from "lucide-react";
 
 interface SnipOptionDialogProps {
@@ -85,9 +86,9 @@ export default function SnipOptionDialog({
                                 <span className="h-7 w-7 rounded-md bg-muted flex items-center justify-center text-xs font-bold shrink-0">
                                     {String.fromCharCode(65 + idx)}
                                 </span>
-                                <span className="flex-1 min-w-0 text-sm truncate">
+                                <span className="flex-1 min-w-0 text-sm">
                                     {hasText ? (
-                                        htmlToPlainText(opt)
+                                        <AnswerOptionLabel option={opt} />
                                     ) : hasImage ? (
                                         <span className="text-muted-foreground">(image option)</span>
                                     ) : (

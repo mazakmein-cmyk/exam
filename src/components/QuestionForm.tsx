@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TransliterateInput } from "@/components/TransliterateInput";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import AnswerOptionLabel from "@/components/AnswerOptionLabel";
 import { htmlToPlainText, isRichTextEmpty, isOptionFilled, countFilledOptions } from "@/lib/richText";
 import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
@@ -2839,15 +2840,24 @@ export function QuestionForm({
                             Correct answer is managed in the primary language and cannot be changed here.
                         </p>
                         {type === "single" && correct !== "" && correct !== null && correct !== undefined ? (
-                            <p className="text-sm font-medium text-amber-800 mt-1">
-                                Current: {String.fromCharCode(65 + Number(correct))}. {htmlToPlainText(options[Number(correct)])}
-                            </p>
+                            <div className="flex items-start gap-1.5 text-sm font-medium leading-6 text-amber-800 mt-1">
+                                <span className="shrink-0">Current:</span>
+                                <AnswerOptionLabel
+                                    marker={`${String.fromCharCode(65 + Number(correct))}.`}
+                                    option={options[Number(correct)]}
+                                    imageUrl={optionImages?.[Number(correct)]}
+                                />
+                            </div>
                         ) : type === "multi" && Array.isArray(correct) && correct.length > 0 ? (
                             <div className="mt-1 space-y-0.5">
                                 {correct.map((c: any, i: number) => (
-                                    <p key={i} className="text-sm font-medium text-amber-800">
-                                        • {String.fromCharCode(65 + Number(c))}. {htmlToPlainText(options[Number(c)])}
-                                    </p>
+                                    <AnswerOptionLabel
+                                        key={i}
+                                        className="text-sm font-medium text-amber-800"
+                                        marker={`• ${String.fromCharCode(65 + Number(c))}.`}
+                                        option={options[Number(c)]}
+                                        imageUrl={optionImages?.[Number(c)]}
+                                    />
                                 ))}
                             </div>
                         ) : (
@@ -2856,19 +2866,34 @@ export function QuestionForm({
                     </div>
                 ) : type === "single" ? (
                     <Select value={String(correct)} onValueChange={(val) => setCorrect(val)}>
-                        <SelectTrigger>
+                        {/* Grows with its content: a fraction or a picture is taller than one line. */}
+                        <SelectTrigger className="h-auto min-h-10 text-left [&>span]:block [&>span]:overflow-visible">
                             <SelectValue placeholder="Select correct option">
-                                {correct !== "" && correct !== null && correct !== undefined
-                                    ? `${String.fromCharCode(65 + Number(correct))}. ${htmlToPlainText(options[Number(correct)])}`
-                                    : "Select correct option"}
+                                {correct !== "" && correct !== null && correct !== undefined ? (
+                                    <AnswerOptionLabel
+                                        marker={`${String.fromCharCode(65 + Number(correct))}.`}
+                                        option={options[Number(correct)]}
+                                        imageUrl={optionImages?.[Number(correct)]}
+                                    />
+                                ) : (
+                                    "Select correct option"
+                                )}
                             </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
                             {options.map((opt, idx) => (
                                 isOptionFilled(opt, optionImages?.[idx]) && (
-                                    <SelectItem key={idx} value={String(idx)}>
-                                        {/* Plain text: a <select> row can't render markup */}
-                                        {String.fromCharCode(65 + idx)}. {isRichTextEmpty(opt) ? "(image option)" : htmlToPlainText(opt)}
+                                    <SelectItem
+                                        key={idx}
+                                        value={String(idx)}
+                                        // Type-ahead only; the row itself shows what the student sees.
+                                        textValue={`${String.fromCharCode(65 + idx)}. ${isRichTextEmpty(opt) ? "(image option)" : htmlToPlainText(opt)}`}
+                                    >
+                                        <AnswerOptionLabel
+                                            marker={`${String.fromCharCode(65 + idx)}.`}
+                                            option={opt}
+                                            imageUrl={optionImages?.[idx]}
+                                        />
                                     </SelectItem>
                                 )
                             ))}
@@ -2892,24 +2917,28 @@ export function QuestionForm({
                         {options.map((opt, idx) => {
                             const idxStr = String(idx);
                             const hasImage = !!optionImages?.[idx];
-                            const isBlank = isRichTextEmpty(opt);
                             const isEmpty = !isOptionFilled(opt, hasImage);
                             const currentCorrect = Array.isArray(correct) ? correct.map(String) : [];
                             const isChecked = currentCorrect.includes(idxStr);
                             return (
-                                <div key={idx} className={`flex items-center space-x-2 ${isEmpty ? "opacity-40" : ""}`}>
+                                <div key={idx} className={`flex items-start space-x-2 ${isEmpty ? "opacity-40" : ""}`}>
                                     <Checkbox
                                         id={`option-${idx}`}
-                                        className="h-[18px] w-[18px] rounded-[4px]"
+                                        className="mt-[3px] h-[18px] w-[18px] rounded-[4px]"
                                         checked={isChecked}
                                         onCheckedChange={() => handleMultiCorrectToggle(idx)}
                                         disabled={isEmpty}
                                     />
                                     <label
                                         htmlFor={`option-${idx}`}
-                                        className={`text-sm leading-none cursor-pointer ${isChecked ? "font-semibold text-foreground" : "font-medium"}`}
+                                        className={`min-w-0 flex-1 text-sm cursor-pointer ${isChecked ? "font-semibold text-foreground" : "font-medium"}`}
                                     >
-                                        {String.fromCharCode(65 + idx)}. {!isBlank ? htmlToPlainText(opt) : hasImage ? "(image option)" : "(empty)"}
+                                        <AnswerOptionLabel
+                                            marker={`${String.fromCharCode(65 + idx)}.`}
+                                            option={opt}
+                                            imageUrl={optionImages?.[idx]}
+                                            emptyLabel="(empty)"
+                                        />
                                     </label>
                                 </div>
                             );

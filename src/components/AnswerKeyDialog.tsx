@@ -90,7 +90,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { renderMathInRichText } from "@/lib/renderMath";
 import { hasAnswerKey, resolveAnswerIndexes } from "@/lib/answerKey.js";
-import { isOptionFilled, htmlToPlainText } from "@/lib/richText";
+import { isOptionFilled } from "@/lib/richText";
+import AnswerOptionLabel from "@/components/AnswerOptionLabel";
 import { cn } from "@/lib/utils";
 import {
   ANSWER_KEY_JSON_GUIDE_PATH,
@@ -463,14 +464,20 @@ export default function AnswerKeyDialog({
         </p>
 
         {choice ? (
-          <div className="space-y-1">
+          // Capped, so long options or pictures never push Save off the screen.
+          // The dialog behind blocks scrolling outside itself, and this popover
+          // is outside it — hence stopping the events here.
+          <div
+            className="max-h-[45vh] space-y-1 overflow-y-auto"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+          >
             {options.map((opt: any, idx: number) => {
               if (!isOptionFilled(opt, optionImages[idx])) return null;
               const idxStr = String(idx);
               const selected = isMulti
                 ? Array.isArray(draft) && draft.includes(idxStr)
                 : draft === idxStr;
-              const plain = htmlToPlainText(opt);
               return (
                 <button
                   key={idx}
@@ -491,9 +498,7 @@ export default function AnswerKeyDialog({
                   >
                     {idx + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {plain || "(image option)"}
-                  </span>
+                  <AnswerOptionLabel className="flex-1" option={opt} imageUrl={optionImages[idx]} />
                   {selected && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
                 </button>
               );
