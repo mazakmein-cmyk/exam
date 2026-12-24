@@ -1517,7 +1517,7 @@ const ExamSimulator = () => {
                       }
                     }}
                   />
-                  <div className="flex-1 font-normal min-w-0">
+                  <div className="flex-1 font-normal min-w-0" dir="auto">
                     {String(option ?? "").trim() !== "" && (
                       <span dangerouslySetInnerHTML={{ __html: renderMathInRichText(option) }} />
                     )}
@@ -1545,7 +1545,7 @@ const ExamSimulator = () => {
           {currentQuestion.options?.map((option: any, idx: number) => (
             <label key={idx} htmlFor={`option-${idx}`} className="flex items-center space-x-2 border p-3 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
               <RadioGroupItem value={String(idx)} id={`option-${idx}`} />
-              <div className="flex-1 font-normal min-w-0">
+              <div className="flex-1 font-normal min-w-0" dir="auto">
                 {String(option ?? "").trim() !== "" && (
                   <span dangerouslySetInnerHTML={{ __html: renderMathInRichText(option) }} />
                 )}
@@ -2089,7 +2089,7 @@ const ExamSimulator = () => {
                           )}
                           {passageContent && (
                             <div
-                              className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert"
+                              className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert" dir="auto"
                               dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageContent) }}
                             />
                           )}
@@ -2123,7 +2123,7 @@ const ExamSimulator = () => {
                           {/* Question Text */}
                           {questionContent && (
                             <div
-                              className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert"
+                              className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert" dir="auto"
                               dangerouslySetInnerHTML={{ __html: renderQuestionHtml(questionContent) }}
                             />
                           )}
@@ -2164,7 +2164,7 @@ const ExamSimulator = () => {
                       ) : null}
                       {currentQuestion?.text && (
                         <div
-                          className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert"
+                          className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert" dir="auto"
                           dangerouslySetInnerHTML={{ __html: renderQuestionHtml(currentQuestion.text) }}
                         />
                       )}

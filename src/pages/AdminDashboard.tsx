@@ -35,6 +35,7 @@ import ExamCategoriesPanel from "@/components/admin/ExamCategoriesPanel";
 import ExamGroupsPanel from "@/components/admin/ExamGroupsPanel";
 import CustomTestsSettings from "@/components/admin/CustomTestsSettings";
 import CustomTestsAskSettings from "@/components/admin/CustomTestsAskSettings";
+import ExamLanguagesSettings from "@/components/admin/ExamLanguagesSettings";
 // Compares SHA-256 digests, so no operator address ships in the bundle. The
 // check is cosmetic — every RPC re-authorises server-side. See lib/adminRoute.ts.
 import { isAdminEmail } from "@/lib/adminRoute";
@@ -3668,6 +3669,10 @@ const AdminDashboard = () => {
                                     </div>
                                 </div>
                             </Panel>
+
+                            {/* Exam languages — type a name, Add, and every creator can
+                                pick it. Loads by itself; names its migration until pasted. */}
+                            <ExamLanguagesSettings />
 
                             {/* Custom tests — the switch and limits for tests students
                                 build. Loads by itself; names its migration until pasted. */}

@@ -9,11 +9,8 @@ import { Plus, X, Globe, Crown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createLiveExam } from "@/services/liveExamService";
-
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी" },
-];
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguage, formTextLanguage, hasTypingHelp } from "@/lib/examLanguages.js";
 
 type Section = {
   id: string;
@@ -36,6 +33,16 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
   const [newSectionName, setNewSectionName] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  // Every language an exam can be written in: the built-in ones, and any an
+  // admin has added. Asked for only while the dialog is open.
+  const AVAILABLE_LANGUAGES = useExamLanguages(null, { all: open });
+
+  // Which language the text boxes here are typed in: English whenever English
+  // is one of the exam's languages, otherwise the primary language — the same
+  // rule the mock-exam dialog uses (formTextLanguage). It only switches typing
+  // help on; a live exam stores this text once, not per language.
+  const typingLang = formTextLanguage(selectedLanguages, primaryLanguage);
+  const typingLangInfo = examLanguage(typingLang);
 
   const toggleLanguage = (langCode: string) => {
     setSelectedLanguages((prev) => {
@@ -172,7 +179,7 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                 <Label htmlFor="live-exam-description" className="text-sm font-medium">Description <span className="text-muted-foreground text-xs">(Optional)</span></Label>
                 <TransliterateTextarea
                   id="live-exam-description"
-                  lang={selectedLanguages.includes("hi") && !selectedLanguages.includes("en") ? "hi" : "en"}
+                  lang={typingLang}
                   placeholder="Brief description of the exam..."
                   value={examDescription}
                   onValueChange={(text) => setExamDescription(text)}
@@ -185,7 +192,7 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                 <Label htmlFor="live-exam-instruction" className="text-sm font-medium">Instructions <span className="text-muted-foreground text-xs">(Optional)</span></Label>
                 <TransliterateTextarea
                   id="live-exam-instruction"
-                  lang={selectedLanguages.includes("hi") && !selectedLanguages.includes("en") ? "hi" : "en"}
+                  lang={typingLang}
                   placeholder="Specific instructions for students..."
                   value={examInstruction}
                   onValueChange={(text) => setExamInstruction(text)}
@@ -203,11 +210,13 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                 <p className="text-xs text-muted-foreground">
                   Select languages for this exam. Students can choose their preferred language when taking the exam.
                 </p>
-                <div className="flex flex-wrap gap-3">
+                {/* A grid, not a wrapping row: with sixteen and more languages a
+                    row of loose chips has no columns to scan down. */}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                   {AVAILABLE_LANGUAGES.map((lang) => (
                     <label
                       key={lang.code}
-                      className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg border-2 cursor-pointer transition-all ${
+                      className={`flex min-w-0 items-center gap-2.5 px-3 py-2 rounded-lg border-2 cursor-pointer transition-all ${
                         selectedLanguages.includes(lang.code)
                           ? "border-emerald-500 bg-emerald-500/5 shadow-sm"
                           : "border-border hover:border-emerald-500/40 hover:bg-muted/50"
@@ -217,15 +226,21 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                         checked={selectedLanguages.includes(lang.code)}
                         onCheckedChange={() => toggleLanguage(lang.code)}
                       />
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium">{lang.label}</span>
-                        {lang.nativeLabel !== lang.label && (
-                          <span className="text-xs text-muted-foreground">{lang.nativeLabel}</span>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium">{lang.label}</span>
+                        {lang.nativeLabel && lang.nativeLabel !== lang.label && (
+                          <span className="truncate text-xs text-muted-foreground" lang={lang.code}>{lang.nativeLabel}</span>
                         )}
                       </div>
                     </label>
                   ))}
                 </div>
+                {hasTypingHelp(typingLang) && (
+                  <p className="text-xs text-muted-foreground">
+                    Typing help is on for {typingLangInfo?.label ?? typingLang}: type a word in English letters
+                    and pick it in {typingLangInfo?.nativeLabel || typingLangInfo?.label || typingLang}.
+                  </p>
+                )}
                 {selectedLanguages.length > 1 && (
                   <>
                     {/* Primary Language Selector */}
@@ -286,7 +301,7 @@ const CreateLiveExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                     <Label htmlFor="live-section-name" className="text-xs font-medium text-muted-foreground">Section Name</Label>
                     <TransliterateInput
                       id="live-section-name"
-                      lang={selectedLanguages.includes("hi") && !selectedLanguages.includes("en") ? "hi" : "en"}
+                      lang={typingLang}
                       placeholder="e.g., Algebra"
                       value={newSectionName}
                       onValueChange={(text) => setNewSectionName(text)}

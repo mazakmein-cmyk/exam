@@ -18,7 +18,7 @@ export type OptionContentProps = {
 };
 
 const OptionContent = ({ option, imageUrl, letter }: OptionContentProps) => (
-    <span className="block min-w-0 flex-1 break-words [overflow-wrap:anywhere] pt-0.5 text-[15px] leading-6 text-foreground [&_p]:my-0">
+    <span className="block min-w-0 flex-1 break-words [overflow-wrap:anywhere] pt-0.5 text-[15px] leading-6 text-foreground [&_p]:my-0" dir="auto">
         {String(option ?? "").trim() !== "" && (
             <span dangerouslySetInnerHTML={{ __html: renderMathInRichText(option) }} />
         )}

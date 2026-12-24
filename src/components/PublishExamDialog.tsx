@@ -19,6 +19,8 @@ import {
   markInstructionsReviewed,
 } from "@/lib/instructionFreshness.js";
 import { collectExamFacts } from "@/services/examInstructionFacts";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguageLabel } from "@/lib/examLanguages.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -115,6 +117,9 @@ export default function PublishExamDialog({
   const [publishLangErrors, setPublishLangErrors] = useState<Record<string, LangError[]>>({});
   const [supportedLangsToPublish, setSupportedLangsToPublish] = useState<string[]>([]);
   const [selectedLangsForPublish, setSelectedLangsForPublish] = useState<string[]>([]);
+  // Names come from the site's one language list; this re-renders the dialog
+  // when a language the admin added (not in the bundle) has been fetched.
+  useExamLanguages(supportedLangsToPublish);
   const [validating, setValidating] = useState(true);
   // marksWarning carries severity so the dialog can render an error-level
   // banner (red) when the exam has NO marking scheme configured at any layer.
@@ -886,11 +891,7 @@ export default function PublishExamDialog({
     }
   };
 
-  const getLangName = (code: string) => {
-    if (code === "en") return "English";
-    if (code === "hi") return "Hindi";
-    return code.toUpperCase();
-  };
+  const getLangName = (code: string) => examLanguageLabel(code);
 
   const getErrorMessage = (err: LangError, langName: string): string => {
     if (err.type === "no_sections") return `No sections set up for ${langName} yet`;

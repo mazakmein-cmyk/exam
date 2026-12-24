@@ -91,14 +91,14 @@ import {
   type LiveSection,
   type LiveQuestion,
 } from "@/services/liveExamService";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguage } from "@/lib/examLanguages.js";
 
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English", flag: "🇬🇧" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी", flag: "🇮🇳" },
-];
-
-const langLabel = (code: string) =>
-  AVAILABLE_LANGUAGES.find(l => l.code === code)?.label || code;
+// Language names come from the site's one list (src/lib/examLanguages.js).
+// langLabel reads it directly, so it is right from any handler; the component
+// subscribes through useExamLanguages so it re-renders when an admin-added
+// language's name arrives.
+const langLabel = (code: string) => examLanguage(code)?.label || code;
 
 export default function LiveExamDetail() {
   const { creatorId, liveExamId } = useParams();
@@ -107,6 +107,7 @@ export default function LiveExamDetail() {
 
   // Core state
   const [exam, setExam] = useState<LiveExam | null>(null);
+  const AVAILABLE_LANGUAGES = useExamLanguages(exam?.supported_languages);
   const [sections, setSections] = useState<LiveSection[]>([]);
   const [allSections, setAllSections] = useState<LiveSection[]>([]);
   const [activeSection, setActiveSection] = useState<LiveSection | null>(null);
@@ -1882,7 +1883,8 @@ export default function LiveExamDetail() {
             <div className="flex items-center gap-3">
               <Globe className="h-4 w-4 text-emerald-600 shrink-0" />
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hidden sm:inline">Editing in</span>
-              <div className="flex gap-1 bg-muted rounded-xl p-1">
+              {/* Wraps: an exam can carry many languages, and a single row ran off the screen. */}
+              <div className="flex min-w-0 flex-wrap gap-1 bg-muted rounded-xl p-1">
                 {(exam.supported_languages || ["en"]).map((langCode) => {
                   const langInfo = AVAILABLE_LANGUAGES.find(l => l.code === langCode);
                   return (

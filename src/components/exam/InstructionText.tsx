@@ -68,7 +68,10 @@ type Props = {
 
 export default function InstructionText({ text, className = "" }: Props) {
   return (
-    <div className={className}>
+    // dir="auto": the text decides. An Urdu instruction reads right to left;
+    // every left-to-right language (and an English fallback shown on an Urdu
+    // paper) reads exactly as before.
+    <div className={className} dir="auto">
       {toSegments(text).map((segment, i) =>
         segment.kind === "tile" ? (
           <span key={i} className="my-1.5 flex items-center gap-3 pl-1">

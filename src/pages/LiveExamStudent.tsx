@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
 import {
   Clock,
   Users,
@@ -95,12 +96,10 @@ import {
   isMuted as soundsAreMuted,
 } from "@/lib/liveSounds";
 
-// No flag emoji here on purpose: a language is not a country, and Windows has
-// no colour emoji for regional indicators anyway — it rendered as "GB EN".
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी" },
-];
+// The language names come from the site's one list (useExamLanguages, inside
+// the component). No flag emoji is shown here on purpose: a language is not a
+// country, and Windows has no colour emoji for regional indicators anyway — it
+// rendered as "GB EN".
 
 /**
  * Window across which the class's leaderboard refetches are scattered after a
@@ -287,6 +286,10 @@ export default function LiveExamStudent() {
   const [responses, setResponses] = useState<Map<number, LiveResponse>>(new Map());
   // Revealed correct answers, keyed by live_question_id (all languages included).
   const [revealedAnswers, setRevealedAnswers] = useState<Map<string, any>>(new Map());
+
+  // Names for the exam's languages. Free for the built-in ones; fetches the
+  // admin-added list only if this exam uses a language the bundle cannot name.
+  const AVAILABLE_LANGUAGES = useExamLanguages(exam?.supported_languages);
 
   // Interaction State
   const [activeLanguage, setActiveLanguage] = useState<string>("en");

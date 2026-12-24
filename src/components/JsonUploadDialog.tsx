@@ -58,6 +58,8 @@ import {
   type RepairCategory,
 } from "@/services/jsonImportParser";
 import { autoSnip, type SnipRequest } from "@/services/autoSnipper";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguageLabel } from "@/lib/examLanguages.js";
 import {
   buildSectionCreationPlan,
   type JsonUploadDataSource,
@@ -111,13 +113,10 @@ const repairCategoryLabel: Record<RepairCategory, string> = {
   latex_over_escaped_fixed: "double-escaped LaTeX backslashes auto-collapsed",
 };
 
-const AVAILABLE_LANGUAGES: Record<string, { label: string; nativeLabel?: string }> = {
-  en: { label: "English" },
-  hi: { label: "Hindi", nativeLabel: "हिंदी" },
-};
-
+// Language names come from the site's one list (src/lib/examLanguages.js);
+// a code it cannot name is shown in capitals, as before.
 function langLabel(code: string): string {
-  return AVAILABLE_LANGUAGES[code]?.label ?? code.toUpperCase();
+  return examLanguageLabel(code);
 }
 
 /**
@@ -197,6 +196,9 @@ export default function JsonUploadDialog({
   commitJson,
 }: JsonUploadDialogProps) {
   const { toast } = useToast();
+  // Re-renders the dialog when a language the admin added (one the bundle
+  // cannot name) has been fetched, so langLabel() shows its name.
+  useExamLanguages(supportedLanguages);
 
   const [view, setView] = useState<"languages" | "paste" | "preview">("languages");
   const [loadingStatus, setLoadingStatus] = useState(true);
@@ -1808,6 +1810,13 @@ function PasteJsonView({
             {isPrimary
               ? "This exam has no sections yet — the ones named in your JSON will be created on the next screen."
               : `This exam has no sections yet — import the primary language first; its sections are mirrored to ${langLabel(lang)}.`}
+          </p>
+        )}
+        {lang !== "en" && lang !== "hi" && (
+          <p className="text-xs text-muted-foreground">
+            For {langLabel(lang)}, write{" "}
+            <span className="font-mono font-medium text-foreground/80">{lang}</span> on the prompt's
+            "Language code" line.
           </p>
         )}
 

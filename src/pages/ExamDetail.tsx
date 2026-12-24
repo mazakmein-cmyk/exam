@@ -153,11 +153,7 @@ import {
 import { pdfDownloadFileName, pdfDownloadUrl } from "@/lib/pdfDownload.js";
 import { optionsForTwin } from "@/lib/typeInQuestions.js";
 import GroupPoolField from "@/components/exam/GroupPoolField";
-
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English", flag: "🇬🇧" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी", flag: "🇮🇳" },
-];
+import { useExamLanguages } from "@/hooks/use-exam-languages";
 
 type Exam = {
   id: string;
@@ -244,6 +240,10 @@ export default function ExamDetail() {
   // Language State
   const [activeLanguage, setActiveLanguage] = useState("en");
   const [supportedLanguages, setSupportedLanguages] = useState<string[]>(["en"]);
+  // Names (and native names) for this exam's languages — the site's one list.
+  // Free for the built-in languages; the admin-added list is fetched only if
+  // this exam uses one of those.
+  const AVAILABLE_LANGUAGES = useExamLanguages(supportedLanguages);
   const [primaryLanguage, setPrimaryLanguage] = useState<string>("en");
   const isMultiLang = supportedLanguages.length > 1;
   const isPrimaryLanguage = activeLanguage === primaryLanguage;
@@ -4160,7 +4160,8 @@ export default function ExamDetail() {
           <div className="flex items-center gap-3">
             <Globe className="h-4 w-4 text-primary shrink-0" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hidden sm:inline">Editing in</span>
-            <div className="flex gap-1 bg-muted rounded-xl p-1">
+            {/* Wraps: an exam can carry many languages, and a single row ran off the screen. */}
+            <div className="flex min-w-0 flex-wrap gap-1 bg-muted rounded-xl p-1">
               {supportedLanguages.map((langCode) => {
                 const langInfo = AVAILABLE_LANGUAGES.find(l => l.code === langCode);
                 return (

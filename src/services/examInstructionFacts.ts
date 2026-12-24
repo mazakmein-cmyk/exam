@@ -25,12 +25,8 @@ import {
   getQuestionScoringConfigs,
 } from "@/services/scoringService";
 import { sumSectionMinutes } from "@/lib/examNavigation.js";
+import { examLanguage } from "@/lib/examLanguages.js";
 
-/** The two languages this app writes instructions in. Mirrors ExamDetail's list. */
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी" },
-];
 
 export type CollectExamFactsInput = {
   examId: string | null;
@@ -196,9 +192,10 @@ export async function collectExamFacts(input: CollectExamFactsInput): Promise<Ex
           : supportedLanguages);
       if (candidateLangs.length <= 1) return null;
       return candidateLangs.map((code) => {
-        const l = AVAILABLE_LANGUAGES.find((x) => x.code === code);
-        // The Hindi instruction names the languages the Hindi way.
-        return l ? (lang === "hi" ? l.nativeLabel : l.label) : code;
+        const l = examLanguage(code);
+        // The English instruction names the languages in English; any other
+        // names each in its own script ("हिंदी", "தமிழ்"), as the Hindi one always has.
+        return l ? (lang === "en" ? l.label : l.nativeLabel || l.label) : code;
       });
     })(),
   };

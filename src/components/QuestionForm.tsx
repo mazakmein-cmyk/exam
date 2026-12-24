@@ -15,6 +15,7 @@ import AnswerOptionLabel from "@/components/AnswerOptionLabel";
 import { htmlToPlainText, isRichTextEmpty, isOptionFilled, countFilledOptions } from "@/lib/richText";
 import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
+import { examLanguageDirAttr } from "@/lib/examLanguages.js";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Upload, Check, X, Plus, Link, Pilcrow, List, MoreHorizontal, Bold, Italic, Underline, Strikethrough, Code, Table, AlignLeft, AlignCenter, AlignRight, AlignJustify, Type, Sigma, Undo, Redo, Keyboard, Baseline, ALargeSmall, ChevronDown, Heading1, Heading2, Heading3, Heading4, Quote, ListOrdered, CheckSquare, MoreVertical, Trash, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Palette, Minus } from "lucide-react";
@@ -2611,6 +2612,8 @@ export function QuestionForm({
                     <div
                         ref={textareaRef}
                         contentEditable
+                        // A right-to-left language (Urdu) is typed right to left.
+                        dir={examLanguageDirAttr(lang)}
                         className={`min-h-[100px] w-full px-3 py-2 text-sm border-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50 whitespace-pre-wrap cursor-text overflow-auto ${!text ? 'empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground' : ''} [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:my-1 [&_h4]:text-base [&_h4]:font-semibold [&_h4]:my-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_a]:text-blue-600 [&_a]:underline`}
                         data-placeholder="Enter question text"
                         onInput={(e) => {

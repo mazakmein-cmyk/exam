@@ -35,6 +35,8 @@
  * language, which is the one that is always fully populated.
  */
 
+import { BUILT_IN_EXAM_LANGUAGES, examLanguage } from "@/lib/examLanguages.js";
+
 export type LiveLanguage = {
   code: string;
   label: string;
@@ -44,21 +46,21 @@ export type LiveLanguage = {
 };
 
 /**
- * The codes a live exam can be authored in.
+ * The codes a live exam can be authored in — the site's one language list
+ * (src/lib/examLanguages.js), which is a small data module and not a page, so
+ * the projector can read it without pulling a screen into its bundle. This
+ * used to be its own copy of "English, Hindi", kept in step by hand with two
+ * others.
  *
- * Kept in step with the identical lists in LiveExamDetail / LiveExamStudent
- * rather than imported from them: those are page modules, and the projector
- * pulling a page component into its bundle to read four strings is a worse
- * trade than four strings written twice.
+ * LIVE_LANGUAGES is the built-in set. A language an admin added is found by
+ * liveLanguageInfo once the screen has loaded the added list
+ * (useExamLanguages); until then it shows as its code, never as an error.
  */
-export const LIVE_LANGUAGES: LiveLanguage[] = [
-  { code: "en", label: "English", nativeLabel: "English", flag: "🇬🇧" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी", flag: "🇮🇳" },
-];
+export const LIVE_LANGUAGES: LiveLanguage[] = BUILT_IN_EXAM_LANGUAGES;
 
 export function liveLanguageInfo(code: string | null | undefined): LiveLanguage | undefined {
   if (!code) return undefined;
-  return LIVE_LANGUAGES.find((l) => l.code === code);
+  return examLanguage(code);
 }
 
 /** Human label for a code, falling back to the code itself for an unknown one. */

@@ -44,6 +44,8 @@ import {
 } from "lucide-react";
 import { parseExamJson, type ParseContext, type ParseReport } from "@/services/jsonImportParser";
 import { autoSnip, type SnipRequest } from "@/services/autoSnipper";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguageLabel } from "@/lib/examLanguages.js";
 import {
   buildSectionCreationPlan,
   type JsonUploadDataSource,
@@ -219,8 +221,12 @@ const STEP_DOING: Record<StepId, string> = {
 };
 const STEP_ORDER: StepId[] = ["upload", "gemini", "parse", "sections", "figures", "save"];
 
-const LANGUAGE_LABEL: Record<string, string> = { en: "English", hi: "Hindi" };
-const langLabel = (code: string) => LANGUAGE_LABEL[code] ?? code.toUpperCase();
+// Names come from the site's one language list (src/lib/examLanguages.js).
+const langLabel = (code: string) => examLanguageLabel(code);
+// The languages the import function reads today (it refuses any other before
+// it starts). The site has more; those are entered by hand or pasted from AI.
+const AI_IMPORT_LANGUAGES = ["en", "hi"];
+const aiReads = (code: string | null | undefined) => !!code && AI_IMPORT_LANGUAGES.includes(code);
 
 /**
  * Who reads the paper, in the dialog's words: "Gemini" for every Gemini model
@@ -288,6 +294,8 @@ export default function AiPdfImportDialog({
   onSectionsChanged,
 }: AiPdfImportDialogProps) {
   const { toast } = useToast();
+  // Re-renders when a language the admin added has been fetched, for its name.
+  useExamLanguages(supportedLanguages);
 
   const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
   const [loadingStatus, setLoadingStatus] = useState(true);
@@ -348,9 +356,9 @@ export default function AiPdfImportDialog({
     setMode("append");
     setModel(DEFAULT_AI_IMPORT_MODEL);
     setReadMode(DEFAULT_AI_IMPORT_MODE);
-    setLanguage(
-      activeLanguage && supportedLanguages.includes(activeLanguage) ? activeLanguage : primaryLanguage
-    );
+    const wanted =
+      activeLanguage && supportedLanguages.includes(activeLanguage) ? activeLanguage : primaryLanguage;
+    setLanguage(aiReads(wanted) ? wanted : supportedLanguages.find(aiReads) ?? wanted);
     setLastJob(null);
     ctxRef.current = null;
     loadStatus();
@@ -851,7 +859,7 @@ export default function AiPdfImportDialog({
   }, [mode, replaceBlockedReason]);
 
   const startRun = () => {
-    if (!pdfFile) return;
+    if (!pdfFile || !aiReads(language)) return;
     const prev = ctxRef.current;
     ctxRef.current = {
       token: 0,
@@ -1086,7 +1094,7 @@ export default function AiPdfImportDialog({
   };
 
   const importAnotherLanguage = () => {
-    const other = supportedLanguages.find((l) => l !== summary?.language);
+    const other = supportedLanguages.find((l) => l !== summary?.language && aiReads(l));
     tokenRef.current += 1;
     setSteps(freshSteps());
     setFailure(null);
@@ -1116,7 +1124,25 @@ export default function AiPdfImportDialog({
   // ─── Render ───
   const modelOpt = aiImportModel(model);
   const sectionsForLang = sectionsByLang[language] ?? [];
-  const canStart = !!pdfFile && !loadingStatus;
+  const languageReadable = aiReads(language);
+  const canStart = !!pdfFile && !loadingStatus && languageReadable;
+  const unreadLanguages = supportedLanguages.filter((code) => !aiReads(code));
+  // Quiet while a language the AI can read is selected; a notice when the
+  // import cannot start at all, because that is why the button is off.
+  const aiLanguageNote =
+    unreadLanguages.length > 0 ? (
+      <p
+        role={languageReadable ? undefined : "status"}
+        className={
+          languageReadable
+            ? "text-xs text-muted-foreground"
+            : "rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+        }
+      >
+        The AI reads English and Hindi papers for now. For {unreadLanguages.map(langLabel).join(", ")}, use Paste
+        from AI or type the questions in.
+      </p>
+    ) : null;
   // A blocked "replace" runs as "append" (startRun coerces it) — the chips
   // must show that truth, not the stale click.
   const effectiveMode: "append" | "replace" = mode === "replace" && replaceBlockedReason ? "append" : mode;
@@ -1131,7 +1157,9 @@ export default function AiPdfImportDialog({
   const runModel = aiImportModel(ctxRef.current?.model ?? model);
   const reviewCount = summary ? summary.needsReview.length + summary.skipped.length : 0;
   const reviewOpen = showReview || reviewCount <= 6;
-  const otherLanguage = summary ? supportedLanguages.find((l) => l !== summary.language) : undefined;
+  const otherLanguage = summary
+    ? supportedLanguages.find((l) => l !== summary.language && aiReads(l))
+    : undefined;
 
   // Focus follows the moment: the write shield when it covers the screen, the
   // Retry button when a step stops — otherwise keyboard users hear nothing.
@@ -1341,10 +1369,12 @@ export default function AiPdfImportDialog({
                   >
                     {supportedLanguages.map((code) => {
                       const count = langStatus[code]?.questionCount ?? 0;
+                      const readable = aiReads(code);
                       return (
                         <RadioGroupPrimitive.Item
                           key={code}
                           value={code}
+                          disabled={!readable}
                           className={`${PICK} ${FOCUS} flex items-center gap-1.5 px-3 py-2 text-sm`}
                         >
                           <span className="font-medium">{langLabel(code)}</span>
@@ -1352,14 +1382,22 @@ export default function AiPdfImportDialog({
                             <Tag className="bg-muted text-muted-foreground">Primary</Tag>
                           )}
                           <span className="text-xs tabular-nums text-muted-foreground">
-                            · {loadingStatus ? "…" : `${count} question${count === 1 ? "" : "s"}`}
+                            ·{" "}
+                            {!readable
+                              ? "not read by AI yet"
+                              : loadingStatus
+                                ? "…"
+                                : `${count} question${count === 1 ? "" : "s"}`}
                           </span>
                         </RadioGroupPrimitive.Item>
                       );
                     })}
                   </RadioGroupPrimitive.Root>
+                  {aiLanguageNote}
                 </section>
               )}
+              {/* An exam in one language shows no language choice; the note stands alone. */}
+              {supportedLanguages.length <= 1 && aiLanguageNote}
 
               {/* Model */}
               <section className="space-y-2">

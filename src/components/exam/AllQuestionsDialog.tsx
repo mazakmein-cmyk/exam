@@ -272,7 +272,7 @@ const AllQuestionsDialog = ({
                       )}
                       {passageHtml && (
                         <div
-                          className="prose prose-sm max-h-40 max-w-none overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground dark:prose-invert"
+                          className="prose prose-sm max-h-40 max-w-none overflow-y-auto whitespace-pre-wrap text-xs text-muted-foreground dark:prose-invert" dir="auto"
                           dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageHtml) }}
                         />
                       )}
@@ -295,7 +295,7 @@ const AllQuestionsDialog = ({
 
                   {questionHtml ? (
                     <div
-                      className="prose prose-sm max-w-none whitespace-pre-wrap text-sm text-foreground dark:prose-invert"
+                      className="prose prose-sm max-w-none whitespace-pre-wrap text-sm text-foreground dark:prose-invert" dir="auto"
                       dangerouslySetInnerHTML={{ __html: renderQuestionHtml(questionHtml) }}
                     />
                   ) : (
@@ -325,7 +325,7 @@ const AllQuestionsDialog = ({
                             >
                               {String.fromCharCode(65 + optIdx)}
                             </span>
-                            <div className="min-w-0 flex-1 break-words [&_p]:my-0">
+                            <div className="min-w-0 flex-1 break-words [&_p]:my-0" dir="auto">
                               {String(option ?? "").trim() !== "" && (
                                 <span dangerouslySetInnerHTML={{ __html: renderMathInRichText(option) }} />
                               )}

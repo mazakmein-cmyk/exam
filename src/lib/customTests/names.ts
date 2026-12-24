@@ -8,6 +8,7 @@
 import type { CtMode, CtToday } from "./types";
 import type { CtSelectionPart } from "./tree";
 import { foldText } from "./tree";
+import { examLanguage } from "@/lib/examLanguages.js";
 import { NBSP, fmtDayMonth, fmtInt, holdPhrase, keepTogether, plural } from "./format";
 
 /**
@@ -94,12 +95,10 @@ export function categoriesLabel(names: string[]): string {
     return `${first} + ${trimmed}`;
 }
 
-const LANGUAGE_LABELS: Record<string, string> = { en: "English", hi: "Hindi" };
-
-/** "en" → "English". An unknown code is shown as it is. */
+/** "en" → "English", "ta" → "Tamil" (the site's one language list). An unknown code is shown as it is. */
 export function languageLabel(code: string | null | undefined): string {
     if (!code) return "";
-    return LANGUAGE_LABELS[code] ?? code;
+    return examLanguage(code)?.label ?? code;
 }
 
 /**

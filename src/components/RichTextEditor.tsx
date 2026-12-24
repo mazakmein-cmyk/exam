@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formulaLibrary, quickInsertTemplates } from "@/lib/formulaLibrary";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
+import { examLanguageDirAttr } from "@/lib/examLanguages.js";
 import { isRichTextEmpty } from "@/lib/richText";
 import { sanitizeEditorHtml } from "@/lib/sanitizeHtml";
 import { cn } from "@/lib/utils";
@@ -1011,6 +1012,8 @@ export function RichTextEditor({
             <div
                 ref={textareaRef}
                 contentEditable
+                // A right-to-left language (Urdu) is typed right to left.
+                dir={examLanguageDirAttr(lang)}
                 className={cn(
                     "w-full px-3 text-sm border-none placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50 whitespace-pre-wrap cursor-text overflow-auto empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:my-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:my-1 [&_h4]:text-base [&_h4]:font-semibold [&_h4]:my-1 [&_blockquote]:border-l-4 [&_blockquote]:border-gray-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_ul]:list-disc [&_ul]:ml-6 [&_ol]:list-decimal [&_ol]:ml-6 [&_a]:text-blue-600 [&_a]:underline",
                     size === "sm" ? "py-1.5" : "py-2"

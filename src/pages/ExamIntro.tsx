@@ -25,11 +25,7 @@ import {
   sumUnitMinutes,
   timingUnits,
 } from "@/lib/timingGroups.js";
-
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English", flag: "🇬🇧" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी", flag: "🇮🇳" },
-];
+import { useExamLanguages } from "@/hooks/use-exam-languages";
 
 type Exam = {
     id: string;
@@ -68,6 +64,9 @@ const ExamIntro = () => {
     const [allSections, setAllSections] = useState<any[]>([]);
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
     const [publishedLanguages, setPublishedLanguages] = useState<string[]>([]);
+    // Names for the languages this paper is published in. Free for the built-in
+    // ones; the admin-added list is fetched only if the paper uses one of those.
+    const AVAILABLE_LANGUAGES = useExamLanguages(publishedLanguages);
     const [markingScheme, setMarkingScheme] = useState<{correct: number, wrong: number, skipped: number} | null>(null);
     const [sectionMarking, setSectionMarking] = useState<SectionMarkingDisplay[]>([]);
     const [hasSectionVariation, setHasSectionVariation] = useState(false);
@@ -717,7 +716,7 @@ const ExamIntro = () => {
                         )}
 
                         {displayDescription && (
-                            <p className="text-muted-foreground text-sm leading-relaxed">{displayDescription}</p>
+                            <p className="text-muted-foreground text-sm leading-relaxed" dir="auto">{displayDescription}</p>
                         )}
 
                         {/* General Instructions */}

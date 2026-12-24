@@ -41,6 +41,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useExamLanguages } from "@/hooks/use-exam-languages";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -229,6 +230,9 @@ export default function LiveExamControl() {
 
   // Core state. `exam` is the document; live session state comes from the spine.
   const [exam, setExam] = useState<LiveExam | null>(null);
+  // Re-renders this screen when an admin-added language's name arrives, so
+  // liveLanguageInfo can name it. Free for the built-in languages.
+  useExamLanguages(exam?.supported_languages);
   const [questions, setQuestions] = useState<LiveQuestion[]>([]);
   const [sections, setSections] = useState<LiveSection[]>([]);
   const [loading, setLoading] = useState(true);

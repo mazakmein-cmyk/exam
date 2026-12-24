@@ -109,7 +109,7 @@ const QuestionBody = ({
 
     // Without a passage, splitPassageContent hands the whole text back as questionHtml.
     const questionText = questionHtml ? (
-        <div className={PROSE} dangerouslySetInnerHTML={{ __html: renderQuestionHtml(questionHtml) }} />
+        <div className={PROSE} dir="auto" dangerouslySetInnerHTML={{ __html: renderQuestionHtml(questionHtml) }} />
     ) : null;
 
     const optionList = showOptions && options.length > 0 && (
@@ -149,7 +149,7 @@ const QuestionBody = ({
     const passageBody = (
         <>
             {passageImageUrl && <Figure src={passageImageUrl} alt="Passage" tall priority={priority} />}
-            {passageHtml && <div className={PROSE} dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageHtml) }} />}
+            {passageHtml && <div className={PROSE} dir="auto" dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageHtml) }} />}
         </>
     );
 

@@ -240,7 +240,7 @@ function LiveOption({
           {optionLetter(index)}
         </span>
 
-        <div className={`min-w-0 flex-1 ${display ? "" : compact ? "text-sm" : "text-sm sm:text-[15px]"}`}>
+        <div className={`min-w-0 flex-1 ${display ? "" : compact ? "text-sm" : "text-sm sm:text-[15px]"}`} dir="auto">
           <span className="live-prose" dangerouslySetInnerHTML={{ __html: renderMathInRichText(html) }} />
           {imageUrl && (
             <img

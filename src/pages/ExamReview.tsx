@@ -804,7 +804,7 @@ export default function ExamReview() {
               className={`flex items-center gap-3 p-3 rounded-md border ${bgClass} ${borderClass}`}
             >
               <span className="font-medium text-sm">{String.fromCharCode(65 + idx)})</span>
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0" dir="auto">
                 {String(option ?? "").trim() !== "" && (
                   <span dangerouslySetInnerHTML={{ __html: renderMathInRichText(option) }} />
                 )}
@@ -1233,7 +1233,7 @@ export default function ExamReview() {
                                         )}
                                         {passageContent && (
                                           <div
-                                            className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert"
+                                            className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert" dir="auto"
                                             dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageContent) }}
                                           />
                                         )}
@@ -1267,7 +1267,7 @@ export default function ExamReview() {
                                         {/* Question Text */}
                                         {questionContent && (
                                           <div
-                                            className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert"
+                                            className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert" dir="auto"
                                             dangerouslySetInnerHTML={{
                                               __html: renderQuestionHtml(questionContent)
                                             }}
@@ -1311,7 +1311,7 @@ export default function ExamReview() {
 
                                     {/* Question Text - Rendered HTML */}
                                     <div
-                                      className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert mb-4"
+                                      className="text-foreground whitespace-pre-wrap prose prose-sm max-w-none dark:prose-invert mb-4" dir="auto"
                                       dangerouslySetInnerHTML={{
                                         __html: renderQuestionHtml(response.question.text)
                                       }}

@@ -21,11 +21,8 @@ import { rowsForText } from "@/lib/instructionTemplates";
 import { usePaperTypeAccess } from "@/hooks/use-paper-type-access";
 import { DEFAULT_PAPER_TYPE, normalizePaperYear, requiresPaperYear } from "@/lib/paperType.js";
 import { paperTypeInsertPatch, paperYearInsertPatch } from "@/lib/paperTypeSettings";
-
-const AVAILABLE_LANGUAGES = [
-  { code: "en", label: "English", nativeLabel: "English" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी" },
-];
+import { useExamLanguages } from "@/hooks/use-exam-languages";
+import { examLanguage, formTextLanguage, hasTypingHelp } from "@/lib/examLanguages.js";
 
 type Section = {
   id: string;
@@ -66,13 +63,18 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
   const [newSectionTime, setNewSectionTime] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  // Every language an exam can be written in: the built-in ones, and any an
+  // admin has added. Asked for only while the dialog is open.
+  const AVAILABLE_LANGUAGES = useExamLanguages(null, { all: open });
 
   // Which language the text fields here are being written in. This dialog has no
-  // per-language tabs — it writes one translation — so it is English unless the
-  // exam is Hindi-only. Named because the template button has to agree with the
-  // textarea about it, or it fills the wrong language.
-  const instructionLang =
-    selectedLanguages.includes("hi") && !selectedLanguages.includes("en") ? "hi" : "en";
+  // per-language tabs — it writes one translation — so it is English whenever
+  // English is one of the exam's languages, and otherwise the primary language
+  // (a Hindi-only exam is written in Hindi, a Tamil-only one in Tamil). Named
+  // because the template button has to agree with the textarea about it, or it
+  // fills the wrong language.
+  const instructionLang = formTextLanguage(selectedLanguages, primaryLanguage);
+  const instructionLangInfo = examLanguage(instructionLang);
 
   const toggleLanguage = (langCode: string) => {
     setSelectedLanguages((prev) => {
@@ -435,7 +437,8 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                         selectedLanguages.length > 1
                           ? selectedLanguages.map((code) => {
                               const l = AVAILABLE_LANGUAGES.find((x) => x.code === code);
-                              return l ? (instructionLang === "hi" ? l.nativeLabel : l.label) : code;
+                              // Only an English instruction names the languages in English.
+                              return l ? (instructionLang === "en" ? l.label : l.nativeLabel || l.label) : code;
                             })
                           : null,
                     })}
@@ -478,11 +481,13 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                 <p className="text-xs text-muted-foreground">
                   Select languages for this exam. Students can choose their preferred language when taking the exam.
                 </p>
-                <div className="flex flex-wrap gap-3">
+                {/* A grid, not a wrapping row: with sixteen and more languages a
+                    row of loose chips has no columns to scan down. */}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                   {AVAILABLE_LANGUAGES.map((lang) => (
                     <label
                       key={lang.code}
-                      className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg border-2 cursor-pointer transition-all ${
+                      className={`flex min-w-0 items-center gap-2.5 px-3 py-2 rounded-lg border-2 cursor-pointer transition-all ${
                         selectedLanguages.includes(lang.code)
                           ? "border-primary bg-primary/5 shadow-sm"
                           : "border-border hover:border-primary/40 hover:bg-muted/50"
@@ -492,15 +497,21 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                         checked={selectedLanguages.includes(lang.code)}
                         onCheckedChange={() => toggleLanguage(lang.code)}
                       />
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium">{lang.label}</span>
-                        {lang.nativeLabel !== lang.label && (
-                          <span className="text-xs text-muted-foreground">{lang.nativeLabel}</span>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium">{lang.label}</span>
+                        {lang.nativeLabel && lang.nativeLabel !== lang.label && (
+                          <span className="truncate text-xs text-muted-foreground" lang={lang.code}>{lang.nativeLabel}</span>
                         )}
                       </div>
                     </label>
                   ))}
                 </div>
+                {hasTypingHelp(instructionLang) && (
+                  <p className="text-xs text-muted-foreground">
+                    Typing help is on for {instructionLangInfo?.label ?? instructionLang}: type a word in English letters
+                    and pick it in {instructionLangInfo?.nativeLabel || instructionLangInfo?.label || instructionLang}.
+                  </p>
+                )}
                 {selectedLanguages.length > 1 && (
                   <>
                     {/* Primary Language Selector */}
@@ -561,7 +572,7 @@ const CreateExamDialog = ({ open, onOpenChange, onExamCreated }: Props) => {
                     <Label htmlFor="section-name" className="text-xs font-medium text-muted-foreground">Section Name</Label>
                     <TransliterateInput
                       id="section-name"
-                      lang={selectedLanguages.includes("hi") && !selectedLanguages.includes("en") ? "hi" : "en"}
+                      lang={instructionLang}
                       placeholder="e.g., Multiple Choice"
                       value={newSectionName}
                       onValueChange={(text) => setNewSectionName(text)}

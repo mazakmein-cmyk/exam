@@ -172,7 +172,7 @@ function LiveQuestionBody({
     return (
       <div className={className}>
         <div
-          className={`live-prose leading-relaxed ${bodySize}`}
+          className={`live-prose leading-relaxed ${bodySize}`} dir="auto"
           dangerouslySetInnerHTML={{ __html: renderMathInHtml(parsed.questionHtml) }}
         />
         {children}
@@ -203,7 +203,7 @@ function LiveQuestionBody({
           <div
             className={`live-prose live-passage-text ${passageSize} ${
               keepsOwnLineBreaks(parsed.passageHtml) ? "whitespace-pre-wrap" : ""
-            }`}
+            }`} dir="auto"
             dangerouslySetInnerHTML={{ __html: renderMathInHtml(parsed.passageHtml) }}
           />
         )}
@@ -213,7 +213,7 @@ function LiveQuestionBody({
       <div className="live-split-question">
         <p className={`live-eyebrow ${asideSize}`}>Question</p>
         <div
-          className={`live-prose leading-relaxed ${bodySize}`}
+          className={`live-prose leading-relaxed ${bodySize}`} dir="auto"
           dangerouslySetInnerHTML={{ __html: renderMathInHtml(parsed.questionHtml) }}
         />
         {children}

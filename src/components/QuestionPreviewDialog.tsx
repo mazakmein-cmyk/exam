@@ -231,7 +231,7 @@ export function QuestionPreviewBody({ question, label }: { question: PreviewQues
           )}
           {passageHtml && (
             <div
-              className="live-prose text-sm text-muted-foreground"
+              className="live-prose text-sm text-muted-foreground" dir="auto"
               dangerouslySetInnerHTML={{ __html: renderMathInHtml(passageHtml) }}
             />
           )}
@@ -259,7 +259,7 @@ export function QuestionPreviewBody({ question, label }: { question: PreviewQues
       {questionHtml ? (
         <div className="overflow-x-auto">
           <div
-            className="live-prose text-sm text-foreground"
+            className="live-prose text-sm text-foreground" dir="auto"
             dangerouslySetInnerHTML={{ __html: renderQuestionHtml(questionHtml) }}
           />
         </div>
@@ -297,7 +297,7 @@ export function QuestionPreviewBody({ question, label }: { question: PreviewQues
                 >
                   {String.fromCharCode(65 + i)}
                 </span>
-                <div className="min-w-0 flex-1 break-words [&_p]:my-0">
+                <div className="min-w-0 flex-1 break-words [&_p]:my-0" dir="auto">
                   {filled ? (
                     <>
                       {String(option ?? "").trim() !== "" && (

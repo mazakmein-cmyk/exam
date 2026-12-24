@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { getTransliterationSuggestions } from "@/lib/transliteration";
+import { examLanguageDirAttr } from "@/lib/examLanguages.js";
 
 interface TransliterateTextareaProps
   extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> {
@@ -10,11 +11,18 @@ interface TransliterateTextareaProps
 }
 
 /**
- * A drop-in replacement for <Textarea> that adds Hindi transliteration
- * when `lang="hi"`. For English, renders a plain <Textarea>.
+ * A drop-in replacement for <Textarea> that adds typing help for the exam
+ * language in `lang`: type a word in English letters, pick it in the
+ * language's own script. For English, renders a plain <Textarea>.
  *
- * Uses Google Input Tools API with offline ITRANS fallback.
- * Supports any Indic language via the `lang` prop.
+ * Which languages have typing help is decided by src/lib/examLanguages.js; a
+ * language without it behaves like a plain box. A right-to-left language
+ * (Urdu) also sets the box's direction.
+ *
+ * The caller's own props are spread BEFORE this component's key and blur
+ * handlers, which call the caller's from inside. Spread after, a caller that
+ * passes onKeyDown (the sidebar's section-name editor does, to close on Enter)
+ * silently replaced the handler that walks and accepts suggestions.
  */
 export function TransliterateTextarea({
   lang = "en",
@@ -235,15 +243,16 @@ export function TransliterateTextarea({
         ref={textareaRef}
         value={value}
         onChange={handleChange}
+        className={className}
+        autoComplete="off"
+        dir={examLanguageDirAttr(lang)}
+        {...rest}
         onKeyDown={handleKeyDown}
         onBlur={(e) => {
           // Delay hiding suggestions so click can register
           setTimeout(() => setShowSuggestions(false), 200);
           rest.onBlur?.(e);
         }}
-        className={className}
-        autoComplete="off"
-        {...rest}
       />
 
       {/* Transliteration Suggestions Dropdown */}
@@ -251,6 +260,10 @@ export function TransliterateTextarea({
         <div
           ref={suggestionsRef}
           className="transliterate-suggestions"
+          // Names the language so the browser picks a face for its script,
+          // and lines a right-to-left language's words up on the right.
+          lang={lang}
+          dir={examLanguageDirAttr(lang)}
           style={{
             position: 'absolute',
             top: '100%',

@@ -650,6 +650,15 @@ div[class*="Suggestions"] {
   font-weight: 600;
 }
 
+/* A formula is written left to right even inside a right-to-left (Urdu)
+   question: without this the pieces of a rendered formula come out in reverse
+   order. Matches only inside a block that states a direction (dir="auto" on
+   question text), where a left-to-right block already has these values. */
+[dir] .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 /* Long formulas scroll inside the question instead of widening the layout. */
 .live-prose .katex-display {
   overflow-x: auto;
