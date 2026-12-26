@@ -229,7 +229,14 @@ export function snapCropToImages(
   rects: ImageRect[],
   pageW: number,
   pageH: number,
-  padPx = 8
+  padPx = 8,
+  /**
+   * For a crop that must stay small (one answer option): refuse the snap when
+   * the rasters it found cover more than this many times the crop's own area.
+   * Two option figures stored as ONE image would otherwise snap both options
+   * to the same two-figure strip.
+   */
+  maxGrowth?: number
 ): ImageRect | null {
   if (rects.length === 0) return null;
   const pageArea = pageW * pageH;
@@ -255,6 +262,7 @@ export function snapCropToImages(
   const union: ImageRect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   if (union.w * union.h < MIN_UNION_AREA) return null;
   if (union.w * union.h < crop.w * crop.h * MIN_UNION_TO_CROP) return null;
+  if (maxGrowth !== undefined && union.w * union.h > crop.w * crop.h * maxGrowth) return null;
 
   // Pad and clamp to the page.
   const x = Math.max(0, union.x - padPx);

@@ -4,6 +4,10 @@
  * Input: a PDF File + an array of snip requests (page + optional 0-1000 bbox).
  * Output: array of PNG Blobs, one per request, in the same order.
  *
+ * A request may name MORE regions under `more` — a passage that shows a table
+ * on one page and a chart on the next. Those are cut separately and stacked,
+ * top to bottom, into the request's single picture.
+ *
  * Pure-ish:
  *   - No Supabase, no React, no DOM beyond <canvas>.
  *   - Uses `pdfjs` re-exported by react-pdf (which is already in the bundle —
@@ -32,7 +36,29 @@ export type SnipRequest = {
   page: number;
   /** Normalised 0-1000 bbox. Absent → whole-page snip. */
   bbox?: { xMin: number; yMin: number; xMax: number; yMax: number };
+  /**
+   * Further regions that belong to the SAME picture. Each is cut on its own
+   * page and stacked under the first, in order, so the caller still gets one
+   * Blob per request.
+   */
+  more?: { page: number; bbox?: { xMin: number; yMin: number; xMax: number; yMax: number } }[];
+  /**
+   * A small crop that must not grow — an answer option's picture. The snap to
+   * embedded images is refused when those images reach well beyond the box.
+   */
+  tight?: boolean;
 };
+
+/** One rectangle to cut: a request's first region, or one of its `more`. */
+type CropJob = {
+  req: SnipRequest;
+  page: number;
+  bbox?: { xMin: number; yMin: number; xMax: number; yMax: number };
+  /** True when the crop's pixels are needed again, to stack it with others. */
+  keepCanvas: boolean;
+};
+
+type CropOutcome = { result: SnipResult; canvas: HTMLCanvasElement | null };
 
 export type SnipResult = {
   key: string;
@@ -122,35 +148,47 @@ export async function autoSnip(
   // eslint-disable-next-line no-console
   console.info("[autoSnipper] opened PDF, numPages =", pdfDoc.numPages);
 
-  // Group requests by page (preserve insertion order via Map).
-  const requestsByPage = new Map<number, SnipRequest[]>();
+  // One job per rectangle. A request with `more` regions becomes several
+  // jobs whose crops are stacked into one picture at the end.
+  const jobs: CropJob[] = [];
   for (const req of requests) {
-    const arr = requestsByPage.get(req.page) ?? [];
-    arr.push(req);
-    requestsByPage.set(req.page, arr);
+    const stacked = (req.more?.length ?? 0) > 0;
+    jobs.push({ req, page: req.page, bbox: req.bbox, keepCanvas: stacked });
+    for (const part of req.more ?? []) {
+      jobs.push({ req, page: part.page, bbox: part.bbox, keepCanvas: true });
+    }
+  }
+  const total = jobs.length;
+
+  // Group jobs by page (preserve insertion order via Map).
+  const jobsByPage = new Map<number, CropJob[]>();
+  for (const job of jobs) {
+    const arr = jobsByPage.get(job.page) ?? [];
+    arr.push(job);
+    jobsByPage.set(job.page, arr);
   }
 
-  // Map keyed by request.key to preserve final output order.
-  const resultsByKey = new Map<string, SnipResult>();
+  const outcomes = new Map<CropJob, CropOutcome>();
+  const failed = (job: CropJob, warning: string): CropOutcome => ({
+    result: { key: job.req.key, blob: new Blob(), width: 0, height: 0, warning },
+    canvas: null,
+  });
   let done = 0;
 
-  for (const [pageNum, pageRequests] of requestsByPage) {
-    if (pageNum < 1 || pageNum > pdfDoc.numPages) {
-      for (const req of pageRequests) {
-        resultsByKey.set(req.key, {
-          key: req.key,
-          blob: new Blob(),
-          width: 0,
-          height: 0,
-          warning: `Page ${pageNum} does not exist in this PDF (has ${pdfDoc.numPages} pages).`,
-        });
+  for (const [pageNum, pageJobs] of jobsByPage) {
+    if (!Number.isInteger(pageNum) || pageNum < 1 || pageNum > pdfDoc.numPages) {
+      for (const job of pageJobs) {
+        outcomes.set(
+          job,
+          failed(job, `Page ${pageNum} does not exist in this PDF (has ${pdfDoc.numPages} pages).`)
+        );
         done++;
       }
-      onProgress(`Skipped page ${pageNum} — out of range`, done, requests.length);
+      onProgress(`Skipped page ${pageNum} — out of range`, done, total);
       continue;
     }
 
-    onProgress(`Rendering page ${pageNum}…`, done, requests.length);
+    onProgress(`Rendering page ${pageNum}…`, done, total);
 
     let pageCanvas: HTMLCanvasElement;
     let imageRects: ImageRect[] = [];
@@ -164,38 +202,47 @@ export async function autoSnip(
       imageRects = await detectEmbeddedImageRects(page, viewport, (pdfjs as any).OPS);
     } catch (err: any) {
       const msg = `Page ${pageNum} failed to render: ${err?.message ?? String(err)}`;
-      for (const req of pageRequests) {
-        resultsByKey.set(req.key, {
-          key: req.key,
-          blob: new Blob(),
-          width: 0,
-          height: 0,
-          warning: msg,
-        });
+      for (const job of pageJobs) {
+        outcomes.set(job, failed(job, msg));
         done++;
       }
-      onProgress(msg, done, requests.length);
+      onProgress(msg, done, total);
       continue;
     }
 
-    for (let i = 0; i < pageRequests.length; i++) {
-      const req = pageRequests[i];
-      onProgress(
-        `Cropping region ${done + 1} of ${requests.length}…`,
-        done,
-        requests.length
+    for (const job of pageJobs) {
+      onProgress(`Cropping region ${done + 1} of ${total}…`, done, total);
+      const outcome = await cropFromCanvas(
+        pageCanvas,
+        { key: job.req.key, page: job.page, bbox: job.bbox, tight: job.req.tight },
+        paddingPct,
+        {
+          autoTrimMargins,
+          trimWhiteThreshold,
+          trimSafetyPad,
+        },
+        imageRects,
+        renderScale,
+        job.keepCanvas
       );
-      const result = await cropFromCanvas(pageCanvas, req, paddingPct, {
-        autoTrimMargins,
-        trimWhiteThreshold,
-        trimSafetyPad,
-      }, imageRects, renderScale);
-      resultsByKey.set(req.key, result);
+      outcomes.set(job, outcome);
       done++;
     }
   }
 
-  onProgress("Done", done, requests.length);
+  // One result per request: the crop itself, or its parts stacked.
+  // Map keyed by request.key to preserve final output order.
+  const resultsByKey = new Map<string, SnipResult>();
+  for (const req of requests) {
+    const parts = jobs
+      .filter((job) => job.req === req)
+      .map((job) => outcomes.get(job))
+      .filter((o): o is CropOutcome => !!o);
+    if (parts.length === 1) resultsByKey.set(req.key, parts[0].result);
+    else if (parts.length > 1) resultsByKey.set(req.key, await stackCrops(req.key, parts));
+  }
+
+  onProgress("Done", done, total);
 
   // Return in the original request order.
   return requests.map(
@@ -247,8 +294,9 @@ async function cropFromCanvas(
     trimSafetyPad: number;
   },
   imageRects: ImageRect[] = [],
-  renderScale = 2.0
-): Promise<SnipResult> {
+  renderScale = 2.0,
+  keepCanvas = false
+): Promise<CropOutcome> {
   const cw = pageCanvas.width;
   const ch = pageCanvas.height;
 
@@ -336,7 +384,10 @@ async function cropFromCanvas(
       imageRects,
       cw,
       ch,
-      snapPadPx
+      snapPadPx,
+      // An option's box is one figure; rasters reaching a quarter beyond it
+      // belong to its neighbours.
+      req.tight ? 1.25 : undefined
     );
     if (snapped) {
       x = snapped.x;
@@ -399,11 +450,14 @@ async function cropFromCanvas(
   const ctx = cropped.getContext("2d", { alpha: false });
   if (!ctx) {
     return {
-      key: req.key,
-      blob: new Blob(),
-      width: 0,
-      height: 0,
-      warning: "Failed to acquire 2D canvas context for crop.",
+      result: {
+        key: req.key,
+        blob: new Blob(),
+        width: 0,
+        height: 0,
+        warning: "Failed to acquire 2D canvas context for crop.",
+      },
+      canvas: null,
     };
   }
   ctx.fillStyle = "white";
@@ -421,7 +475,69 @@ async function cropFromCanvas(
     warning = "toBlob produced empty blob.";
   }
 
-  return { key: req.key, blob, width: iw, height: ih, warning };
+  return {
+    result: { key: req.key, blob, width: iw, height: ih, warning },
+    canvas: keepCanvas && blob.size > 0 ? cropped : null,
+  };
+}
+
+/**
+ * Stack several crops, top to bottom, into one picture — a passage whose
+ * figures sit on different pages still has to arrive as the passage's one
+ * image. A part that could not be cut is left out and named in the warning;
+ * if none could, the result is the usual empty Blob.
+ */
+async function stackCrops(key: string, parts: CropOutcome[]): Promise<SnipResult> {
+  const good = parts.filter((p) => p.canvas && p.result.blob.size > 0);
+  const lost = parts.length - good.length;
+  const firstProblem = parts.map((p) => p.result.warning).find(Boolean);
+
+  if (good.length === 0) {
+    return {
+      key,
+      blob: new Blob(),
+      width: 0,
+      height: 0,
+      warning: firstProblem ?? "No part of this picture could be cut.",
+    };
+  }
+  const lostNote =
+    lost > 0
+      ? `${lost} of ${parts.length} parts could not be cut${firstProblem ? ` (${firstProblem})` : ""}`
+      : undefined;
+  if (good.length === 1) {
+    return { ...good[0].result, key, warning: lostNote ?? good[0].result.warning };
+  }
+
+  const GAP = 16;
+  const width = Math.max(...good.map((p) => p.canvas!.width));
+  const height =
+    good.reduce((sum, p) => sum + p.canvas!.height, 0) + GAP * (good.length - 1);
+
+  const stacked = document.createElement("canvas");
+  stacked.width = width;
+  stacked.height = height;
+  const ctx = stacked.getContext("2d", { alpha: false });
+  if (!ctx) {
+    // Better the first figure alone than nothing at all.
+    return { ...good[0].result, key, warning: "Could not join the parts — only the first is shown." };
+  }
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, width, height);
+  let y = 0;
+  for (const p of good) {
+    const c = p.canvas!;
+    ctx.drawImage(c, Math.round((width - c.width) / 2), y);
+    y += c.height + GAP;
+  }
+
+  const blob = await new Promise<Blob>((resolve) => {
+    stacked.toBlob((b) => resolve(b ?? new Blob()), "image/png");
+  });
+  if (blob.size === 0) {
+    return { ...good[0].result, key, warning: "Could not join the parts — only the first is shown." };
+  }
+  return { key, blob, width, height, warning: lostNote };
 }
 
 /**

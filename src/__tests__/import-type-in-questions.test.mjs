@@ -971,14 +971,16 @@ test("the live exam's secondary import stores twin options through optionsForTwi
   const start = live.indexOf("// Secondary language: pair to primary BY POSITION.");
   ok(start > 0, "the secondary branch moved");
   const branch = live.slice(start, live.indexOf("skippedNoCounterpart > 0", start) > 0 ? live.indexOf("skippedNoCounterpart > 0", start) : start + 4000);
-  ok(branch.includes("const options = optionsForTwin(answerType, aq.options);"), "the guard is gone");
+  ok(branch.includes("const options = optionsForTwin(answerType, pics.options);"), "the guard is gone");
   ok(!branch.includes("options: aq.options"), "a secondary write still stores the JSON's options unguarded");
+  ok(!branch.includes("options: pics.options"), "a secondary write stores the resolved options without the guard");
 });
 
 test("the mock exam's secondary import stores twin options through optionsForTwin", () => {
   const exam = read("src/pages/ExamDetail.tsx");
   ok(exam.includes('from "@/lib/typeInQuestions.js"'), "ExamDetail.tsx does not import the guard");
-  ok(exam.includes("options: optionsForTwin(primaryQ?.answer_type, aq.options),"), "the secondary payload still stores the JSON's options unguarded");
+  ok(exam.includes("const twinOptions = optionsForTwin(primaryQ?.answer_type, pics.options);"), "the guard is gone");
+  ok(exam.includes("options: twinOptions,"), "the secondary payload still stores the JSON's options unguarded");
 });
 
 test("the AI import's summary counts placeholders from what is stored, and names the filled answers", () => {

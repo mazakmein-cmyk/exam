@@ -582,6 +582,7 @@ const JsonUploadGuide = () => {
                 "AI-flagged questions that need your eyes (math, images, ambiguity).",
                 "Type-in questions (a number to type, a blank to fill, true/false): imported as Numeric, Text or True/False questions, with the answer filled in when the PDF's key prints one exact value for it. Any that still need an answer are listed with what the key printed.",
                 "Placeholder questions (match-the-columns, or options the AI could not read — rows with the two sentinel options): they show as warnings; open each in the editor and fill the real options before publishing.",
+                "Tables: a table in the paper (data sets, match-the-following lists) is imported as a real table — the same one Insert Table makes in the editor — so you can change a cell or add a row afterwards. The AI writes it as rows of text; MockSetu turns those rows into the table for you.",
                 "Whether a marks scheme was found in the PDF.",
               ]}
             />
@@ -698,12 +699,13 @@ const JsonUploadGuide = () => {
                   and <Code>&lt;script&gt;</Code> tags for safety.
                 </>,
                 <>
-                  If the passage is genuinely image-only (chart, diagram, scanned figure the AI
-                  can't transcribe), <em>omit</em> the <Code>passage</Code> field and add the
-                  affected <Code>q_no</Code>s to{" "}
-                  <Code>_extraction_summary.needs_manual_review</Code> with reason{" "}
-                  <Code>"passage image required"</Code>. After import, open the question in the
-                  editor and use the existing <strong>Passage Image</strong> uploader.
+                  A passage with a chart, table or diagram: the prompt marks where the figure
+                  sits (<Code>passage_image_region</Code>). Add the PDF when you upload and the
+                  figure is cut out and shown <strong>inside the passage</strong> on every
+                  question of the set. If the passage is only a picture with no text, the AI
+                  leaves <Code>passage</Code> out and the picture is attached to each question
+                  instead. You can replace either one later in the editor with the{" "}
+                  <strong>Passage Image</strong> uploader.
                 </>,
                 <>
                   Multi-language: emit the translated passage on each question in the secondary
@@ -1118,10 +1120,11 @@ const JsonUploadGuide = () => {
                     </td>
                     <td className="py-3 px-4">
                       Placeholders in a shared-context cluster MUST carry the same
-                      <Code>passage</Code> and same <Code>image_region</Code> as their
-                      MCQ siblings. If the AI omitted them, ask it to re-emit the cluster
-                      and copy the passage / image_region from the sibling MCQs onto every
-                      placeholder in the group.
+                      <Code>passage</Code> and the same figure field
+                      (<Code>passage_image_region</Code>, or <Code>image_region</Code> in
+                      older replies) as their MCQ siblings. If the AI omitted them, ask it
+                      to re-emit the cluster and copy the passage and its figure field from
+                      the sibling MCQs onto every placeholder in the group.
                     </td>
                   </tr>
                   <tr className="border-b border-border/30 align-top">

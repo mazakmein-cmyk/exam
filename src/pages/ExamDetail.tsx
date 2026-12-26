@@ -152,6 +152,12 @@ import {
 } from "@/lib/timingGroups.js";
 import { pdfDownloadFileName, pdfDownloadUrl } from "@/lib/pdfDownload.js";
 import { optionsForTwin } from "@/lib/typeInQuestions.js";
+import {
+  questionRegionsOf,
+  resolveQuestionImages,
+  storedImageRegion,
+  storedRegionParts,
+} from "@/lib/importImages.js";
 import GroupPoolField from "@/components/exam/GroupPoolField";
 import { useExamLanguages } from "@/hooks/use-exam-languages";
 
@@ -3273,21 +3279,29 @@ export default function ExamDetail() {
       } catch {
         supportsImageRegion = false;
       }
-      const regionJsonFor = (aq: any): any => {
-        if (!aq?.imageRegion?.page) return null;
-        const bbox = aq.imageRegion.bbox;
-        return {
-          page: aq.imageRegion.page,
-          ...(bbox
-            ? { x_min: bbox.xMin, y_min: bbox.yMin, x_max: bbox.xMax, y_max: bbox.yMax }
-            : {}),
-          padding_pct: report.imagePaddingPct ?? 5,
-          // Identity of the PDF these coordinates were measured against — if
-          // the section PDF is later replaced, re-snip can warn that the page
-          // numbers may no longer line up.
-          source_pdf_url: extras?.uploadedPdfUrl ?? null,
-        };
-      };
+      // Every figure that belongs to the question itself is kept (the first at
+      // the top level, as a single region always was), so the re-snip can
+      // rebuild all of them.
+      const regionJsonFor = (aq: any): any =>
+        storedImageRegion(aq, {
+          paddingPct: report.imagePaddingPct ?? 5,
+          sourcePdfUrl: extras?.uploadedPdfUrl ?? null,
+        });
+
+      // Picture options are stored in their own column, added by a migration
+      // that is pasted by hand. Without it the options keep their "[figure N]"
+      // stand-ins: the import still lands and nothing claims a picture that
+      // was not stored.
+      const hasPictureOptions = matched.some((s) =>
+        s.accepted.some((q: any) => Array.isArray(q.optionImageRegions))
+      );
+      // Asked even when this import cut no pictures: a translation's row may
+      // already show its primary's option pictures, and they must be read so a
+      // "[figure N]" stand-in is not stored as text beside one.
+      const supportsOptionImages = hasPictureOptions
+        ? await tableHasColumn("parsed_questions", "option_image_urls")
+        : false;
+      let missingOptionPictures = 0;
 
       for (const sec of matched) {
         const matchedSectionId = sec.matchedSectionId!;
@@ -3321,24 +3335,32 @@ export default function ExamDetail() {
             const qNo = startQNo + i;
             const groupId = isMultiLang ? crypto.randomUUID() : null;
 
-            // Auto-snipped image URL for this question (if any).
-            const snipKey = `${sec.jsonName}::${i}`;
-            const snipUrl = extras?.snipUrls?.get(snipKey);
+            // Pictures cut from the PDF for this question (if any): its own
+            // figures, the passage's figure (set into the passage text) and
+            // one per picture option.
+            const pics = resolveQuestionImages(sec.jsonName, i, aq, extras?.snipUrls, {
+              optionImages: supportsOptionImages,
+            });
+            missingOptionPictures += pics.missingOptionImages;
+            const optionPictures = pics.optionImageUrls
+              ? { option_image_urls: pics.optionImageUrls }
+              : {};
 
             const { data: inserted, error: insErr } = await supabase
               .from("parsed_questions")
               .insert({
                 section_id: matchedSectionId,
                 q_no: qNo,
-                text: aq.text,
+                text: pics.text,
                 answer_type: aq.answer_type,
-                options: aq.options,
+                options: pics.options,
                 correct_answer: aq.correct_answer,
                 question_group_id: groupId,
                 requires_review: false,
                 is_excluded: false,
                 is_finalized: true,
-                image_urls: snipUrl ? [snipUrl] : null,
+                image_urls: pics.imageUrls.length > 0 ? pics.imageUrls : null,
+                ...optionPictures,
                 ...(supportsImageRegion ? { image_region: regionJsonFor(aq) } : {}),
               } as any)
               .select()
@@ -3379,6 +3401,9 @@ export default function ExamDetail() {
                     answer_type: aq.answer_type,
                     options: aq.options.map(() => ""),
                     correct_answer: aq.correct_answer,
+                    // Figures are the same in every language (the rule the
+                    // editor's own placeholder follows — lib/questionTwins).
+                    ...optionPictures,
                     requires_review: true,
                     is_excluded: false,
                     is_finalized: false,
@@ -3430,19 +3455,25 @@ export default function ExamDetail() {
 
             const { data: existingRow } = await supabase
               .from("parsed_questions")
-              .select("id")
+              .select(supportsOptionImages ? "id, text, option_image_urls" : "id, text")
               .eq("section_id", matchedSectionId)
               .eq("q_no", qNo)
               .maybeSingle();
 
-            // Auto-snipped image URL for this secondary question (if any).
+            // Pictures cut for this secondary question (if any).
             // Per-language independent: writes to THIS row only, not primary.
-            const snipKey = `${sec.jsonName}::${i}`;
-            const snipUrl = extras?.snipUrls?.get(snipKey);
+            // What this import did not bring is not taken away: a passage
+            // picture or option pictures the row already shows stay.
+            const pics = resolveQuestionImages(sec.jsonName, i, aq, extras?.snipUrls, {
+              optionImages: supportsOptionImages,
+              existing: existingRow as any,
+            });
+            missingOptionPictures += pics.missingOptionImages;
+            const twinOptions = optionsForTwin(primaryQ?.answer_type, pics.options);
 
             const payload: any = {
-              text: aq.text,
-              options: optionsForTwin(primaryQ?.answer_type, aq.options),
+              text: pics.text,
+              options: twinOptions,
               answer_type: primaryQ ? primaryQ.answer_type : aq.answer_type,
               correct_answer: primaryQ ? primaryQ.correct_answer : aq.correct_answer,
               question_group_id: primaryQ ? primaryQ.question_group_id : null,
@@ -3451,12 +3482,17 @@ export default function ExamDetail() {
             };
             // Only attach image_urls when we actually have a snip — never overwrite
             // an existing image_urls with null/empty on update.
-            if (snipUrl) {
-              payload.image_urls = [snipUrl];
+            if (pics.imageUrls.length > 0) {
+              payload.image_urls = pics.imageUrls;
+            }
+            // Same rule for option pictures — and only while the options stored
+            // are this JSON's own (a typed primary question stores none).
+            if (pics.optionImageUrls && twinOptions.length === pics.optionImageUrls.length) {
+              payload.option_image_urls = pics.optionImageUrls;
             }
             // Same rule for image_region: attach only when this language's JSON
             // carried one, so an update never nulls a previously stored region.
-            if (supportsImageRegion && aq.imageRegion?.page) {
+            if (supportsImageRegion && questionRegionsOf(aq).length > 0) {
               payload.image_region = regionJsonFor(aq);
             }
 
@@ -3544,9 +3580,14 @@ export default function ExamDetail() {
       await marksModule.refresh();
       await refreshSectionsFromDb();
 
+      // Only the newest toast is shown, so what is still owed rides in this one.
+      const owedPictures =
+        missingOptionPictures > 0
+          ? `. ${missingOptionPictures} answer option${missingOptionPictures === 1 ? " still reads" : "s still read"} “[figure …]” — open ${missingOptionPictures === 1 ? "that question" : "those questions"} and add the picture`
+          : "";
       toast({
         title: "Import complete",
-        description: `Created ${totalCreated} question${totalCreated === 1 ? "" : "s"} across ${totalSections} section${totalSections === 1 ? "" : "s"} in ${language}`,
+        description: `Created ${totalCreated} question${totalCreated === 1 ? "" : "s"} across ${totalSections} section${totalSections === 1 ? "" : "s"} in ${language}${owedPictures}`,
       });
       if (report.marksIgnoredReason) {
         toast({
@@ -3600,39 +3641,56 @@ export default function ExamDetail() {
     setResnippingId(q.id);
     try {
       const file = await fetchSectionPdfFile(section.pdf_url);
-      const hasBbox = [region.x_min, region.y_min, region.x_max, region.y_max].every(
-        (v: any) => Number.isFinite(v)
-      );
+      // One crop per figure the import recorded for this question — a
+      // question with two figures of its own gets both back, in order.
+      const parts = storedRegionParts(region);
       const storedPad = Number(region.padding_pct);
       const results = await autoSnip(
         file,
-        [{
-          key: q.id,
-          page: Number(region.page),
-          bbox: hasBbox
-            ? { xMin: region.x_min, yMin: region.y_min, xMax: region.x_max, yMax: region.y_max }
-            : undefined,
-        }],
+        parts.map((part: any, j: number) => ({ key: `${q.id}#${j}`, page: part.page, bbox: part.bbox })),
         // Number.isFinite (not ||) so a stored padding of 0 stays 0.
         { paddingPct: Number.isFinite(storedPad) ? storedPad : 5 }
       );
-      const r = results[0];
-      if (!r || r.blob.size === 0) {
-        throw new Error(r?.warning || "Auto-snip produced no image.");
+      const good = results.filter((res) => res.blob.size > 0);
+      if (good.length === 0) {
+        throw new Error(results[0]?.warning || "Auto-snip produced no image.");
+      }
+      // All or nothing: the new crops REPLACE the previous auto-snips, so
+      // keeping only the ones that cut would drop a picture that was fine.
+      if (good.length < results.length) {
+        const bad = results.findIndex((res) => res.blob.size === 0);
+        throw new Error(
+          `Picture ${bad + 1} of ${results.length} could not be cut${
+            results[bad]?.warning ? ` (${results[bad].warning})` : ""
+          }. Nothing was changed.`
+        );
       }
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not signed in.");
-      const url = await uploadQuestionImage(
-        `${user.id}/${examId}/resnip-${q.id}-${Date.now()}.png`,
-        r.blob
-      );
+      const newUrls: string[] = [];
+      for (let j = 0; j < good.length; j++) {
+        newUrls.push(
+          await uploadQuestionImage(
+            `${user.id}/${examId}/resnip-${q.id}-${j + 1}-${Date.now()}.png`,
+            good[j].blob
+          )
+        );
+      }
+      const url = newUrls[0];
+      const r = {
+        warning:
+          results
+            .map((res) => res.warning || null)
+            .filter(Boolean)
+            .join("; ") || undefined,
+      };
       // Replace only previous AUTO-snips; keep images the creator attached by
       // hand (PdfSnipper crops, uploads, pasted screenshots).
       const isAutoSnipUrl = (u: string) => /\/(auto-snip-|resnip-)/.test(u);
       const existing = (q.image_urls ?? (q.image_url ? [q.image_url] : [])).filter(
         (u) => !isAutoSnipUrl(u)
       );
-      const nextUrls = [url, ...existing];
+      const nextUrls = [...newUrls, ...existing];
       const { error: updErr } = await supabase
         .from("parsed_questions")
         .update({ image_urls: nextUrls, image_url: url } as any)

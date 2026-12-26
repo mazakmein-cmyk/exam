@@ -14,6 +14,15 @@
 import { jsonrepair } from "jsonrepair";
 import { collapseDoubledBackslashes, documentIsOverEscaped } from "@/lib/latexEscapes.js";
 import { convertTypeInPlaceholders, readKey } from "@/lib/typeInQuestions.js";
+import {
+  MAX_PASSAGE_FIGURES,
+  MAX_QUESTION_FIGURES,
+  figureOptionText,
+  isWholePageRegion,
+  questionHasImageRegions,
+  sameRegion,
+} from "@/lib/importImages.js";
+import { convertImportTables } from "@/lib/importTables.js";
 import type { ScoringConfig } from "./scoringEngine";
 
 export const SCHEMA_VERSION = "1.0";
@@ -52,7 +61,14 @@ export type NormalisedQuestion = {
   options: string[];
   correct_answer: string | string[] | null;
   marks_config?: Partial<ScoringConfig>;
+  /** The question's first own figure — kept for callers that predate imageRegions. */
   imageRegion?: NormalisedImageRegion;
+  /** Every figure that belongs to this question alone, in reading order. */
+  imageRegions?: NormalisedImageRegion[];
+  /** Figures of the shared passage; cut as ONE picture and shown inside the passage. */
+  passageImageRegions?: NormalisedImageRegion[];
+  /** One slot per option, same length as `options`; null = that option has no picture. */
+  optionImageRegions?: (NormalisedImageRegion | null)[];
   /** Live exams only: per-question countdown in seconds (5–600). Mock ignores it. */
   timeSeconds?: number;
 };
@@ -469,6 +485,9 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
     for (const { question } of done.changed) {
       const at = sec.warnings.indexOf(placeholderWarning(jsonIndexOf.get(question) ?? -1));
       if (at !== -1) sec.warnings.splice(at, 1);
+      // Its options were replaced, so slots that lined up with the old ones
+      // would now point at the wrong option — or at none.
+      delete (question as NormalisedQuestion).optionImageRegions;
     }
     sec.warnings.push(...done.warnings);
   }
@@ -496,7 +515,7 @@ export function parseExamJson(rawText: string, ctx: ParseContext): ParseReport {
     repairApplied: baseReport.repairApplied,
     repairCategories: baseReport.repairCategories,
     imagePaddingPct: baseReport.imagePaddingPct,
-    hasImageRegions: perSection.some((s) => s.accepted.some((q) => q.imageRegion !== undefined)),
+    hasImageRegions: perSection.some((s) => s.accepted.some((q) => questionHasImageRegions(q))),
   };
 }
 
@@ -845,6 +864,7 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
 
   // options
   let optionsOut: string[] = [];
+  let optionRegionsOut: (NormalisedImageRegion | null)[] | undefined;
   if (typed) {
     if (Array.isArray(raw.options) && raw.options.some((o: unknown) => o !== null && o !== undefined && String(o).trim() !== "")) {
       warnings.push(`question #${index + 1} is a ${answer_type} question — its options were dropped (it is answered by typing).`);
@@ -853,20 +873,48 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
     if (!Array.isArray(raw.options)) {
       reasons.push("options must be an array of strings");
     } else {
+      // option_image_regions — one slot per option, for options that ARE
+      // pictures. Read against the RAW options so the slots still line up
+      // after blank options are stripped below.
+      const rawOptionRegions = readOptionRegions(
+        raw.option_image_regions ?? raw.option_image_region,
+        raw.options.length,
+        index,
+        warnings
+      );
+      // A question that lists option_image_regions is a picture-option
+      // question. A blank option there is a picture whose region was missing
+      // or unusable, NOT an empty option to strip: stripping moves every
+      // later option up while correct_answer keeps its old index, and the
+      // stored answer would point at the wrong option.
+      const declaredRegions = raw.option_image_regions ?? raw.option_image_region;
+      const pictureOptions = Array.isArray(declaredRegions) && declaredRegions.length > 0;
       const trimmed: string[] = [];
+      const keptRegions: (NormalisedImageRegion | null)[] = [];
       let nullSlot = false;
-      for (const o of raw.options) {
-        if (o === null || o === undefined) {
-          nullSlot = true;
-          continue;
+      raw.options.forEach((o: unknown, at: number) => {
+        const region = rawOptionRegions?.[at] ?? null;
+        const s = o === null || o === undefined ? "" : String(o).trim();
+        if (s === "" && !region && !pictureOptions) {
+          if (o === null || o === undefined) nullSlot = true;
+          return;
         }
-        const s = String(o).trim();
-        if (s !== "") trimmed.push(s);
-      }
+        if (s === "" && !region) {
+          warnings.push(
+            `question #${index + 1} option ${at + 1} has no text and no usable picture — kept as "${figureOptionText(trimmed.length + 1)}" so the answer still points at the right option.`
+          );
+        }
+        // An option that is only a picture keeps its slot — dropping it would
+        // move every later index, and the correct answer with it. It waits
+        // under a stand-in that the commit blanks once the picture is attached.
+        trimmed.push(s !== "" ? s : figureOptionText(trimmed.length + 1));
+        keptRegions.push(region);
+      });
       if (nullSlot) {
         warnings.push("options contained null/undefined slots — stripped");
       }
       optionsOut = trimmed;
+      if (keptRegions.some(Boolean)) optionRegionsOut = keptRegions;
       if (isPrimary && optionsOut.length < 2) {
         reasons.push(`need at least 2 non-empty options (got ${optionsOut.length})`);
       }
@@ -987,66 +1035,23 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
     warnings.push(`question #${index + 1} has image_url — images aren't imported in v1; add manually after upload.`);
   }
 
-  // image_region — optional. AI-emitted coordinates the auto-snipper uses.
-  // Validate page (≥ 1 integer) and optional bbox (each coord in 0..1000 with max > min).
-  // If the bbox is malformed, fall back to whole-page snip with a warning rather
-  // than dropping the region entirely — the creator still gets *something* useful.
-  let imageRegion: NormalisedImageRegion | undefined;
-  if (raw.image_region !== undefined && raw.image_region !== null) {
-    if (typeof raw.image_region !== "object" || Array.isArray(raw.image_region)) {
-      warnings.push(`question #${index + 1} image_region must be an object — dropped.`);
-    } else {
-      const rawPage = Number(raw.image_region.page);
-      if (!Number.isInteger(rawPage) || rawPage < 1) {
-        warnings.push(`question #${index + 1} image_region.page must be an integer ≥ 1 — dropped.`);
-      } else {
-        // Extract bbox if any of x_min/y_min/x_max/y_max is provided.
-        const hasAnyBbox =
-          raw.image_region.x_min !== undefined ||
-          raw.image_region.y_min !== undefined ||
-          raw.image_region.x_max !== undefined ||
-          raw.image_region.y_max !== undefined;
+  // image_region / image_regions — optional. AI-emitted coordinates the
+  // auto-snipper uses for the figures that belong to THIS question. One figure
+  // is "image_region": {…}; two or more are "image_regions": [{…}, {…}]. Both
+  // spellings are read as a list, so a reply that mixes them loses nothing.
+  // A malformed bbox falls back to a whole-page snip with a warning rather than
+  // dropping the region — the creator still gets *something* useful.
+  let ownRegions: NormalisedImageRegion[] = dedupeRegions([
+    ...readRegionList(raw.image_region, `question #${index + 1} image_region`, warnings),
+    ...readRegionList(raw.image_regions, `question #${index + 1} image_regions`, warnings),
+  ]);
 
-        if (!hasAnyBbox) {
-          imageRegion = { page: rawPage };
-        } else {
-          const xMin = Number(raw.image_region.x_min);
-          const yMin = Number(raw.image_region.y_min);
-          const xMax = Number(raw.image_region.x_max);
-          const yMax = Number(raw.image_region.y_max);
-
-          const allFinite =
-            Number.isFinite(xMin) &&
-            Number.isFinite(yMin) &&
-            Number.isFinite(xMax) &&
-            Number.isFinite(yMax);
-          const inRange =
-            xMin >= 0 && yMin >= 0 && xMax <= 1000 && yMax <= 1000;
-          const properOrder = xMin < xMax && yMin < yMax;
-
-          if (allFinite && inRange && properOrder) {
-            imageRegion = {
-              page: rawPage,
-              bbox: { xMin, yMin, xMax, yMax },
-            };
-          } else {
-            const reason = !allFinite
-              ? "non-numeric coords"
-              : !inRange
-                ? "coords outside 0..1000"
-                : "x_max ≤ x_min or y_max ≤ y_min";
-            warnings.push(
-              `question #${index + 1} image_region bbox invalid (${reason}) — falling back to whole-page snip.`
-            );
-            imageRegion = {
-              page: rawPage,
-              invalidBboxFallback: reason,
-            };
-          }
-        }
-      }
-    }
-  }
+  // passage_image_region / passage_image_regions — the figures of the SHARED
+  // passage. They are cut as one picture and shown inside the passage.
+  let passageRegions: NormalisedImageRegion[] = dedupeRegions([
+    ...readRegionList(raw.passage_image_region, `question #${index + 1} passage_image_region`, warnings),
+    ...readRegionList(raw.passage_image_regions, `question #${index + 1} passage_image_regions`, warnings),
+  ]);
 
   // passage — optional. If present, wraps `text` using the same HTML contract
   // the manual-add flow uses (see ExamDetail.tsx:1098-1100), so the existing
@@ -1069,6 +1074,30 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
       }
       passageText = p;
     }
+  }
+
+  // A passage figure needs a passage to sit in. Without one it is simply this
+  // question's figure, shown first — the picture is never lost.
+  if (passageRegions.length > 0 && !(passageText && passageText.length > 0)) {
+    ownRegions = dedupeRegions([...passageRegions, ...ownRegions]);
+    passageRegions = [];
+  }
+  // The same rectangle named for the passage AND for the question would show
+  // the figure twice; the passage keeps it.
+  if (passageRegions.length > 0) {
+    ownRegions = ownRegions.filter((r) => !passageRegions.some((p) => sameRegion(p, r)));
+  }
+  if (ownRegions.length > MAX_QUESTION_FIGURES) {
+    warnings.push(
+      `question #${index + 1} names ${ownRegions.length} figures — only the first ${MAX_QUESTION_FIGURES} are cut; add the rest in the editor.`
+    );
+    ownRegions = ownRegions.slice(0, MAX_QUESTION_FIGURES);
+  }
+  if (passageRegions.length > MAX_PASSAGE_FIGURES) {
+    warnings.push(
+      `question #${index + 1} names ${passageRegions.length} passage figures — only the first ${MAX_PASSAGE_FIGURES} are cut; add the rest in the editor.`
+    );
+    passageRegions = passageRegions.slice(0, MAX_PASSAGE_FIGURES);
   }
 
   if (reasons.length > 0) {
@@ -1097,11 +1126,19 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
     }
   }
 
+  // A table the reply wrote as text — rows of "a | b | c" under a dashed
+  // line — becomes the editor's own table (lib/importTables.js), in the
+  // question and in its passage. Done last, so every check above still read
+  // the text as the reply wrote it. A text with no table is not touched.
+  const tabledText = convertImportTables(text).text;
+  const tabledPassage =
+    passageText && passageText.length > 0 ? convertImportTables(passageText).text : passageText;
+
   // If passage is present, wrap text into the manual-flow HTML contract.
   const finalText =
-    passageText && passageText.length > 0
-      ? `<div class="passage-section">${passageText}</div><div class="question-section">${text}</div>`
-      : text;
+    tabledPassage && tabledPassage.length > 0
+      ? `<div class="passage-section">${tabledPassage}</div><div class="question-section">${tabledText}</div>`
+      : tabledText;
 
   return {
     ok: true,
@@ -1116,10 +1153,150 @@ function validateQuestion(raw: any, index: number, isPrimary: boolean): QResult 
       options: optionsOut,
       correct_answer,
       marks_config,
-      imageRegion,
+      imageRegion: ownRegions[0],
+      ...(ownRegions.length > 0 ? { imageRegions: ownRegions } : {}),
+      ...(passageRegions.length > 0 ? { passageImageRegions: passageRegions } : {}),
+      ...(optionRegionsOut ? { optionImageRegions: optionRegionsOut } : {}),
       timeSeconds,
     },
   };
+}
+
+// ─── Image regions ──────────────────────────────────────────────────────
+
+/**
+ * One region object → page + optional bbox (each coord in 0..1000, max > min).
+ * `label` names the field in warnings ("question #3 image_region").
+ *
+ * A question or passage figure with a bad bbox falls back to the whole page.
+ * An option picture cannot: a whole page inside an answer option is worse
+ * than no picture, so with `requireBbox` a region without a real rectangle
+ * is dropped.
+ */
+function readRegion(
+  rawRegion: any,
+  label: string,
+  warnings: string[],
+  opts: { requireBbox?: boolean } = {}
+): NormalisedImageRegion | undefined {
+  if (typeof rawRegion !== "object" || rawRegion === null || Array.isArray(rawRegion)) {
+    warnings.push(`${label} must be an object — dropped.`);
+    return undefined;
+  }
+  const rawPage = Number(rawRegion.page);
+  if (!Number.isInteger(rawPage) || rawPage < 1) {
+    warnings.push(`${label}.page must be an integer ≥ 1 — dropped.`);
+    return undefined;
+  }
+
+  // Extract bbox if any of x_min/y_min/x_max/y_max is provided.
+  const hasAnyBbox =
+    rawRegion.x_min !== undefined ||
+    rawRegion.y_min !== undefined ||
+    rawRegion.x_max !== undefined ||
+    rawRegion.y_max !== undefined;
+
+  if (!hasAnyBbox) {
+    if (opts.requireBbox) {
+      warnings.push(`${label} needs x_min, y_min, x_max and y_max — dropped.`);
+      return undefined;
+    }
+    return { page: rawPage };
+  }
+
+  const xMin = Number(rawRegion.x_min);
+  const yMin = Number(rawRegion.y_min);
+  const xMax = Number(rawRegion.x_max);
+  const yMax = Number(rawRegion.y_max);
+
+  const allFinite =
+    Number.isFinite(xMin) &&
+    Number.isFinite(yMin) &&
+    Number.isFinite(xMax) &&
+    Number.isFinite(yMax);
+  const inRange = xMin >= 0 && yMin >= 0 && xMax <= 1000 && yMax <= 1000;
+  const properOrder = xMin < xMax && yMin < yMax;
+
+  if (allFinite && inRange && properOrder) {
+    const region: NormalisedImageRegion = { page: rawPage, bbox: { xMin, yMin, xMax, yMax } };
+    if (opts.requireBbox && isWholePageRegion(region)) {
+      warnings.push(`${label} covers the whole page — dropped.`);
+      return undefined;
+    }
+    return region;
+  }
+
+  const reason = !allFinite
+    ? "non-numeric coords"
+    : !inRange
+      ? "coords outside 0..1000"
+      : "x_max ≤ x_min or y_max ≤ y_min";
+  if (opts.requireBbox) {
+    warnings.push(`${label} bbox invalid (${reason}) — dropped.`);
+    return undefined;
+  }
+  warnings.push(`${label} bbox invalid (${reason}) — falling back to whole-page snip.`);
+  return { page: rawPage, invalidBboxFallback: reason };
+}
+
+/** A field that may hold one region object or an array of them → a list. */
+function readRegionList(value: any, label: string, warnings: string[]): NormalisedImageRegion[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    const one = readRegion(value, label, warnings);
+    return one ? [one] : [];
+  }
+  const out: NormalisedImageRegion[] = [];
+  value.forEach((entry: any, at: number) => {
+    if (entry === null || entry === undefined) return;
+    const one = readRegion(entry, `${label}[${at + 1}]`, warnings);
+    if (one) out.push(one);
+  });
+  return out;
+}
+
+/** Drop a region that repeats an earlier one (same page, same rectangle). */
+function dedupeRegions(list: NormalisedImageRegion[]): NormalisedImageRegion[] {
+  const out: NormalisedImageRegion[] = [];
+  for (const r of list) {
+    // Two whole-page regions on one page are the same crop; two bboxes must match exactly.
+    if (!out.some((kept) => sameRegion(kept, r))) out.push(r);
+  }
+  return out;
+}
+
+/**
+ * option_image_regions → one slot per RAW option (null = no picture), or
+ * undefined when the field is absent or unusable. Slots are matched to
+ * options by position, which is the only thing the two arrays share.
+ */
+function readOptionRegions(
+  value: any,
+  optionCount: number,
+  index: number,
+  warnings: string[]
+): (NormalisedImageRegion | null)[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const label = `question #${index + 1} option_image_regions`;
+  if (!Array.isArray(value)) {
+    warnings.push(`${label} must be an array with one slot per option — dropped.`);
+    return undefined;
+  }
+  if (value.length !== optionCount) {
+    warnings.push(
+      `${label} has ${value.length} slot${value.length === 1 ? "" : "s"} for ${optionCount} option${optionCount === 1 ? "" : "s"} — matched by position.`
+    );
+  }
+  const out: (NormalisedImageRegion | null)[] = [];
+  for (let at = 0; at < optionCount; at++) {
+    const entry = value[at];
+    if (entry === null || entry === undefined) {
+      out.push(null);
+      continue;
+    }
+    out.push(readRegion(entry, `${label}[${at + 1}]`, warnings, { requireBbox: true }) ?? null);
+  }
+  return out.some(Boolean) ? out : undefined;
 }
 
 function normaliseMarksConfig(

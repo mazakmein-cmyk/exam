@@ -58,6 +58,7 @@ import {
   type RepairCategory,
 } from "@/services/jsonImportParser";
 import { autoSnip, type SnipRequest } from "@/services/autoSnipper";
+import { collectImageRequests } from "@/lib/importImages.js";
 import { useExamLanguages } from "@/hooks/use-exam-languages";
 import { examLanguageLabel } from "@/lib/examLanguages.js";
 import {
@@ -146,7 +147,11 @@ function formatBytes(bytes: number): string {
 export type CommitResult = { ok: boolean };
 
 export type CommitJsonExtras = {
-  /** Map of `${sectionName}::${questionIndex}` → uploaded snip URL. */
+  /**
+   * Crop key → uploaded picture URL. The keys come from lib/importImages
+   * (one per distinct picture, shared by every question that uses it); a
+   * commit turns them into row content with resolveQuestionImages().
+   */
   snipUrls?: Map<string, string>;
   /** Public URL of the uploaded PDF (saved to matched sections' pdf_url). */
   uploadedPdfUrl?: string;
@@ -244,6 +249,8 @@ export default function JsonUploadDialog({
   // `snipStartTime` is set when work begins; `nowMs` ticks ~2x/sec so the
   // displayed elapsed/remaining stays live between progress events.
   const snipStartTimeRef = useRef<number | null>(null);
+  /** The JSON text the current crops were cut for (see openPreview). */
+  const snipSourceTextRef = useRef<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(Date.now());
   const [skipImages, setSkipImages] = useState(false);
   const [resnipForKey, setResnipForKey] = useState<string | null>(null);
@@ -452,6 +459,20 @@ export default function JsonUploadDialog({
   const openPreview = (text: string, result: ParseReport, source: JsonSource) => {
     setReport(result);
     setRawJsonText(text);
+    // Crops belong to the JSON they were cut for. After Back and a corrected
+    // paste, a picture whose box changed has a new key: the old crops would
+    // sit there, block the re-cut, and the question would import with no
+    // picture behind an enabled Confirm. The same text again (Back and
+    // forward, the create-sections re-parse) keeps them — and any re-snip
+    // done by hand.
+    if (snipSourceTextRef.current !== text) {
+      snipSourceTextRef.current = text;
+      setSnipResults((prev) => {
+        if (prev.size === 0) return prev;
+        prev.forEach((v) => v.thumbUrl && URL.revokeObjectURL(v.thumbUrl));
+        return new Map();
+      });
+    }
     setReportSource(source);
     setSectionTimeDrafts({});
     setMode("append");
@@ -583,18 +604,9 @@ export default function JsonUploadDialog({
     if (!report.hasImageRegions) return;
     if (snipResults.size > 0) return; // already snipped for this report
 
-    const requests: SnipRequest[] = [];
-    for (const sec of report.perSection) {
-      if (!sec.matchedSectionId) continue;
-      sec.accepted.forEach((q, qIdx) => {
-        if (!q.imageRegion) return;
-        requests.push({
-          key: `${sec.jsonName}::${qIdx}`,
-          page: q.imageRegion.page,
-          bbox: q.imageRegion.bbox,
-        });
-      });
-    }
+    // Every picture the JSON asks for — a question's own figures, a passage's
+    // figure, picture options — each cut once, however many questions share it.
+    const requests: SnipRequest[] = collectImageRequests(report).requests;
     if (requests.length === 0) return;
 
     // No `cancelled` flag here on purpose. The effect re-runs as soon as
@@ -732,8 +744,11 @@ export default function JsonUploadDialog({
           });
           let uploadedCount = 0;
           for (const [key, val] of uploadable) {
-            const safeKey = key.replace(/[^A-Za-z0-9_-]/g, "_");
-            const snipPath = `${user.id}/${examId}/auto-snip-${safeKey}-${Date.now()}.png`;
+            // The running number keeps two keys that clean to the same text
+            // (a section name in Devanagari becomes all underscores) off one
+            // path — the upload overwrites whatever is already there.
+            const safeKey = key.replace(/[^A-Za-z0-9_-]/g, "_").slice(-80);
+            const snipPath = `${user.id}/${examId}/auto-snip-${uploadedCount + 1}-${safeKey}-${Date.now()}.png`;
             // Student-visible image → public question-images bucket (with
             // automatic exam-pdfs fallback if that bucket doesn't exist yet).
             const publicUrl = await uploadQuestionImage(snipPath, val.blob);
@@ -2447,6 +2462,43 @@ function PreviewView({
 
 // ─── Auto-snip panel (PDF picker + progress + thumbnails) ───
 
+/** One picture to cut, as lib/importImages describes it for the review grid. */
+type SnipItem = {
+  key: string;
+  kind: "question" | "passage" | "option";
+  sectionName: string;
+  /** Every question (numbered as the editor will show it) that uses this picture. */
+  qNos: number[];
+  optionIndex: number | null;
+  wholePage: boolean;
+  parts: number;
+  /** Place among the question's own figures: 1 of 2, 2 of 2. */
+  figureNo: number;
+  figureCount: number;
+  stem: string;
+};
+
+/** "Q7", "Q4 · picture 1 of 2", "Q6–Q10 · passage picture", "Q12 · option C", "Q18 · whole page". */
+function snipItemLabel(item: SnipItem): string {
+  const nos = item.qNos;
+  const run = nos.length > 1 && nos.every((n, i) => i === 0 || n === nos[i - 1] + 1);
+  const who =
+    nos.length <= 1
+      ? `Q${nos[0] ?? "?"}`
+      : run
+        ? `Q${nos[0]}–Q${nos[nos.length - 1]}`
+        : `Q${nos[0]} +${nos.length - 1} more`;
+  const what =
+    item.kind === "passage"
+      ? "passage picture"
+      : item.kind === "option" && item.optionIndex !== null
+        ? `option ${String.fromCharCode(65 + item.optionIndex)}`
+        : item.kind === "question" && item.figureCount > 1
+          ? `picture ${item.figureNo} of ${item.figureCount}`
+          : null;
+  return [who, what, item.wholePage ? "whole page" : null].filter(Boolean).join(" · ");
+}
+
 function AutoSnipPanel({
   pdfFile,
   snipping,
@@ -2472,45 +2524,13 @@ function AutoSnipPanel({
   snipStartTime: number | null;
   nowMs: number;
 }) {
-  // Count of questions that have an image_region.
-  const totalRegions = useMemo(() => {
-    let n = 0;
-    for (const sec of report.perSection) {
-      if (!sec.matchedSectionId) continue;
-      for (const q of sec.accepted) if (q.imageRegion) n++;
-    }
-    return n;
-  }, [report]);
-
-  // Build flat list of questions with regions for the thumbnail grid.
-  const questionsWithRegions = useMemo(() => {
-    const out: {
-      key: string;
-      sectionName: string;
-      qNo: number;
-      stem: string;
-      region: NonNullable<ParseReport["perSection"][number]["accepted"][number]["imageRegion"]>;
-    }[] = [];
-    for (const sec of report.perSection) {
-      if (!sec.matchedSectionId) continue;
-      sec.accepted.forEach((q, qIdx) => {
-        if (!q.imageRegion) return;
-        // Strip passage-section wrapper for thumbnail label readability.
-        const cleaned = (q.text || "").replace(
-          /<div class="passage-section">[\s\S]*?<\/div><div class="question-section">/,
-          ""
-        ).replace(/<\/div>$/, "").replace(/<[^>]*>/g, "");
-        out.push({
-          key: `${sec.jsonName}::${qIdx}`,
-          sectionName: sec.jsonName,
-          qNo: q.q_no,
-          stem: cleaned,
-          region: q.imageRegion,
-        });
-      });
-    }
-    return out;
-  }, [report]);
+  // Every picture the JSON asks for, each once: a figure shared by a whole
+  // passage set is one thumbnail, and re-snipping it fixes all its questions.
+  const { items: snipItems, questionCount } = useMemo(
+    () => collectImageRequests(report) as { items: SnipItem[]; questionCount: number },
+    [report]
+  );
+  const totalRegions = snipItems.length;
 
   // PDF not picked yet (and not skipped): show the prompt to attach it.
   if (!pdfFile && !skipImages) {
@@ -2550,7 +2570,7 @@ function AutoSnipPanel({
     return (
       <div className="rounded-lg border bg-slate-50 dark:bg-slate-900/30 p-3 text-sm flex items-center justify-between gap-3">
         <span className="text-muted-foreground">
-          Skipping image extraction — the {totalRegions} image-bearing question{totalRegions === 1 ? "" : "s"}{" "}
+          Skipping image extraction — the {questionCount} image-bearing question{questionCount === 1 ? "" : "s"}{" "}
           will be created without pictures.
         </span>
         <button
@@ -2636,8 +2656,9 @@ function AutoSnipPanel({
           </Button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {questionsWithRegions.map((q) => {
+          {snipItems.map((q) => {
             const snip = snipResults.get(q.key);
+            const label = snipItemLabel(q);
             return (
               <div
                 key={q.key}
@@ -2647,7 +2668,7 @@ function AutoSnipPanel({
                   {snip?.thumbUrl ? (
                     <img
                       src={snip.thumbUrl}
-                      alt={`Snip for Q${q.qNo}`}
+                      alt={`Snip for ${label}`}
                       className="w-full h-full object-contain"
                     />
                   ) : (
@@ -2657,9 +2678,8 @@ function AutoSnipPanel({
                   )}
                 </div>
                 <div className="px-3 py-2 border-t">
-                  <div className="text-[11px] text-muted-foreground truncate">
-                    {q.sectionName} · Q{q.qNo}
-                    {q.region.bbox ? null : " · whole page"}
+                  <div className="text-[11px] text-muted-foreground truncate" title={`${q.sectionName} · ${label}`}>
+                    {q.sectionName} · {label}
                   </div>
                   <div className="text-xs text-foreground truncate mt-0.5">{q.stem}</div>
                   {snip?.warning && (

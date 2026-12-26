@@ -10,6 +10,7 @@ import { uploadQuestionImage } from "@/lib/questionImageUpload";
 import { tableHasColumn } from "@/lib/dbFeatures";
 import { pdfDownloadFileName, pdfDownloadUrl } from "@/lib/pdfDownload.js";
 import { optionsForTwin } from "@/lib/typeInQuestions.js";
+import { resolveQuestionImages } from "@/lib/importImages.js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1435,6 +1436,21 @@ export default function LiveExamDetail() {
       let totalSections = 0;
       let skippedNoCounterpart = 0;
 
+      // Picture options are stored in their own column, added by a migration
+      // that is pasted by hand. Without it the options keep their "[figure N]"
+      // stand-ins: the import still lands and nothing claims a picture that
+      // was not stored.
+      const hasPictureOptions = matched.some(s =>
+        s.accepted.some((q: any) => Array.isArray(q.optionImageRegions))
+      );
+      // Asked even when this import cut no pictures: a translation's row
+      // already shows its primary's option pictures, and they must be read so
+      // a "[figure N]" stand-in is not stored as text beside one.
+      const supportsOptionImages = hasPictureOptions
+        ? await tableHasColumn("live_questions", "option_image_urls")
+        : false;
+      let missingOptionPictures = 0;
+
       // Progress for the dialog's blocking overlay. Counted separately from
       // totalCreated: secondary questions with no primary counterpart are
       // skipped, not created, yet still advance the bar to completion.
@@ -1470,20 +1486,30 @@ export default function LiveExamDetail() {
             const qNo = startQNo + i;
             const groupId = multiLang ? crypto.randomUUID() : undefined;
             const timeSeconds = aq.timeSeconds ?? 60;
-            const snipUrl = extras?.snipUrls?.get(`${sec.jsonName}::${i}`);
+            // Pictures cut from the PDF for this question (if any): its own
+            // figures, the passage's figure (set into the passage text) and
+            // one per picture option.
+            const pics = resolveQuestionImages(sec.jsonName, i, aq, extras?.snipUrls, {
+              optionImages: supportsOptionImages,
+            });
+            missingOptionPictures += pics.missingOptionImages;
+            const optionPictures = pics.optionImageUrls
+              ? { option_image_urls: pics.optionImageUrls }
+              : {};
 
             await createLiveQuestion({
               live_section_id: target.id,
               q_no: qNo,
-              text: aq.text,
-              options: aq.options,
+              text: pics.text,
+              options: pics.options,
               answer_type: aq.answer_type,
               correct_answer: aq.correct_answer,
               time_seconds: timeSeconds,
               global_index: globalIdx,
               section_label: target.name,
               question_group_id: groupId,
-              image_urls: snipUrl ? [snipUrl] : [],
+              image_urls: pics.imageUrls,
+              ...optionPictures,
             });
 
             // Verbatim copies in the other languages: same group id, q_no and
@@ -1507,28 +1533,30 @@ export default function LiveExamDetail() {
                 // preserving the text would show A while grading against B's
                 // answer. Overwrite it as a fresh verbatim copy.
                 await updateLiveQuestion(existingSib.id, {
-                  text: aq.text,
-                  options: aq.options,
+                  text: pics.text,
+                  options: pics.options,
                   answer_type: aq.answer_type,
                   correct_answer: aq.correct_answer,
                   time_seconds: timeSeconds,
                   global_index: globalIdx,
                   question_group_id: groupId ?? null,
-                  image_urls: snipUrl ? [snipUrl] : [],
+                  image_urls: pics.imageUrls,
+                  ...optionPictures,
                 });
               } else {
                 await createLiveQuestion({
                   live_section_id: sib.id,
                   q_no: qNo,
-                  text: aq.text,
-                  options: aq.options,
+                  text: pics.text,
+                  options: pics.options,
                   answer_type: aq.answer_type,
                   correct_answer: aq.correct_answer,
                   time_seconds: timeSeconds,
                   global_index: globalIdx,
                   section_label: sib.name,
                   question_group_id: groupId,
-                  image_urls: snipUrl ? [snipUrl] : [],
+                  image_urls: pics.imageUrls,
+                  ...optionPictures,
                 });
               }
             }
@@ -1560,7 +1588,6 @@ export default function LiveExamDetail() {
           for (let i = 0; i < sec.accepted.length; i++) {
             const aq = sec.accepted[i];
             const primaryQ = primaryQuestions[i];
-            const snipUrl = extras?.snipUrls?.get(`${sec.jsonName}::${i}`);
 
             // No primary counterpart → this question can never play: the session
             // caps on the primary language's question count. Writing it would
@@ -1580,14 +1607,29 @@ export default function LiveExamDetail() {
             const correctAnswer = primaryQ.correct_answer ?? null;
             const timeSeconds = primaryQ.time_seconds;
 
+            const existingRow = rowsByQNo.get(qNo);
+            // What this import did not bring is not taken away: the row was
+            // made as a copy of its primary, so it already shows the passage
+            // picture and the option pictures — they stay unless replaced.
+            const pics = resolveQuestionImages(sec.jsonName, i, aq, extras?.snipUrls, {
+              optionImages: supportsOptionImages,
+              existing: existingRow,
+            });
+
             // A typed primary question has no options; this language's JSON
             // may still carry the import's two placeholder strings for it.
-            const options = optionsForTwin(answerType, aq.options);
+            const options = optionsForTwin(answerType, pics.options);
+            missingOptionPictures += pics.missingOptionImages;
+            // Option pictures only while the options stored are this JSON's own
+            // (a typed primary question stores none).
+            const optionPictures =
+              pics.optionImageUrls && options.length === pics.optionImageUrls.length
+                ? { option_image_urls: pics.optionImageUrls }
+                : {};
 
-            const existingRow = rowsByQNo.get(qNo);
             if (existingRow) {
               const updates: Partial<LiveQuestion> = {
-                text: aq.text,
+                text: pics.text,
                 options,
                 answer_type: answerType,
                 correct_answer: correctAnswer,
@@ -1597,13 +1639,15 @@ export default function LiveExamDetail() {
               };
               // Only touch image_urls when this import actually produced a snip
               // — never blank out an image the creator attached by hand.
-              if (snipUrl) updates.image_urls = [snipUrl];
+              if (pics.imageUrls.length > 0) updates.image_urls = pics.imageUrls;
+              // Same rule for the option pictures.
+              Object.assign(updates, optionPictures);
               await updateLiveQuestion(existingRow.id, updates);
             } else {
               await createLiveQuestion({
                 live_section_id: target.id,
                 q_no: qNo,
-                text: aq.text,
+                text: pics.text,
                 options,
                 answer_type: answerType,
                 correct_answer: correctAnswer,
@@ -1611,7 +1655,8 @@ export default function LiveExamDetail() {
                 global_index: gIdx,
                 section_label: target.name,
                 question_group_id: groupId ?? undefined,
-                image_urls: snipUrl ? [snipUrl] : [],
+                image_urls: pics.imageUrls,
+                ...optionPictures,
               });
             }
 
@@ -1693,7 +1738,11 @@ export default function LiveExamDetail() {
 
       // One toast, because only the newest is rendered — a separate skip warning
       // would hide the counts (or be hidden by them).
-      const createdLine = `Created ${totalCreated} question${totalCreated === 1 ? "" : "s"} across ${totalSections} section${totalSections === 1 ? "" : "s"} in ${language}`;
+      const owedPictures =
+        missingOptionPictures > 0
+          ? `. ${missingOptionPictures} answer option${missingOptionPictures === 1 ? " still reads" : "s still read"} “[figure …]” — open ${missingOptionPictures === 1 ? "that question" : "those questions"} and add the picture`
+          : "";
+      const createdLine = `Created ${totalCreated} question${totalCreated === 1 ? "" : "s"} across ${totalSections} section${totalSections === 1 ? "" : "s"} in ${language}${owedPictures}`;
       if (skippedNoCounterpart > 0) {
         toast({
           title: "Import complete — questions skipped",

@@ -362,7 +362,7 @@ test("a worker's progress is observed, remembered, and shown — and visible pro
   has(fn, "function extendIfProgressing(");
   has(fn, 'shard.observed?.status !== "in_progress"');
   has(fn, "export function progressLine(");
-  has(fn, "progress: job.orchestration && job.status === \"running\" ? progressLine(job.orchestration) : null");
+  has(fn, "progress: job.orchestration && job.status === \"running\" ? progressLine(job.orchestration, job.model) : null");
   has(service, "progress?: string | null;");
   has(dialog, "st.progress", "the dialog must show the progress line");
   // The index pass asks for low thinking, and falls back if refused.

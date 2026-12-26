@@ -38,6 +38,32 @@
  *
  * answer_key rides inside _extraction_summary, which jsonImportParser.ts
  * stores as an opaque pass-through — no parser change was needed for it.
+ *
+ * ── Revision 3 (2026-12-24): more than one picture ─────────────────────────
+ * A question could carry ONE image_region. So a paper's picture options came
+ * back as "placeholder — options malformed in PDF" and lost their answer, a
+ * question with two figures kept one, and a passage's chart was attached
+ * beside each question instead of inside the passage. Four OPTIONAL fields
+ * were added, each taking the same region object as image_region:
+ *
+ *   image_regions           two or more figures of one question
+ *   passage_image_region(s) the figure(s) of a shared passage
+ *   option_image_regions    one slot per option, for options that are pictures
+ *
+ * The old single field reads exactly as before, so a reply written to the
+ * previous revision imports unchanged (the parser test holds that). The
+ * reader is lib/importImages.js; "[figure N]" — the text of a picture-only
+ * option — is matched there, so the wording here and there must agree.
+ *
+ * ── Revision 4 (2026-12-24): tables become tables ──────────────────────────
+ * The prompt has always asked for a table as rows of text ("a | b | c" under
+ * a dashed line), and the import stored that text as it came — students saw
+ * pipes. lib/importTables.js now turns those rows into the editor's own
+ * table. Nothing was taken out of the prompt; it gained TABLE FORMAT (under
+ * case D), which pins the row shape the converter reads and extends it to
+ * everything printed in columns (match-the-following lists above all), one
+ * worked example (6b), and one line in each checklist. Every table example
+ * in this file must convert — import-tables.test.mjs holds that.
  */
 
 /** Schema version the prompt emits; the parser rejects anything else. */
@@ -235,7 +261,15 @@ SCHEMA (v1.0) — these are the ONLY recognized fields
             "y_min": <0-1000 normalised>,
             "x_max": <0-1000 normalised>,
             "y_max": <0-1000 normalised>
-          }
+          },
+          // image_region and the four fields below are ALL OPTIONAL. Each
+          // <region> is the same object as image_region. Most questions
+          // need none of them — the IMAGES section says which field a
+          // figure belongs in.
+          "image_regions":         [ <region>, <region> ],
+          "passage_image_region":  <region>,
+          "passage_image_regions": [ <region>, <region> ],
+          "option_image_regions":  [ <region> | null, ... ]
         }
       ]
     }
@@ -247,7 +281,9 @@ NO OTHER FIELDS ARE RECOGNIZED. The parser silently drops anything
 outside this schema. In particular: there is no "explanation" field,
 no "image_url" field, no "difficulty" field, no "topic" field, no
 "tags" field, and a QUESTION object accepts only q_no, passage, text,
-answer_type, options, correct_answer, marks_config and image_region.
+answer_type, options, correct_answer, marks_config and the five image
+fields: image_region, image_regions, passage_image_region,
+passage_image_regions and option_image_regions.
 Anything that doesn't fit the schema must live INSIDE the "text" field
 (or "passage" field) of the question(s) it applies to.
 
@@ -770,7 +806,7 @@ RULES — non-negotiable
 
    DO NOT drop these into _extraction_summary.skipped. Instead,
    emit each one as a PLACEHOLDER MCQ at the same q_no, preserving
-   the passage / question text / image_region — see the
+   the passage / question text / image fields — see the
    PRESERVE QUESTION NUMBERING section below. This keeps q_no
    slots aligned 1:1 with the PDF so the creator can cross-
    reference and finish them manually after import.
@@ -779,6 +815,12 @@ RULES — non-negotiable
    PRE-CONVERTED to MCQ in the PDF — e.g. a column-match question
    whose options are pairings like "A-F, B-E, C-D" — IS supported.
    Convert it like any other single-answer MCQ.
+
+   OPTIONS PRINTED AS PICTURES ARE SUPPORTED TOO. A question whose
+   choices are figures (answer figures, graphs, structures, mirror
+   images) is an ordinary MCQ, answered from the key like any other
+   — NOT a placeholder and NOT "options malformed". See IMAGES →
+   OPTIONS THAT ARE PICTURES.
 
 3. correct_answer is a ZERO-BASED INDEX, AS A STRING — and nothing
    else. Convert with the LABEL → INDEX table in the ANSWER KEY
@@ -806,7 +848,10 @@ RULES — non-negotiable
      RIGHT:  ["5:9", "9:5", "6:5", "6:7"]
    (sentence-error questions whose options ARE the letters keep
    them.) Never emit "" or null as an option — the parser strips
-   empty slots and every later index would shift by one.
+   empty slots and every later index would shift by one. An option
+   that is ONLY a picture is written "[figure 1]", "[figure 2]" …
+   by its position — never left empty (see IMAGES → OPTIONS THAT
+   ARE PICTURES).
 
 4. ONE BAD QUESTION DOES NOT HALT THE BATCH — carry on to the next.
    The bar for _extraction_summary.skipped is HIGH: it is only for a
@@ -846,6 +891,12 @@ RULES — non-negotiable
    text is always fine. Do not use HTML for layout (no <table>,
    no <img>); use Markdown-style tables / Unicode arrows like
    in "text".
+
+   TABLES are the one layout you DO write — in "text" and in
+   "passage" alike, as plain text rows, never as HTML. MockSetu
+   turns those rows into a real table when the JSON is imported.
+   The exact rows to write: TABLE FORMAT, under case D of "CASES
+   YOU WILL SEE AND HOW TO HANDLE EACH".
 
 9. FULL EFFORT, ALWAYS THE JSON. Whatever model you are, do the
    whole job — every page, every question, every key entry — and
@@ -960,7 +1011,9 @@ into skipped. The placeholder shape — copy this exactly:
       "[See PDF Q<q_no> for the actual answer]"
     ],
     "correct_answer": null,
-    "image_region": { ... if the question depends on a figure ... }
+    "passage_image_region": { ... if the shared passage shows a figure —
+                              the SAME region as on its siblings ... },
+    "image_region": { ... if THIS question has a figure of its own ... }
   }
 
 Use those two sentinel option strings VERBATIM (the parser
@@ -986,6 +1039,11 @@ with one of these reason strings:
   • "placeholder — match unsupported in v1"
   • "placeholder — options malformed in PDF"
 
+"options malformed" means options you cannot READ — garbled, cut
+off, missing from the scan. Options that are PICTURES are not
+malformed: emit the real question with option_image_regions (see
+IMAGES → OPTIONS THAT ARE PICTURES).
+
 When the key prints an answer for a placeholder, append it in
 parentheses exactly as printed — omit the parenthesis when the key
 has no entry:
@@ -1010,8 +1068,8 @@ unreadable stems land there).
 SHARED CONTEXT REMINDER:
 If the placeholder is part of a passage cluster (e.g. Q6 is a
 numeric question that shares the housing-schematic passage with
-Q7-Q10), copy the SAME passage string AND the SAME image_region
-onto the placeholder. Sibling questions must be indistinguishable
+Q7-Q10), copy the SAME passage string AND the SAME
+passage_image_region onto the placeholder. Sibling questions must be indistinguishable
 in terms of context. A placeholder without its passage / figure
 is useless to the creator — they cannot fill it in without the
 shared setup.
@@ -1029,7 +1087,7 @@ schematic passage + figure on page 15 with Q7-Q10):
       "[See PDF Q6 for the actual answer]"
     ],
     "correct_answer": null,
-    "image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
+    "passage_image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
   }
 
 And the matching entry in needs_manual_review:
@@ -1126,7 +1184,7 @@ the same context — text AND image when applicable, AND on
 placeholders too.
 
   (1) PURE TEXT passage (CAT RC, banking error-spotting):
-        → emit "passage" string only. No image_region.
+        → emit "passage" string only. No image fields.
 
   (2) TEXT PASSAGE THAT REFERENCES A FIGURE
       Phrases that signal this: "the diagram below shows…",
@@ -1141,17 +1199,26 @@ placeholders too.
             half the meaning. Transcribe every word the PDF
             shows around the figure (rules, definitions,
             examples, formulas — all of it).
-          • "image_region" — on EVERY question in the cluster,
-            with the SAME page + same bbox. Even on
+          • "passage_image_region" — on EVERY question in the
+            cluster, with the SAME page + same bbox. Even on
             placeholders. The auto-snipper crops it once and
-            attaches the same crop to every question.
+            shows it INSIDE the passage on every question.
+            A setup with two separate figures (a map AND a
+            chart) → "passage_image_regions": [ { … }, { … } ]
+            instead, in reading order. At most 4 per passage.
+            A table you can READ is not a figure — transcribe it
+            into "passage" as a pipe-delimited table.
+            Do NOT repeat the figure in "image_region": that
+            field is for a figure that belongs to ONE question.
 
   (3) IMAGE-ONLY passage (rare):
       The "passage" is itself a chart, schematic, or
       photograph with no usable surrounding text.
         → OMIT the "passage" field. Don't try to transcribe
           a figure into prose.
-        → emit "image_region" on each question in the cluster.
+        → emit "image_region" on each question in the cluster
+          (with no "passage" there is nothing for a
+          passage_image_region to sit in).
         → add ONE entry to needs_manual_review for the cluster:
           { "section": "...", "q_no": <first q_no in cluster>,
             "reason": "passage image required — figure-only cluster" }
@@ -1160,9 +1227,10 @@ placeholders too.
 
 RULE FOR PLACEHOLDERS IN FIGURE-BEARING CLUSTERS:
 A numeric / TITA placeholder that sits in a DI set MUST carry
-the same image_region as its sibling MCQs. Skipping image_region
-on the placeholder defeats the point — the creator cannot fill
-in the numeric answer without seeing the chart.
+the same passage_image_region (or, in an image-only cluster, the
+same image_region) as its sibling MCQs. Skipping it on the
+placeholder defeats the point — the creator cannot fill in the
+numeric answer without seeing the chart.
 
 CASES YOU WILL SEE AND HOW TO HANDLE EACH:
 
@@ -1212,11 +1280,79 @@ D) DATA INTERPRETATION SETS (table or graph + 5–6 questions)
         Cricket  | 20 | 35
         Hockey   | 25 | 30
         Football | 24 | 36"
+
+     TABLE FORMAT — MockSetu turns these rows into a REAL table
+     on import (ruled cells, the same table its editor makes).
+     Rows that break the format can stay loose text, so:
+       1. One printed row = one line. Cells are split by " | "
+          (space, pipe, space). In the JSON string each line
+          break is \n — see EXAMPLE 6.
+       2. Line 1 is the header row: the column headings. Line 2
+          is the separator row: a run of dashes for EVERY column
+          ("---- | ---- | ----"). Never leave it out. Then one
+          line per printed row. A table printed with no headings
+          still puts its first row on line 1.
+       3. EVERY row has the SAME number of cells as the header.
+          A blank printed cell stays blank between its pipes
+          ("Hockey |  | 30"); a printed dash stays "-". A cell
+          merged across columns or rows: repeat its value in
+          every position it covers, so no row comes up short.
+          A title, unit note or source line printed above or
+          below the grid is NOT a row: write it as ordinary text
+          above or below the table.
+       4. One cell = one line. A cell the print wraps over two
+          lines is joined with a space. Never break a row.
+       5. Maths in a cell stays in $…$ as everywhere else. A "|"
+          that belongs to maths stays INSIDE its $…$
+          ("$|x| < 2$"); write no other bare "|" in a cell.
+       6. One blank line before the table and one after it. The
+          directions above and the "Question: …" below are
+          ordinary text — never rows of the table. No blank line
+          INSIDE a table. A table that runs on to the next page
+          is ONE table: do not repeat its headings.
+       7. No HTML (<table>, <tr>, <td>), no code fence, no tab
+          characters, no drawn borders ("+-----+"). In "passage"
+          too, every row ends with \n — never with <br>, and
+          a row is never wrapped in <p>.
+
+     USE THE SAME FORMAT for anything the paper prints in rows
+     and columns, ruled or not:
+       • Match the following — List-I / List-II, Column A /
+         Column B: the two headings are the header row, then one
+         printed row per line, each item keeping its printed
+         label ("A. …", "1. …"). See EXAMPLE 6b.
+         Copy each row AS PRINTED, side by side: never move an
+         item next to its correct match. If one list is longer,
+         leave the other cell blank.
+         The list items are never the options. A "Codes: A B C D"
+         grid printed under the lists IS the options — write each
+         one as "A-3, B-1, C-2, D-4", not as a table. No options
+         printed at all → still the PLACEHOLDER (rule 2), with
+         this table in its "text".
+       • Frequency distributions (class | frequency), schedules
+         and timetables, fare / price / rate charts, score and
+         points tables, ledger or balance-sheet extracts.
+     The table sits where its words would sit anyway: in
+     "passage" when a set shares it (the same rows on every
+     question of the set), otherwise in the question's "text".
+     (A setup written inline in "text" keeps its table there.)
+     NOT tables — write these exactly as the other rules say: the
+     options, (A)/(B)/(C) statements in a stem (case G), a
+     "Data:" list, a numbered list, a puzzle or seating setup
+     written as sentences, and anything printed as ONE row.
+     Also NOT tables: a matrix, a determinant or a system of
+     equations (LaTeX — see MATH & LaTeX), and the page's own
+     text columns.
+     ONLY a table whose cells you truly cannot read, or whose
+     cells hold pictures, is a figure — IMAGES, decision (iii).
+     Never box a table you can read.
    • Line / bar charts: extract the visible numeric values as a
      "Data:" list — e.g. "Data — Visitors to parks A, B, C, D, E:
      20, 32, 26, 40, 24". If the values are unreadable, do NOT skip
      the question and do NOT invent numbers: emit it with the text
-     you can read, add an "image_region" for the chart, and log
+     you can read, add a region for the chart
+     ("passage_image_region" when the set shares the chart through
+     "passage", otherwise "image_region"), and log
      needs_manual_review with reason "graph values unreadable —
      chart attached".
    • Pie charts / complex diagrams: flag in needs_manual_review
@@ -1421,7 +1557,8 @@ with diagrams, charts, or figures. Get this right and the creator
 uploads JSON + PDF and every figure is cropped automatically.
 
 Any "image_url" field you put in the JSON is silently IGNORED.
-Do NOT use "image_url". Use "image_region" instead.
+Do NOT use "image_url". Use "image_region" (or one of the other
+region fields below) instead.
 
 ─── DECISION TREE (evaluate for EVERY figure/diagram/chart) ────
 
@@ -1432,14 +1569,53 @@ Do NOT use "image_url". Use "image_region" instead.
         chart with labelled values, geometry with all dimensions in
         the text) → TRANSCRIBE into the question's "text" field as
         a pipe-delimited table or "Data:" list. No image_region
-        needed. Treat as a text-only question.
+        needed. Treat as a text-only question. Write a table in
+        TABLE FORMAT (case D) — it is imported as a real table.
 
   (iii) ESSENTIAL and CANNOT be fully transcribed (schematic
         diagrams, circuit layouts, complex geometry figures,
         pie/stacked charts, maps, photographs, seating arrangements
         with spatial layout, Venn diagrams, flowcharts) →
-        EMIT "image_region". This is the critical path — read
-        every detail below.
+        EMIT A REGION for it. This is the critical path — read
+        every detail below. WHICH FIELD the region goes in depends
+        on what the figure belongs to — the next block.
+
+
+─── WHICH FIELD — what does the figure belong to? ──────────────
+
+  This block is ONLY for a figure that reached (iii). A table or
+  chart you can READ is still transcribed under (ii) — into "text"
+  or "passage" — and gets no region in any field.
+
+  Every field takes the SAME region object (page + bbox), described
+  in the block after this one. Choose by what the figure belongs to:
+
+  ONE figure of THIS question (a circuit, a triangle, a graph the
+  stem refers to)
+        → "image_region": { … }
+
+  TWO OR MORE separate figures of THIS question (a circuit on one
+  page and its graph on the next, "Figure 1" and "Figure 2")
+        → "image_regions": [ { … }, { … } ]   in reading order,
+          INSTEAD of image_region — never both.
+
+  The figure of a SHARED "passage" (the chart of a DI set, the map
+  of a caselet — the question carries a "passage" field)
+        → "passage_image_region": { … }   on EVERY question of
+          the set. Two or more separate figures in one passage
+        → "passage_image_regions": [ { … }, { … } ]   instead.
+
+  OPTIONS that are pictures (answer figures (a) (b) (c) (d))
+        → "option_image_regions": [ … ]   one slot per option.
+
+  One question may use several of these at once: a DI question can
+  carry the set's chart in passage_image_region, a small diagram
+  of its own in image_region, and picture options in
+  option_image_regions.
+
+  A question with NO "passage" field never has a
+  passage_image_region — its figure goes in image_region. And one
+  figure goes in ONE field, never two.
 
 
 ─── THE image_region FIELD ─────────────────────────────────────
@@ -1455,6 +1631,11 @@ Do NOT use "image_url". Use "image_region" instead.
   "page" is REQUIRED. The x/y bbox fields are OPTIONAL but
   STRONGLY PREFERRED — they make the auto-snip dramatically
   better.
+
+  Every region you emit — in image_region, image_regions,
+  passage_image_region(s) or option_image_regions — is this same
+  object, on this same 0-1000 grid. (Inside option_image_regions
+  the bbox is REQUIRED — see OPTIONS THAT ARE PICTURES.)
 
 
 ─── COORDINATE SYSTEM — how the 0-1000 grid works ─────────────
@@ -1570,9 +1751,94 @@ Do NOT use "image_url". Use "image_region" instead.
 
   Some exam setups have ONE diagram shared by 4-5 questions
   (e.g. a housing layout for Q6-Q10). In this case, emit the
-  SAME image_region (identical page + bbox) on EVERY question in
-  the group. The system deduplicates page renders internally, so
-  this is efficient. Each question gets its own copy of the snip.
+  SAME region (identical page + bbox) on EVERY question in the
+  group:
+    • the questions share a "passage" → in "passage_image_region"
+      (the figure is then shown inside the passage);
+    • there is no "passage" field (the figure IS the whole setup)
+      → in "image_region".
+  Identical regions are cut once and reused, so this is efficient.
+  Copy the numbers exactly — a region that differs by one unit is
+  treated as a different picture.
+
+
+─── A QUESTION WITH SEVERAL FIGURES OF ITS OWN ─────────────────
+
+  When ONE question depends on two or more SEPARATE figures — a
+  diagram at the bottom of page 7 and its graph at the top of page
+  8, "Figure 1" and "Figure 2", a figure split by a column break
+  — emit them all, in reading order, in "image_regions":
+
+    "image_regions": [
+      { "page": 7, "x_min": 60, "y_min": 620, "x_max": 940, "y_max": 960 },
+      { "page": 8, "x_min": 60, "y_min": 40,  "x_max": 940, "y_max": 300 }
+    ]
+
+  Use image_regions INSTEAD of image_region, never both. Two
+  figures printed side by side that read as one picture are ONE
+  region covering both. At most 6 regions per question.
+
+
+─── OPTIONS THAT ARE PICTURES ──────────────────────────────────
+
+  Reasoning, science and maths papers print answer choices as
+  FIGURES: "Which answer figure completes the series?", four
+  graphs, four structures, four mirror images. This is an
+  ordinary MCQ. Emit it with its real options, and its
+  correct_answer joined from the key like any other MCQ — never
+  as a placeholder, never as "options malformed".
+
+  ONLY for options you cannot write down. An option that is text,
+  a number or a formula (LaTeX, a chemical formula, a fraction) is
+  NOT a picture option — transcribe it as always, never
+  "[figure N]".
+
+  "options"
+      One entry per printed option, as always. An option that is
+      ONLY a picture is written "[figure 1]", "[figure 2]",
+      "[figure 3]" … numbered by its POSITION (1 = the first
+      option). An option with a picture AND words keeps its words
+      ("Trigonal planar").
+  "option_image_regions"
+      EXACTLY options.length slots, in the same printed-label
+      order as "options". Slot i is the region of option i's
+      picture, or null when that option has no picture.
+
+  The key is joined exactly as for any other MCQ: key "(3)" on
+  four picture options → "correct_answer": "2".
+
+  RULES FOR AN OPTION REGION:
+    • All five keys are REQUIRED — "page" AND a real bbox. Never
+      page-only and never {0,0,1000,1000}: a whole page inside an
+      answer option is useless, and the parser drops it.
+    • The bbox covers THAT option's picture and NOTHING of its
+      neighbours. Option figures sit close together, so keep the
+      margin small (5-10 units) and split the gap between two
+      neighbours down the middle. Whether the printed label "(a)"
+      falls inside the box does not matter.
+    • Four options in one row are four boxes side by side sharing
+      y_min and y_max; a 2×2 grid is two such rows.
+
+  IF YOU CANNOT BOX EACH OPTION SEPARATELY (the figures overlap,
+  or you cannot tell where one ends and the next begins), do NOT
+  guess four boxes. Fall back:
+    • put ONE region around the whole block of answer figures,
+      printed labels included, among the question's OWN figures —
+      "image_region", or the LAST entry of "image_regions" when
+      the question has a figure of its own as well;
+    • write each option as the word Figure plus its printed label
+      — "Figure (1)", "Figure (2)" … or "Figure (a)",
+      "Figure (b)" … — and omit option_image_regions. This is the
+      one place a printed label stays in an option: here the label
+      IS the choice;
+    • correct_answer comes from the key as usual.
+  The candidate reads the labelled figures in the picture and
+  picks the matching label. Still a real MCQ, still answered.
+
+  A QUESTION FIGURE printed above the answer figures (the problem
+  figures of a series, the unfolded paper, the given shape) is the
+  question's OWN figure → "image_region". Never merge it into an
+  option's box.
 
 
 ─── WHAT NOT TO DO ─────────────────────────────────────────────
@@ -1597,6 +1863,13 @@ Do NOT use "image_url". Use "image_region" instead.
   ✗ DO NOT set page to 0 or negative. Pages are 1-based.
 
   ✗ DO NOT use "image_url". It is silently ignored.
+
+  ✗ DO NOT leave a picture option as "" or null, and DO NOT turn
+    a picture-option question into a placeholder. Write
+    "[figure N]" and give its region in option_image_regions.
+
+  ✗ DO NOT put one figure in two fields (image_region AND
+    passage_image_region). One figure, one field.
 
 
 ═══════════════════════════════════════════════════════════════════
@@ -1688,6 +1961,15 @@ EXAMPLE 6 — Data interpretation with an embedded table
   "correct_answer": "0"
 }
 
+EXAMPLE 6b — Match the following: the two lists are a table
+{
+  "q_no": 52,
+  "text": "Match List-I with List-II and select the correct answer using the codes given below.\n\nList-I (Vitamin) | List-II (Deficiency disease)\n---------------- | ---------------------------\nA. Vitamin A | 1. Scurvy\nB. Vitamin C | 2. Rickets\nC. Vitamin D | 3. Night blindness",
+  "answer_type": "single",
+  "options": ["A-3, B-1, C-2", "A-1, B-2, C-3", "A-2, B-3, C-1", "A-3, B-2, C-1"],
+  "correct_answer": "0"
+}
+
 EXAMPLE 7 — Statement-based MCQ
 {
   "q_no": 10,
@@ -1718,9 +2000,10 @@ EXAMPLE 9 — Puzzle setup (8 people on 8 floors)
 EXAMPLE 10 — Numeric / TITA emitted as PLACEHOLDER (NOT skipped)
 The PDF asks "How many UK applications were scheduled on that
 day?" — a TITA question with no options in the PDF. Emit it as a
-placeholder MCQ at the same q_no, preserving the passage and (if
-applicable) the image_region. The creator fills the real options
-in MockSetu after import.
+placeholder MCQ at the same q_no, preserving the passage and, when
+the set has a figure, the SAME passage_image_region as its
+siblings (see EXAMPLE 14). The creator fills the real options in
+MockSetu after import.
 
   {
     "q_no": 11,
@@ -1744,29 +2027,31 @@ Only when you cannot read the question at all does it go into
 _extraction_summary.skipped:
 { "q_no": 21, "page": 11, "reason": "page damaged — stem unreadable" }
 
-EXAMPLE 11 — Question with image_region (confident bbox)
-A DI question whose diagram is on page 15, centred in the upper
-half of the page. The figure spans roughly from the left margin
-to the right margin, top third to mid-page:
+EXAMPLE 11 — Question with its OWN figure (image_region, confident bbox)
+A stand-alone geometry question whose angle marks are printed
+ONLY in the figure — the text alone cannot rebuild it. The figure
+is on page 6, in the right half of the page, about a third of the
+way down:
 {
-  "q_no": 26,
-  "passage": "The schematic diagram below shows 12 rectangular houses in a housing complex …",
-  "text": "Which of the following options best describes the number of vacant houses in Row-2?",
+  "q_no": 14,
+  "text": "In the given figure, PQ is parallel to RS. Find the value of x.",
   "answer_type": "single",
-  "options": ["Either 2 or 3", "Exactly 3", "Exactly 2", "Either 3 or 4"],
+  "options": ["35°", "55°", "70°", "110°"],
   "correct_answer": "1",
   "image_region": {
-    "page": 15,
-    "x_min": 50,
-    "y_min": 80,
-    "x_max": 950,
-    "y_max": 480
+    "page": 6,
+    "x_min": 540,
+    "y_min": 300,
+    "x_max": 930,
+    "y_max": 560
   }
 }
 
-EXAMPLE 12 — Shared diagram across multiple questions
-Questions 26-30 all refer to the same housing layout on page 15.
-Each question repeats the SAME image_region:
+EXAMPLE 12 — Shared diagram of a passage set (passage_image_region)
+Questions 26-30 share one setup whose housing layout is on page 15,
+spanning the page from the top third to mid-page. The layout
+belongs to the PASSAGE, so every question of the set repeats the
+SAME passage and the SAME passage_image_region:
 {
   "q_no": 27,
   "passage": "The schematic diagram below shows 12 rectangular houses …",
@@ -1774,7 +2059,7 @@ Each question repeats the SAME image_region:
   "answer_type": "single",
   "options": ["E2", "F2", "E1", "F1"],
   "correct_answer": "0",
-  "image_region": {
+  "passage_image_region": {
     "page": 15,
     "x_min": 50,
     "y_min": 80,
@@ -1797,8 +2082,8 @@ You know the pie chart is on page 9 but can't estimate the bbox:
 EXAMPLE 14 — Placeholder INSIDE a figure-bearing cluster
 A DI set on page 15 has a housing schematic. Q6 is numeric, Q7-Q10
 are MCQs. ALL FIVE questions share the same passage AND the same
-image_region — including the placeholder. This is what keeps the
-upload preview aligned with the PDF:
+passage_image_region — including the placeholder. This is what
+keeps the upload preview aligned with the PDF:
 
   {
     "q_no": 6,
@@ -1810,7 +2095,7 @@ upload preview aligned with the PDF:
       "[See PDF Q6 for the actual answer]"
     ],
     "correct_answer": null,
-    "image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
+    "passage_image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
   },
   {
     "q_no": 7,
@@ -1819,9 +2104,62 @@ upload preview aligned with the PDF:
     "answer_type": "single",
     "options": ["D2", "A1", "B1", "F2"],
     "correct_answer": "2",
-    "image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
+    "passage_image_region": { "page": 15, "x_min": 50, "y_min": 80, "x_max": 950, "y_max": 480 }
   }
   // … Q8, Q9, Q10 follow the same pattern …
+
+EXAMPLE 15 — Options that are PICTURES (option_image_regions)
+"Select the figure that will come next in the following figure
+series." The problem figures are printed in a row on page 4; the
+answer figures (1) (2) (3) (4) sit in one row just below them.
+The key prints "(3)", so the index is 2:
+{
+  "q_no": 9,
+  "text": "Select the figure that will come next in the following figure series.",
+  "answer_type": "single",
+  "options": ["[figure 1]", "[figure 2]", "[figure 3]", "[figure 4]"],
+  "correct_answer": "2",
+  "image_region": { "page": 4, "x_min": 90, "y_min": 180, "x_max": 620, "y_max": 290 },
+  "option_image_regions": [
+    { "page": 4, "x_min": 90,  "y_min": 310, "x_max": 250, "y_max": 420 },
+    { "page": 4, "x_min": 270, "y_min": 310, "x_max": 430, "y_max": 420 },
+    { "page": 4, "x_min": 450, "y_min": 310, "x_max": 610, "y_max": 420 },
+    { "page": 4, "x_min": 630, "y_min": 310, "x_max": 790, "y_max": 420 }
+  ]
+}
+
+EXAMPLE 15b — Picture options you CANNOT box one by one (fallback)
+The four answer figures overlap in a hand-drawn scan. ONE region
+covers the whole block of answer figures with their printed
+labels, listed after the question's own figure; the options name
+those labels. The key prints "(b)":
+{
+  "q_no": 10,
+  "text": "Which of the answer figures is the mirror image of the given figure?",
+  "answer_type": "single",
+  "options": ["Figure (a)", "Figure (b)", "Figure (c)", "Figure (d)"],
+  "correct_answer": "1",
+  "image_regions": [
+    { "page": 4, "x_min": 90, "y_min": 520, "x_max": 380, "y_max": 640 },
+    { "page": 4, "x_min": 90, "y_min": 650, "x_max": 900, "y_max": 790 }
+  ]
+}
+
+EXAMPLE 16 — One question, TWO figures of its own (image_regions)
+The question needs two line graphs whose values are not printed —
+production at the bottom of page 7, sales at the top of page 8.
+Both belong to this question alone:
+{
+  "q_no": 33,
+  "text": "Using the two graphs, in which year was the gap between production and sales the largest?",
+  "answer_type": "single",
+  "options": ["2019", "2020", "2021", "2022"],
+  "correct_answer": "2",
+  "image_regions": [
+    { "page": 7, "x_min": 60, "y_min": 620, "x_max": 940, "y_max": 960 },
+    { "page": 8, "x_min": 60, "y_min": 40, "x_max": 940, "y_max": 300 }
+  ]
+}
 
 
 ═══════════════════════════════════════════════════════════════════
@@ -1928,18 +2266,37 @@ SELF-CHECK — verify ALL of these BEFORE emitting
     _extraction_summary.needs_manual_review with the correct
     section name, q_no, and a "placeholder — …" reason.
   □ Placeholders in shared-context clusters carry the SAME
-    passage and SAME image_region as their MCQ siblings.
+    passage and SAME passage_image_region (or, in an image-only
+    cluster, the SAME image_region) as their MCQ siblings.
   □ No image_url, no explanation, no difficulty, no topic, no
     tags, no other unrecognized fields anywhere.
-  □ Every image_region has "page" ≥ 1 (integer).
-  □ Every image_region bbox (when present) has
+  □ Every region — in image_region, image_regions,
+    passage_image_region(s) and option_image_regions — has
+    "page" ≥ 1 (integer).
+  □ Every region bbox (when present) has
     0 ≤ x_min < x_max ≤ 1000 and 0 ≤ y_min < y_max ≤ 1000.
-  □ No image_region uses {0,0,1000,1000} as a bbox — if you
+  □ No region uses {0,0,1000,1000} as a bbox — if you
     mean "whole page", omit x/y fields and emit page only.
+    (Never inside option_image_regions: a page-only slot there
+    is dropped — box the option or use the one-block fallback.)
   □ Shared diagrams: every question in the group has the SAME
-    image_region (same page + same bbox). Not just the first one.
+    region (same page + same bbox) — in passage_image_region when
+    the group shares a "passage", otherwise in image_region. Not
+    just the first one.
   □ Multiple figures on same page: each question has its OWN
     bbox targeting its specific figure, not a shared whole-page.
+  □ PICTURE OPTIONS: a question whose options are figures is a
+    real MCQ, not a placeholder. Its option_image_regions has
+    EXACTLY options.length slots, every non-null slot has a page
+    and a full bbox, and every picture-only option reads
+    "[figure N]".
+  □ ONE FIGURE, ONE FIELD: no region is repeated in two fields of
+    the same question, and passage_image_region(s) appears only
+    on a question that has a "passage".
+  □ TABLES: every table is text rows in TABLE FORMAT — a header
+    row, the dashed separator row under it, the same number of
+    cells in every row, a blank line before and after. No
+    <table> tag anywhere.
 
 FINAL PASS — watch for these WHILE you write. Do not re-read or
 re-emit the JSON afterwards, and put nothing after
@@ -1958,9 +2315,17 @@ re-emit the JSON afterwards, and put nothing after
   • Any "Ã" "Â" "â€" sequence → fix encoding to native Unicode
   • Any passage shorter than 5 sentences (likely summarised) →
     expand to full source text
-  • Any image_region with x_min=0, y_min=0, x_max=1000, y_max=1000
+  • Any region with x_min=0, y_min=0, x_max=1000, y_max=1000
     → replace with page-only (omit x/y) or estimate a real bbox
-  • Any essential figure WITHOUT an image_region → add one
+    (inside option_image_regions page-only is dropped too — box
+    the option or use the one-block fallback)
+  • Any essential figure WITHOUT a region → add one
+  • Any PICTURE option left "" or null, or a picture-option
+    question emitted as a placeholder → "[figure N]" options plus
+    option_image_regions
+  • Any table with no dashed separator row under its header, or
+    with a row that has more or fewer cells than the header →
+    fix it, or it may import as loose text
 Catching these now saves a failed import — there may be no one to
 round-trip with.
 

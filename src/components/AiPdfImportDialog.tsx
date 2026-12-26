@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { parseExamJson, type ParseContext, type ParseReport } from "@/services/jsonImportParser";
 import { autoSnip, type SnipRequest } from "@/services/autoSnipper";
+import { collectImageRequests } from "@/lib/importImages.js";
 import { useExamLanguages } from "@/hooks/use-exam-languages";
 import { examLanguageLabel } from "@/lib/examLanguages.js";
 import {
@@ -604,14 +605,9 @@ export default function AiPdfImportDialog({
 
   const stepFigures = async (ctx: RunCtx) => {
     const report = ctx.report!;
-    const requests: SnipRequest[] = [];
-    for (const sec of report.perSection) {
-      if (!sec.matchedSectionId) continue;
-      sec.accepted.forEach((q, qIdx) => {
-        if (!q.imageRegion) return;
-        requests.push({ key: `${sec.jsonName}::${qIdx}`, page: q.imageRegion.page, bbox: q.imageRegion.bbox });
-      });
-    }
+    // Every picture the reply asks for — a question's own figures, a passage's
+    // figure, picture options — each cut once, however many questions share it.
+    const requests: SnipRequest[] = collectImageRequests(report).requests;
     if (!report.hasImageRegions || requests.length === 0) {
       patchStep("figures", { status: "skipped", detail: "No figures in this paper" });
       return;
@@ -639,8 +635,10 @@ export default function AiPdfImportDialog({
     let done = 0;
     patchStep("figures", { live: "Uploading figures…", progress: { done: 0, total: uploadable.length } });
     for (const r of uploadable) {
-      const safeKey = r.key.replace(/[^A-Za-z0-9_-]/g, "_");
-      const url = await uploadQuestionImage(`${user.id}/${examId}/auto-snip-${safeKey}-${Date.now()}.png`, r.blob);
+      // The running number keeps two keys that clean to the same text off one
+      // path — the upload overwrites whatever is already there.
+      const safeKey = r.key.replace(/[^A-Za-z0-9_-]/g, "_").slice(-80);
+      const url = await uploadQuestionImage(`${user.id}/${examId}/auto-snip-${done + 1}-${safeKey}-${Date.now()}.png`, r.blob);
       ensureLive(ctx);
       ctx.snipUrls.set(r.key, url);
       done++;

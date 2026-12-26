@@ -654,9 +654,143 @@ Papers imported before this date keep their placeholders. "Upload key"
 (`docs/answer-key-import.md`) fixes those in place; a re-import with Replace
 does as well.
 
+## Pictures: several per question, in passages, in options (2026-12-24)
+
+Until this date a question could carry one picture: the JSON's single
+`image_region`. The reply may now carry four more optional fields, each
+holding the same region object (`page` + 0–1000 box):
+
+| Field | For | Where the crop ends up |
+| --- | --- | --- |
+| `image_region` (unchanged) | one figure of this question | `image_urls` |
+| `image_regions` | two or more figures of this question (max 6) | `image_urls`, in order |
+| `passage_image_region` / `passage_image_regions` | the figure of a shared passage, repeated on every question of the set (max 4) | one `<img class="passage-image">` inside the passage — several regions are stacked into one picture |
+| `option_image_regions` | options that are pictures: one slot per option, `null` for none, box required | `option_image_urls` |
+
+A picture-only option is written `"[figure 1]"`, `"[figure 2]"` … in
+`options` (never empty, so the answer index cannot shift); the import blanks
+that text once the picture is attached. When the AI cannot box the options one
+by one it puts one region around all the answer figures and writes the options
+as `"Figure (a)"`, `"Figure (b)"` ….
+
+`src/lib/importImages.js` is the one place that decides what to cut and what a
+row stores. Both dialogs call `collectImageRequests(report)`; both commits call
+`resolveQuestionImages(...)`. One picture is one crop key: a boxed region is
+keyed by its page and box, so a chart shared by a ten-question set is cut and
+uploaded once.
+
+Things to know:
+
+* **Old replies are untouched.** A reply with one `image_region` parses to the
+  same question as before (checked against HEAD on four real replies).
+* **Option pictures need the `option_image_urls` column** (migrations
+  20260731000000 / 20260731100000). Without it the options keep `[figure N]`
+  and the import's closing message says how many pictures are owed.
+* **A blank picture option is never stripped.** Once a question lists
+  `option_image_regions`, an option with no text and no usable region keeps
+  its slot as `[figure N]` (with a warning). Stripping it would move every
+  later option up while `correct_answer` kept its old index.
+* **A second language takes nothing away.** Its import lands on a row that
+  already shows its primary's pictures. Both commits pass that row to
+  `resolveQuestionImages` as `existing`: the passage picture is carried into
+  the new text, option pictures are merged slot by slot, and a `[figure N]`
+  stand-in is blanked wherever a picture already sits.
+* **Option crops are "tight".** The snipper normally widens a crop to the
+  embedded images it touches; for an option it refuses when those images
+  reach well beyond the box (two option figures stored as one image).
+* **Re-snip after import** rebuilds a question's own figures only
+  (`image_region.regions` keeps them all), all or nothing. Passage and option
+  pictures are replaced in the editor.
+* **Deploy order.** The prompt is shared: "Paste from AI" gets it with the
+  frontend, "Import with AI" only once `ai-pdf-import` is redeployed. Ship the
+  frontend first — a parser from before this date silently ignores
+  `passage_image_region`.
+* **Not live-tested against a model.** The parser, the crops and the stored
+  rows are tested; how accurately Gemini / Qwen box four small option figures
+  is not, and is the thing to watch on the first real papers.
+* To watch it end to end with a real PDF and the real dialog:
+  `node snip-preview.local/shoot.mjs` (git-ignored; ports 5327 / 5329).
+
+## Tables: a table in the reply becomes a real table (2026-12-24)
+
+The prompt has always asked for a table as rows of text — cells split by
+`|`, a dashed line under the header. The import used to store those rows as
+they came, so students saw pipes and dashes. `src/lib/importTables.js` now
+turns them into the table the editor's **Insert Table** makes (same tags, same
+inline styles), so an imported table is drawn as a table and can be edited
+with the editor's row and column tools. `parseExamJson` calls it on every
+question's text and on its passage, in every language. Options are never
+converted.
+
+What counts as a table (deliberately shy — a wrong "yes" puts prose in a grid):
+
+* a header row with a dashed line under it (`---|---`, `| --- | --- |`,
+  `+----+----+` boxes, markdown's `:-:|:-:`) and at least one row under
+  that — the form the prompt asks for. A header with nothing under it stays
+  text, and a blank line ends a table;
+* with no dashed line, only a run of rows that agree: two rows of three or
+  more cells, or three rows of two, every pipe standing clear of the words,
+  no cell empty — and never lines of notation (grammar rules
+  `S → aS | bS`, divisibility `a | b`, determinants);
+* never one line; never a pipe inside a formula (the renderer's own maths
+  rule decides what a formula is — and a formula is never cut to make a short
+  row fit), inside a tag or a comment, inside brackets — `P(A | B)`,
+  `{x | x > 0}` — or in a formula that runs over several lines.
+
+A text with no table comes back the same string.
+
+Things to know:
+
+* **Only new imports convert.** Questions imported before this date keep
+  their text rows; re-import, or use Insert Table, to change one.
+* **The markup has a line break after every cell and row.** The display reads
+  light markdown (`*italic*`, `**bold**`, `~~strike~~`) a line at a time.
+  With the table on one line, two cells holding `*` became italics and lost
+  their stars. A browser draws no white space between table tags, even under
+  `white-space: pre-wrap`, so the breaks cost nothing on screen — measured in
+  real Chrome by the harness below. Do not "tidy" them away.
+* **A stray `<` is written `&lt;` in a text that holds a table.** Tags bring
+  `>` into a text that may have had none: `$a<b$` followed by a table read as
+  one long tag and took the table with it. Real tags are left alone, sloppy
+  ones too (`<img src=a.png alt=x>`). What is NOT a tag: a `<` whose "tag"
+  would hold a bare word that is no HTML attribute, or would run over a line
+  end — so `Q<R` in one row and `R>S` in the next are two comparisons.
+* **Tags at a table's edge keep the reply's nesting.** `<b>Title` above and
+  `</b>` at the end of the last row: the closing tag goes after the table,
+  not into the last cell. A row wrapped whole in `<b>`, `<i>`, `<u>` keeps
+  it in every cell. A paragraph that shares a line with a row
+  (`<p>Study the table.</p><p>A | B`) is cut off at `<p>`, `</p>` or two
+  `<br>` together; one `<br>` may be a break inside a cell and is left.
+* **An HTML `<table>` in a reply** (the prompt does not ask for one) gets the
+  editor's styles on any tag that has none, and the same line breaks between
+  its cells and rows.
+* **Ragged rows keep their words.** A short row is padded; a header shorter
+  than its rows is padded on the right, not guessed. A sentence directly under
+  the last row is kept out only when it gives itself away (`|x|` under a table
+  whose pipes all stand clear, or far more cells than any row).
+* **The prompt (revision 4) only added text.** Case D gained a TABLE FORMAT
+  block (one row a line, dashed line under the header, a title or unit line is
+  not a row, no blank line inside, a table over a page break is one table) and
+  says to use it for match-the-following lists too — rows copied **as
+  printed**, never rearranged into correct pairs. New EXAMPLE 6b shows one.
+  A table whose cells cannot be read, or hold pictures, is still a figure.
+* **Deploy order** is the same as for pictures: "Paste from AI" gets the new
+  prompt with the frontend; "Import with AI" only once `ai-pdf-import` is
+  redeployed. The converter itself is frontend-only, and it already converts
+  the tables that the old prompt produces.
+* **Not live-tested against a model.** Checked against five real replies
+  (seven tables; every other question byte-identical, no word lost), by three
+  hostile reviews, and by breaking the converter 48 ways to see that
+  `import-tables.test.mjs` notices each one.
+* To see before / after in a real browser, and try the editor's table tools on
+  an imported table: `node snip-preview.local/shoot-tables.mjs` (git-ignored;
+  ports 5327 / 5329).
+
 ## Tests
 
 ```sh
+node src/__tests__/import-tables.test.mjs
+node src/__tests__/import-images.test.mjs
 node src/__tests__/import-type-in-questions.test.mjs
 node src/__tests__/ai-import-prompt.test.mjs
 node src/__tests__/option-labels.test.mjs

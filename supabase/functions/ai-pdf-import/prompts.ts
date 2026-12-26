@@ -394,8 +394,10 @@ numbers. A page that holds only instructions, rough work, an answer key or
 solutions has no questions to emit — emit none for it, and never turn a
 solution's restatement of a question into a question.
 
-EVERY PAGE NUMBER YOU REPORT — "image_region.page", "skipped[].page",
-"needs_manual_review[].page" — is a PAPER page number: attached page n is
+EVERY PAGE NUMBER YOU REPORT — the "page" of every image region
+(image_region, image_regions, passage_image_region(s),
+option_image_regions), "skipped[].page", "needs_manual_review[].page" —
+is a PAPER page number: attached page n is
 paper page ${p.from + 0} + n − 1. Get this right; the figure cutter opens the
 real paper at the page you name.
 ${ranges}

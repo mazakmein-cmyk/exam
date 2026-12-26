@@ -178,6 +178,11 @@ such choices are printed for a question, it has NO options: emit the PLACEHOLDER
 exactly as described above. Never write options yourself — not "1","2","3","4",
 not "0","1","2","3", not the answer, not plausible values.
 
+Choices printed as PICTURES (answer figures, graphs, mirror images) ARE printed
+choices — never a placeholder for them. Follow "OPTIONS THAT ARE PICTURES" above:
+"[figure N]" options with option_image_regions, or its one-block fallback
+("Figure (a)", "Figure (b)" …).
+
 ANSWERS PRINTED ON YOUR PAGES: when the transcribed key above has no token for
 a question on your pages, look under that question — "Ans. (3)", "Answer: B", a
 ticked or bold option. If its answer is printed there, USE IT, converted to the
